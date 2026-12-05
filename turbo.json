@@ -19,6 +19,11 @@
       "inputs": ["prisma/schema.prisma", "prisma.config.ts", "package.json"],
       "outputs": ["src/generated/**"]
     },
+    "db:test": {
+      "dependsOn": ["build"],
+      "cache": false,
+      "passThroughEnv": ["QMS_TEST_DATABASE_URL"]
+    },
     "build": {
       "dependsOn": ["^build", "db:generate"],
       "outputs": ["dist/**", ".next/**", "!.next/cache/**"]

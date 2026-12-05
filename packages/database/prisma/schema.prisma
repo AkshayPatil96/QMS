@@ -7,3 +7,245 @@ generator client {
 datasource db {
   provider = "postgresql"
 }
+
+enum RecordStatus {
+  ACTIVE
+  INACTIVE
+
+  @@map("record_status")
+}
+
+enum PlatformRole {
+  USER
+  SUPER_ADMIN
+
+  @@map("platform_role")
+}
+
+enum OrganizationRole {
+  OWNER
+  ADMIN
+  RECEPTIONIST
+  SERVICE_PROVIDER
+
+  @@map("organization_role")
+}
+
+enum BusinessCategory {
+  HEALTHCARE
+  BEAUTY_AND_WELLNESS
+  DIAGNOSTICS
+  AUTOMOTIVE
+  RESTAURANT
+  RETAIL
+  OTHER
+
+  @@map("business_category")
+}
+
+model User {
+  id           String       @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  firstName    String       @map("first_name")
+  lastName     String       @map("last_name")
+  email        String       @unique
+  phone        String?
+  passwordHash String       @map("password_hash")
+  status       RecordStatus @default(ACTIVE)
+  platformRole PlatformRole @default(USER) @map("platform_role")
+  createdAt    DateTime     @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt    DateTime     @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  memberships     Membership[]
+  refreshSessions RefreshSession[]
+  auditLogs       AuditLog[]
+
+  @@map("users")
+}
+
+model Organization {
+  id               String           @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  name             String
+  slug             String           @unique
+  businessCategory BusinessCategory @map("business_category")
+  email            String
+  phone            String
+  timezone         String           @default("Asia/Kolkata")
+  status           RecordStatus     @default(ACTIVE)
+  logoUrl          String?          @map("logo_url")
+  createdAt        DateTime         @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt        DateTime         @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  memberships Membership[]
+  branches    Branch[]
+  services    Service[]
+  providers   ServiceProvider[]
+  settings    BusinessSettings?
+  auditLogs   AuditLog[]
+
+  @@map("organizations")
+}
+
+model Membership {
+  id             String           @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  userId         String           @map("user_id") @db.Uuid
+  organizationId String           @map("organization_id") @db.Uuid
+  role           OrganizationRole
+  status         RecordStatus     @default(ACTIVE)
+  createdAt      DateTime         @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt      DateTime         @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  user         User              @relation(fields: [userId], references: [id], onDelete: Restrict)
+  organization Organization      @relation(fields: [organizationId], references: [id], onDelete: Restrict)
+  providers    ServiceProvider[]
+
+  @@unique([organizationId, userId])
+  @@index([userId])
+  @@map("memberships")
+}
+
+model Branch {
+  id             String       @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  organizationId String       @map("organization_id") @db.Uuid
+  name           String
+  slug           String
+  addressLine1   String       @map("address_line_1")
+  addressLine2   String?      @map("address_line_2")
+  city           String
+  state          String
+  postalCode     String       @map("postal_code")
+  country        String       @default("India")
+  phone          String?
+  timezone       String       @default("Asia/Kolkata")
+  status         RecordStatus @default(ACTIVE)
+  createdAt      DateTime     @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt      DateTime     @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  organization   Organization    @relation(fields: [organizationId], references: [id], onDelete: Restrict)
+  branchServices BranchService[]
+
+  @@unique([organizationId, slug])
+  @@unique([organizationId, id])
+  @@map("branches")
+}
+
+model Service {
+  id                     String       @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  organizationId         String       @map("organization_id") @db.Uuid
+  name                   String
+  description            String?
+  defaultDurationMinutes Int          @map("default_duration_minutes")
+  status                 RecordStatus @default(ACTIVE)
+  createdAt              DateTime     @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt              DateTime     @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  organization   Organization    @relation(fields: [organizationId], references: [id], onDelete: Restrict)
+  branchServices BranchService[]
+
+  @@unique([organizationId, id])
+  @@map("services")
+}
+
+model BranchService {
+  id             String       @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  organizationId String       @map("organization_id") @db.Uuid
+  branchId       String       @map("branch_id") @db.Uuid
+  serviceId      String       @map("service_id") @db.Uuid
+  status         RecordStatus @default(ACTIVE)
+  createdAt      DateTime     @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt      DateTime     @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  branch      Branch               @relation(fields: [organizationId, branchId], references: [organizationId, id], onDelete: Restrict)
+  service     Service              @relation(fields: [organizationId, serviceId], references: [organizationId, id], onDelete: Restrict)
+  assignments ProviderAssignment[]
+
+  @@unique([organizationId, branchId, serviceId])
+  @@index([organizationId, serviceId])
+  @@map("branch_services")
+}
+
+model ServiceProvider {
+  id             String       @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  organizationId String       @map("organization_id") @db.Uuid
+  userId         String?      @map("user_id") @db.Uuid
+  firstName      String       @map("first_name")
+  lastName       String       @map("last_name")
+  displayName    String       @map("display_name")
+  specialization String?
+  status         RecordStatus @default(ACTIVE)
+  createdAt      DateTime     @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt      DateTime     @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  organization Organization         @relation(fields: [organizationId], references: [id], onDelete: Restrict)
+  membership   Membership?          @relation(fields: [organizationId, userId], references: [organizationId, userId], onDelete: Restrict)
+  assignments  ProviderAssignment[]
+
+  @@unique([organizationId, id])
+  @@index([organizationId, userId])
+  @@map("service_providers")
+}
+
+model ProviderAssignment {
+  id             String       @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  organizationId String       @map("organization_id") @db.Uuid
+  providerId     String       @map("provider_id") @db.Uuid
+  branchId       String       @map("branch_id") @db.Uuid
+  serviceId      String       @map("service_id") @db.Uuid
+  status         RecordStatus @default(ACTIVE)
+  createdAt      DateTime     @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt      DateTime     @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  provider      ServiceProvider @relation(fields: [organizationId, providerId], references: [organizationId, id], onDelete: Restrict)
+  branchService BranchService   @relation(fields: [organizationId, branchId, serviceId], references: [organizationId, branchId, serviceId], onDelete: Restrict)
+
+  @@unique([organizationId, providerId, branchId, serviceId])
+  @@index([organizationId, branchId, serviceId])
+  @@map("provider_assignments")
+}
+
+model RefreshSession {
+  id        String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  userId    String    @map("user_id") @db.Uuid
+  tokenHash String    @unique @map("token_hash")
+  expiresAt DateTime  @map("expires_at") @db.Timestamptz(3)
+  revokedAt DateTime? @map("revoked_at") @db.Timestamptz(3)
+  createdAt DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt DateTime  @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  user User @relation(fields: [userId], references: [id], onDelete: Restrict)
+
+  @@index([userId, expiresAt])
+  @@map("refresh_sessions")
+}
+
+model BusinessSettings {
+  id             String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  organizationId String   @unique @map("organization_id") @db.Uuid
+  customerLabel  String   @default("Customer") @map("customer_label")
+  providerLabel  String   @default("Provider") @map("provider_label")
+  serviceLabel   String   @default("Service") @map("service_label")
+  defaultLocale  String   @default("en-IN") @map("default_locale")
+  createdAt      DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt      DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Restrict)
+
+  @@map("business_settings")
+}
+
+model AuditLog {
+  id             String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  organizationId String?  @map("organization_id") @db.Uuid
+  actorUserId    String   @map("actor_user_id") @db.Uuid
+  action         String
+  entityType     String   @map("entity_type")
+  entityId       String   @map("entity_id") @db.Uuid
+  metadata       Json?
+  createdAt      DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  organization Organization? @relation(fields: [organizationId], references: [id], onDelete: Restrict)
+  actor        User          @relation(fields: [actorUserId], references: [id], onDelete: Restrict)
+
+  @@index([organizationId, createdAt])
+  @@index([actorUserId, createdAt])
+  @@map("audit_logs")
+}

@@ -1,6 +1,6 @@
 # QMS
 
-QMS is a queue management system for service businesses. This scaffold contains the pnpm/Turborepo workspace, local infrastructure and NestJS architecture from sections 1–6 of the Phase 1 plan.
+QMS is a queue management system for service businesses. The project implements the workspace, local infrastructure, NestJS architecture, and PostgreSQL database foundation from sections 1–7 of the Phase 1 plan.
 
 ## Local development
 
@@ -13,6 +13,7 @@ Use Node.js 24 LTS (`.nvmrc`), pnpm 11.28.8 (`packageManager`), and Docker with 
    ```sh
    pnpm install --frozen-lockfile
    pnpm infra:up
+   pnpm db:migrate
    pnpm dev
    ```
 
@@ -27,6 +28,7 @@ Readiness probes PostgreSQL through Prisma and Redis through ioredis. `pnpm infr
 
 - `pnpm build`, `pnpm lint`, `pnpm typecheck`, `pnpm test`, and `pnpm format:check` verify the workspace. The API tests use isolated configuration and do not need Docker.
 - `pnpm format` formats tracked source and configuration. `pnpm db:generate` generates the Prisma client and also runs as a prerequisite of builds that need it.
-- `pnpm db:migrate` applies checked-in migrations. `pnpm db:seed` invokes the seed entry point. `pnpm db:studio` opens Prisma Studio. This scaffold has an empty data model and no migrations or seed records. Section 7 begins the domain schema.
+- `pnpm db:migrate` applies checked-in migrations. `pnpm db:seed` invokes the seed entry point. Demo records are planned for section 16. `pnpm db:studio` opens Prisma Studio.
+- `pnpm db:test` verifies the database constraints against a dedicated local PostgreSQL database. See the [database verification steps](docs/database-design.md#database-verification).
 
-See [Backend architecture](docs/architecture.md) for module boundaries and the guard behavior.
+See [Backend architecture](docs/architecture.md) for module boundaries and guard behavior, and [Database design](docs/database-design.md) for the schema and tenant constraints.

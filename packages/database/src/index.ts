@@ -8,5 +8,6 @@ export function createPrismaClient(connectionString: string) {
       connectionTimeoutMillis: 2000,
       query_timeout: 2000,
     }),
+    omit: { user: { passwordHash: true }, refreshSession: { tokenHash: true } },
   });
 }

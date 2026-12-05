@@ -18,6 +18,7 @@
     "infra:logs": "docker compose logs --follow",
     "db:generate": "turbo run db:generate",
     "db:migrate": "pnpm --filter @qms/database db:migrate",
+    "db:test": "turbo run db:test --filter @qms/database",
     "db:seed": "pnpm --filter @qms/database db:seed",
     "db:studio": "pnpm --filter @qms/database db:studio"
   },
