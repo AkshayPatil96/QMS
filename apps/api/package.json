@@ -10,7 +10,8 @@
     "lint": "eslint .",
     "typecheck": "tsc --noEmit -p tsconfig.build.json",
     "test": "node --test test/*.test.mjs",
-    "db:test": "node --test test/*.integration.mjs"
+    "db:test": "node --test --test-concurrency=1 test/*.integration.mjs",
+    "auth:bootstrap-admin": "node dist/modules/auth/bootstrap-admin.js"
   },
   "dependencies": {
     "@nestjs/common": "12.6.3",
@@ -19,6 +20,7 @@
     "@nestjs/jwt": "12.0.5",
     "@nestjs/platform-express": "12.6.3",
     "@nestjs/swagger": "12.1.3",
+    "@node-rs/argon2": "2.2.2",
     "@qms/database": "workspace:*",
     "@qms/types": "workspace:*",
     "class-transformer": "^0.5.1",

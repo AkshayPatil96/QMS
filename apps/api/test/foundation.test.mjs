@@ -2,7 +2,6 @@ import assert from 'node:assert/strict';
 import { randomBytes, randomUUID } from 'node:crypto';
 import process from 'node:process';
 import { test } from 'node:test';
-import { JwtService } from '@nestjs/jwt';
 import { Reflector } from '@nestjs/core';
 import {
   JwtAuthGuard,
@@ -54,7 +53,9 @@ test('the API serves liveness and OpenAPI with safe errors and restricted CORS',
 
   const docs = await fetch(`${base}/docs-json`);
   assert.equal(docs.status, 200);
-  assert.ok((await docs.json()).paths['/api/v1/health/ready']);
+  const { paths } = await docs.json();
+  assert.ok(paths['/api/v1/health/ready']);
+  assert.ok(paths['/api/v1/auth/login']);
 
   const ready = await fetch(`${base}/health/ready`);
   assert.equal(ready.status, 503);
@@ -65,11 +66,14 @@ test('the API serves liveness and OpenAPI with safe errors and restricted CORS',
   });
 });
 
-test('the guards require valid JWTs and enforce tenant access and roles', async () => {
-  const jwt = new JwtService({ secret: randomBytes(32).toString('hex') });
+test('the guards require an authenticated session and enforce tenant access and roles', async () => {
   const reflector = new Reflector();
-  const authenticate = new JwtAuthGuard(reflector, jwt);
   const userId = randomUUID();
+  const user = { id: userId, platformRole: 'USER' };
+  const authenticate = new JwtAuthGuard(reflector, {
+    authenticateAccessToken: async (token) =>
+      token === 'valid-test-session' ? user : null,
+  });
   const organizationId = randomUUID();
   const request = { cookies: {}, params: { organizationId } };
   class Controller {
@@ -87,9 +91,9 @@ test('the guards require valid JWTs and enforce tenant access and roles', async 
   };
 
   await assert.rejects(authenticate.canActivate(context), { status: 401 });
-  request.cookies.qms_access = jwt.sign({ sub: userId }, { expiresIn: '1m' });
+  request.cookies.qms_access = 'valid-test-session';
   assert.equal(await authenticate.canActivate(context), true);
-  assert.deepEqual(request.user, { id: userId });
+  assert.deepEqual(request.user, user);
 
   const closed = new TenantAccessGuard(reflector, {
     findActiveTenant: async () => null,

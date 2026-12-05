@@ -1,0 +1,49 @@
+import type { OrganizationRole, PlatformRole } from '@qms/database';
+
+export type PlatformPermission = 'platform:organizations:manage';
+export type OrganizationPermission =
+  | 'organization:read'
+  | 'organization:manage'
+  | 'memberships:manage'
+  | 'owners:manage'
+  | 'provider:assignments:read-own';
+
+const platform: Record<PlatformRole, readonly PlatformPermission[]> = {
+  SUPER_ADMIN: ['platform:organizations:manage'],
+  USER: [],
+};
+
+const organization: Record<
+  OrganizationRole,
+  readonly OrganizationPermission[]
+> = {
+  OWNER: [
+    'organization:read',
+    'organization:manage',
+    'memberships:manage',
+    'owners:manage',
+    'provider:assignments:read-own',
+  ],
+  ADMIN: [
+    'organization:read',
+    'organization:manage',
+    'memberships:manage',
+    'provider:assignments:read-own',
+  ],
+  RECEPTIONIST: ['organization:read'],
+  SERVICE_PROVIDER: ['organization:read', 'provider:assignments:read-own'],
+};
+
+export function hasPlatformPermission(
+  role: PlatformRole,
+  permission: PlatformPermission,
+): boolean {
+  return platform[role].includes(permission);
+}
+
+export function hasOrganizationPermission(
+  role: OrganizationRole,
+  permission: OrganizationPermission,
+): boolean {
+  return organization[role].includes(permission);
+}

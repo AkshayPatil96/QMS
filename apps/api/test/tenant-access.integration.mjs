@@ -10,7 +10,8 @@ import cookieParser from 'cookie-parser';
 import {
   ACCESS_TOKEN_COOKIE,
   CurrentTenant,
-  RequireTenant,
+  RequireOrganizationPermission,
+  RequirePlatformPermission,
 } from '../dist/common/access.js';
 import { PRISMA } from '../dist/infrastructure/infrastructure.module.js';
 
@@ -34,12 +35,30 @@ Post('member')(
 );
 CurrentTenant()(probe, 'member', 0);
 Get('admin')(probe, 'admin', Object.getOwnPropertyDescriptor(probe, 'admin'));
-RequireTenant('OWNER', 'ADMIN')(
+RequireOrganizationPermission('organization:manage')(
   probe,
   'admin',
   Object.getOwnPropertyDescriptor(probe, 'admin'),
 );
 CurrentTenant()(probe, 'admin', 0);
+
+class PlatformProbe {
+  check() {
+    return { ok: true };
+  }
+}
+const platformProbe = PlatformProbe.prototype;
+Controller('admin')(PlatformProbe);
+Get('permission-probe')(
+  platformProbe,
+  'check',
+  Object.getOwnPropertyDescriptor(platformProbe, 'check'),
+);
+RequirePlatformPermission('platform:organizations:manage')(
+  platformProbe,
+  'check',
+  Object.getOwnPropertyDescriptor(platformProbe, 'check'),
+);
 
 test('tenant routes enforce the signed identity and current membership, role, and status', async (t) => {
   assert.ok(
@@ -56,10 +75,13 @@ test('tenant routes enforce the signed identity and current membership, role, an
     DATABASE_URL: url.href,
     REDIS_URL: 'redis://127.0.0.1:1',
     JWT_ACCESS_SECRET: randomBytes(32).toString('hex'),
+    CORS_ORIGINS: 'http://localhost:3000',
   });
   const { AppModule } = await import('../dist/app.module.js');
   class TestModule {}
-  Module({ imports: [AppModule], controllers: [TenantProbe] })(TestModule);
+  Module({ imports: [AppModule], controllers: [TenantProbe, PlatformProbe] })(
+    TestModule,
+  );
 
   const app = await NestFactory.create(TestModule, {
     logger: false,
@@ -71,6 +93,9 @@ test('tenant routes enforce the signed identity and current membership, role, an
   t.after(async () => {
     try {
       await prisma.$transaction([
+        prisma.refreshSession.deleteMany({
+          where: { userId: { in: userIds } },
+        }),
         prisma.membership.deleteMany({
           where: { organizationId: { in: orgIds } },
         }),
@@ -124,17 +149,31 @@ test('tenant routes enforce the signed identity and current membership, role, an
   app.setGlobalPrefix('api/v1');
   app.use(cookieParser());
   await app.listen(0, '127.0.0.1');
-  const base = `${await app.getUrl()}/api/v1/organizations`;
+  const api = `${await app.getUrl()}/api/v1`;
+  const base = `${api}/organizations`;
   const jwt = app.get(JwtService);
-  const staffToken = jwt.sign({ sub: staffId });
-  const platformToken = jwt.sign({ sub: platformAdminId });
+  const issue = async (userId) => {
+    const session = await prisma.refreshSession.create({
+      data: {
+        userId,
+        tokenHash: randomBytes(32).toString('hex'),
+        expiresAt: new Date(Date.now() + 60_000),
+      },
+    });
+    return jwt.sign({ sub: userId, sid: session.id });
+  };
+  const staffToken = await issue(staffId);
+  const platformToken = await issue(platformAdminId);
 
   function member(
     organizationId,
     token = staffToken,
     bodyOrganizationId = alpha,
   ) {
-    const headers = { 'Content-Type': 'application/json' };
+    const headers = {
+      'Content-Type': 'application/json',
+      Origin: 'http://localhost:3000',
+    };
     if (token) headers.Cookie = `${ACCESS_TOKEN_COOKIE}=${token}`;
     return fetch(`${base}/${organizationId}/member`, {
       method: 'POST',
@@ -173,6 +212,18 @@ test('tenant routes enforce the signed identity and current membership, role, an
 
   const headers = { Cookie: `${ACCESS_TOKEN_COOKIE}=${staffToken}` };
   assert.equal(
+    (await fetch(`${api}/admin/permission-probe`, { headers })).status,
+    403,
+  );
+  assert.equal(
+    (
+      await fetch(`${api}/admin/permission-probe`, {
+        headers: { Cookie: `${ACCESS_TOKEN_COOKIE}=${platformToken}` },
+      })
+    ).status,
+    200,
+  );
+  assert.equal(
     (await fetch(`${base}/${alpha}/admin`, { headers })).status,
     200,
   );
@@ -199,5 +250,5 @@ test('tenant routes enforce the signed identity and current membership, role, an
     where: { id: staffId },
     data: { status: 'INACTIVE' },
   });
-  assert.equal((await member(alpha)).status, 403);
+  assert.equal((await member(alpha)).status, 401);
 });

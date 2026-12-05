@@ -9,22 +9,39 @@ import {
   UnauthorizedException,
 } from '@nestjs/common';
 import { Reflector } from '@nestjs/core';
-import { JwtService } from '@nestjs/jwt';
 import type { OrganizationRole } from '@qms/database';
 import type { Request } from 'express';
 import { z } from 'zod';
+import {
+  AuthService,
+  type AuthenticatedUser,
+} from '../modules/auth/auth.service.js';
 import { MembershipsService } from '../modules/memberships/memberships.service.js';
+import { ACCESS_TOKEN_COOKIE } from './auth-cookies.js';
+import {
+  hasOrganizationPermission,
+  hasPlatformPermission,
+  type OrganizationPermission,
+  type PlatformPermission,
+} from './permissions.js';
+
+export { ACCESS_TOKEN_COOKIE } from './auth-cookies.js';
 
 const PUBLIC_ROUTE = Symbol('public-route');
 const TENANT_ROLES = Symbol('tenant-roles');
+const ORGANIZATION_PERMISSION = Symbol('organization-permission');
+const PLATFORM_PERMISSION = Symbol('platform-permission');
 const uuid = z.uuid().transform((value) => value.toLowerCase());
 
-export const ACCESS_TOKEN_COOKIE = 'qms_access';
 export const Public = () => SetMetadata(PUBLIC_ROUTE, true);
 export const RequireTenant = (...roles: OrganizationRole[]) =>
   SetMetadata(TENANT_ROLES, roles);
+export const RequireOrganizationPermission = (
+  permission: OrganizationPermission,
+) => SetMetadata(ORGANIZATION_PERMISSION, permission);
+export const RequirePlatformPermission = (permission: PlatformPermission) =>
+  SetMetadata(PLATFORM_PERMISSION, permission);
 
-export type AuthenticatedUser = { id: string };
 export type TenantContext = { organizationId: string; role: OrganizationRole };
 
 export type ApiRequest = Request & {
@@ -34,8 +51,11 @@ export type ApiRequest = Request & {
 };
 
 export const CurrentUser = createParamDecorator(
-  (_: unknown, context: ExecutionContext) =>
-    context.switchToHttp().getRequest<ApiRequest>().user,
+  (_: unknown, context: ExecutionContext): AuthenticatedUser => {
+    const user = context.switchToHttp().getRequest<ApiRequest>().user;
+    if (!user) throw new UnauthorizedException();
+    return user;
+  },
 );
 
 export const CurrentTenant = createParamDecorator(
@@ -50,7 +70,7 @@ export const CurrentTenant = createParamDecorator(
 export class JwtAuthGuard implements CanActivate {
   constructor(
     private readonly reflector: Reflector,
-    private readonly jwt: JwtService,
+    private readonly auth: AuthService,
   ) {}
 
   async canActivate(context: ExecutionContext): Promise<boolean> {
@@ -64,23 +84,12 @@ export class JwtAuthGuard implements CanActivate {
     }
 
     const request = context.switchToHttp().getRequest<ApiRequest>();
-    const token: unknown = request.cookies?.[ACCESS_TOKEN_COOKIE];
-    if (typeof token !== 'string' || !token) throw new UnauthorizedException();
-
-    try {
-      const claims = await this.jwt.verifyAsync<{
-        sub?: unknown;
-        exp?: unknown;
-      }>(token);
-      const subject = uuid.safeParse(claims.sub);
-      if (!subject.success || typeof claims.exp !== 'number') {
-        throw new UnauthorizedException();
-      }
-      request.user = { id: subject.data };
-      return true;
-    } catch {
-      throw new UnauthorizedException();
-    }
+    const user = await this.auth.authenticateAccessToken(
+      request.cookies?.[ACCESS_TOKEN_COOKIE],
+    );
+    if (!user) throw new UnauthorizedException();
+    request.user = user;
+    return true;
   }
 }
 
@@ -93,13 +102,34 @@ export class TenantAccessGuard implements CanActivate {
 
   async canActivate(context: ExecutionContext): Promise<boolean> {
     const request = context.switchToHttp().getRequest<ApiRequest>();
+    const targets = [context.getHandler(), context.getClass()];
     const roles = this.reflector.getAllAndOverride<OrganizationRole[]>(
       TENANT_ROLES,
-      [context.getHandler(), context.getClass()],
+      targets,
     );
+    const organizationPermission =
+      this.reflector.getAllAndOverride<OrganizationPermission>(
+        ORGANIZATION_PERMISSION,
+        targets,
+      );
+    const platformPermission =
+      this.reflector.getAllAndOverride<PlatformPermission>(
+        PLATFORM_PERMISSION,
+        targets,
+      );
     const routeOrganizationId = request.params.organizationId;
-    if (roles === undefined && routeOrganizationId === undefined) return true;
+    const needsTenant =
+      roles !== undefined ||
+      organizationPermission !== undefined ||
+      routeOrganizationId !== undefined;
+    if (!platformPermission && !needsTenant) return true;
     if (!request.user) throw new UnauthorizedException();
+    if (
+      platformPermission &&
+      !hasPlatformPermission(request.user.platformRole, platformPermission)
+    )
+      throw new ForbiddenException();
+    if (!needsTenant) return true;
     const organization = uuid.safeParse(routeOrganizationId);
     if (!organization.success) {
       throw new BadRequestException('organizationId must be a UUID');
@@ -111,7 +141,9 @@ export class TenantAccessGuard implements CanActivate {
     );
     if (
       membership?.organizationId !== organization.data ||
-      (roles?.length && !roles.includes(membership.role))
+      (roles?.length && !roles.includes(membership.role)) ||
+      (organizationPermission &&
+        !hasOrganizationPermission(membership.role, organizationPermission))
     ) {
       throw new ForbiddenException();
     }
