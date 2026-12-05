@@ -1,3 +1,12 @@
+# QMS web instructions
+
+Follow the root [workspace instructions](../../AGENTS.md). The web app uses Next.js App Router. Keep routes in `src/app`, product features in `src/features`, and reusable UI in `src/components`.
+
+- Use Server Components by default. Add client boundaries for interaction, browser APIs, or client state. Reuse the existing TanStack Query provider for server state in client components.
+- Reuse Tailwind and shadcn UI conventions. Use React Hook Form and shared Zod schemas where forms need client validation. Include accessible labels, keyboard focus, and loading, empty, and error states when applicable.
+- Use shared API contracts and keep authorization in NestJS. Use the approved cookie-based session flow when available. Keep tokens out of browser storage and keep database clients, credentials, and server-only modules out of client bundles.
+- Preserve the Next.js-managed guidance blocks below.
+
 <!-- BEGIN:nextjs-agent-rules -->
 
 ## This is NOT the Next.js you know
