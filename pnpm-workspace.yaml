@@ -1,0 +1,17 @@
+packages:
+  - apps/*
+  - packages/*
+
+overrides:
+  # Prisma 7.10.1 pins Effect below the GHSA-7589-6fvf-x4pw fix.
+  '@prisma/config>effect': 3.22.1
+  # The Nest CLI pins Minimatch below the GHSA-3924-r96c-gp9w fix.
+  '@nestjs/cli>minimatch': 11.0.10
+
+allowBuilds:
+  '@nestjs/core': true
+  '@prisma/engines': true
+  '@scarf/scarf': false
+  prisma: true
+  sharp: true
+  unrs-resolver: true

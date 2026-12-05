@@ -1,0 +1,21 @@
+{
+  "name": "@qms/validation",
+  "private": true,
+  "version": "0.0.0",
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "scripts": {
+    "build": "tsc",
+    "lint": "eslint .",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "zod": "4.6.7"
+  },
+  "devDependencies": {
+    "@qms/eslint-config": "workspace:*",
+    "@qms/typescript-config": "workspace:*",
+    "eslint": "10.16.0",
+    "typescript": "~5.9.3"
+  }
+}

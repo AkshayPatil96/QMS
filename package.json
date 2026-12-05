@@ -1,0 +1,28 @@
+{
+  "name": "qms-app",
+  "private": true,
+  "packageManager": "pnpm@11.28.8",
+  "engines": {
+    "node": ">=24.11.0 <25"
+  },
+  "scripts": {
+    "dev": "turbo run dev",
+    "build": "turbo run build",
+    "lint": "turbo run lint",
+    "typecheck": "turbo run typecheck",
+    "test": "turbo run test",
+    "format": "prettier --write .",
+    "format:check": "prettier --check .",
+    "infra:up": "docker compose up -d --wait",
+    "infra:down": "docker compose down",
+    "infra:logs": "docker compose logs --follow",
+    "db:generate": "turbo run db:generate",
+    "db:migrate": "pnpm --filter @qms/database db:migrate",
+    "db:seed": "pnpm --filter @qms/database db:seed",
+    "db:studio": "pnpm --filter @qms/database db:studio"
+  },
+  "devDependencies": {
+    "prettier": "3.10.2",
+    "turbo": "2.11.13"
+  }
+}

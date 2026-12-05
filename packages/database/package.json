@@ -1,0 +1,28 @@
+{
+  "name": "@qms/database",
+  "private": true,
+  "version": "0.0.0",
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "scripts": {
+    "build": "tsc",
+    "lint": "eslint .",
+    "typecheck": "tsc --noEmit",
+    "db:generate": "prisma generate",
+    "db:migrate": "prisma migrate deploy",
+    "db:seed": "prisma db seed",
+    "db:studio": "prisma studio"
+  },
+  "dependencies": {
+    "@prisma/adapter-pg": "7.10.1",
+    "@prisma/client": "7.10.1"
+  },
+  "devDependencies": {
+    "@qms/eslint-config": "workspace:*",
+    "@qms/typescript-config": "workspace:*",
+    "@types/node": "^24.0.0",
+    "eslint": "10.16.0",
+    "prisma": "7.10.1",
+    "typescript": "~5.9.3"
+  }
+}
