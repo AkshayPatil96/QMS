@@ -8,14 +8,15 @@ PostgreSQL stores Phase 1 records in one schema. Prisma uses camelCase field nam
 | `Branch`, `Service`, `BranchService`    | An organization owns its branches and service catalog. Each branch can offer a service once. Branch slugs are unique within the organization.                                                      |
 | `ServiceProvider`, `ProviderAssignment` | A provider belongs to an organization and can optionally link to a user with a membership there. An assignment requires an existing branch-service pair and a provider from the same organization. |
 | `BusinessSettings`                      | One settings record per organization holds the customer, provider, and service labels and default locale.                                                                                          |
-| `RefreshSession`                        | A user can have multiple sessions. The unique token hash identifies a session. Expiry and revocation fields support the later session lifecycle.                                                   |
+| `RefreshSession`                        | A user can have multiple sessions. The unique token hash identifies a session. Expiry and revocation fields support rotation and logout.                                                           |
+| `StaffCredentialSetup`                  | A pending account can have one current setup code. The database keeps its unique hash and expiry, and the setup transaction consumes it.                                                           |
 | `AuditLog`                              | Each event has a user actor. An optional organization distinguishes tenant events from platform events. Only allowlisted, non-sensitive metadata belongs in an audit record.                       |
 
 ## Tenant constraints
 
 Tenant-linked foreign keys include `organizationId` so PostgreSQL can reject cross-organization links even if a caller supplies a valid ID from another tenant. A provider assignment references the branch-service link itself, so a service must be offered at that branch before a provider can be assigned. Foreign-key checks enforce relationships. Application authorization must still verify active memberships, roles, and record status before reading or changing data.
 
-Staff emails must be lowercased and whitespace-free before insertion, and the database rejects values that violate this rule. Service duration must be positive. The shared Prisma client omits password and session token hashes from query results by default. Authentication code may explicitly select a hash for verification and must return only public fields.
+Staff emails must be lowercased and whitespace-free before insertion, and the database rejects values that violate this rule. An active account must have a password hash. Pending owners start inactive and set a password when they claim their setup code. Service duration must be positive. The shared Prisma client omits password, session token, and setup code hashes from query results by default. Authentication code may explicitly select a hash for verification and must return only public fields.
 
 ## Database verification
 
