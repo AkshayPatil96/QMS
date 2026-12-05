@@ -1,0 +1,32 @@
+# QMS
+
+QMS is a queue management system for service businesses. This scaffold contains the pnpm/Turborepo workspace, local infrastructure and NestJS architecture from sections 1–6 of the Phase 1 plan.
+
+## Local development
+
+Use Node.js 24 LTS (`.nvmrc`), pnpm 11.28.8 (`packageManager`), and Docker with the Compose plugin. Run the commands from `qms-app`.
+
+1. Copy `.env.example` to `.env` (`Copy-Item .env.example .env` in PowerShell, or `cp .env.example .env` on macOS and Linux).
+2. Set local PostgreSQL and Redis passwords, then update `DATABASE_URL` and `REDIS_URL` to match. Percent-encode password characters that have special meaning in URLs. Set `JWT_ACCESS_SECRET` to a random value of at least 32 characters. You can generate one with `node -p "require('node:crypto').randomBytes(32).toString('hex')"`.
+3. Install dependencies and run both apps.
+
+   ```sh
+   pnpm install --frozen-lockfile
+   pnpm infra:up
+   pnpm dev
+   ```
+
+- Web shell at `http://localhost:3000`
+- API liveness at `http://localhost:4000/api/v1/health/live`
+- API readiness at `http://localhost:4000/api/v1/health/ready`
+- Swagger at `http://localhost:4000/api/v1/docs` when `SWAGGER_ENABLED=true`
+
+Readiness probes PostgreSQL through Prisma and Redis through ioredis. `pnpm infra:logs` tails both services. `pnpm infra:down` stops them and preserves their volumes. Both infrastructure ports bind to localhost. Production infrastructure will be configured separately.
+
+## Workspace commands
+
+- `pnpm build`, `pnpm lint`, `pnpm typecheck`, `pnpm test`, and `pnpm format:check` verify the workspace. The API tests use isolated configuration and do not need Docker.
+- `pnpm format` formats tracked source and configuration. `pnpm db:generate` generates the Prisma client and also runs as a prerequisite of builds that need it.
+- `pnpm db:migrate` applies checked-in migrations. `pnpm db:seed` invokes the seed entry point. `pnpm db:studio` opens Prisma Studio. This scaffold has an empty data model and no migrations or seed records. Section 7 begins the domain schema.
+
+See [Backend architecture](docs/architecture.md) for module boundaries and the guard behavior.

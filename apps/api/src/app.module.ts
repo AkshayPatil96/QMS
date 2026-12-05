@@ -1,0 +1,36 @@
+import { Module } from '@nestjs/common';
+import { ConfigModule } from '@nestjs/config';
+import { APP_GUARD } from '@nestjs/core';
+import { JwtAuthGuard, TenantAccessGuard } from './common/access.js';
+import { rootEnvFile, validateEnvironment } from './config/environment.js';
+import { AuthModule } from './modules/auth/auth.module.js';
+import { BranchesModule } from './modules/branches/branches.module.js';
+import { HealthModule } from './modules/health/health.module.js';
+import { MembershipsModule } from './modules/memberships/memberships.module.js';
+import { OrganizationsModule } from './modules/organizations/organizations.module.js';
+import { ProvidersModule } from './modules/providers/providers.module.js';
+import { ServicesModule } from './modules/services/services.module.js';
+import { UsersModule } from './modules/users/users.module.js';
+
+@Module({
+  imports: [
+    ConfigModule.forRoot({
+      isGlobal: true,
+      envFilePath: rootEnvFile,
+      validate: validateEnvironment,
+    }),
+    AuthModule,
+    UsersModule,
+    OrganizationsModule,
+    MembershipsModule,
+    BranchesModule,
+    ServicesModule,
+    ProvidersModule,
+    HealthModule,
+  ],
+  providers: [
+    { provide: APP_GUARD, useClass: JwtAuthGuard },
+    { provide: APP_GUARD, useClass: TenantAccessGuard },
+  ],
+})
+export class AppModule {}
