@@ -19,7 +19,7 @@ Staff emails must be lowercased and whitespace-free before insertion, and the da
 
 ## Database verification
 
-Run `pnpm db:migrate` to apply the migration to your local development database after starting Docker Compose. For automated checks, use a disposable local database named `qms_test`. Set `DATABASE_URL` to that database when applying migrations, and set `QMS_TEST_DATABASE_URL` to the same URL when running `pnpm db:test`. The test command checks the loopback host and database name, then rolls back its fixtures. GitHub CI runs both commands against a dedicated PostgreSQL service.
+Run `pnpm db:migrate` to apply the migration to your local development database after starting Docker Compose. For automated checks, use a disposable local database named `qms_test`. Set `DATABASE_URL` to that database when applying migrations, and set `QMS_TEST_DATABASE_URL` to the same URL when running `pnpm db:test`. The suites verify the loopback host and database name. Constraint tests roll back their fixtures, and HTTP tests clean up the specific rows they create. GitHub CI runs both commands against a dedicated PostgreSQL service.
 
 ## Later models
 

@@ -1,4 +1,5 @@
 import {
+  BadRequestException,
   CanActivate,
   createParamDecorator,
   ExecutionContext,
@@ -9,19 +10,22 @@ import {
 } from '@nestjs/common';
 import { Reflector } from '@nestjs/core';
 import { JwtService } from '@nestjs/jwt';
+import type { OrganizationRole } from '@qms/database';
 import type { Request } from 'express';
+import { z } from 'zod';
 import { MembershipsService } from '../modules/memberships/memberships.service.js';
 
 const PUBLIC_ROUTE = Symbol('public-route');
 const TENANT_ROLES = Symbol('tenant-roles');
+const uuid = z.uuid().transform((value) => value.toLowerCase());
 
 export const ACCESS_TOKEN_COOKIE = 'qms_access';
 export const Public = () => SetMetadata(PUBLIC_ROUTE, true);
-export const RequireTenant = (...roles: string[]) =>
+export const RequireTenant = (...roles: OrganizationRole[]) =>
   SetMetadata(TENANT_ROLES, roles);
 
 export type AuthenticatedUser = { id: string };
-export type TenantContext = { organizationId: string; role: string };
+export type TenantContext = { organizationId: string; role: OrganizationRole };
 
 export type ApiRequest = Request & {
   requestId: string;
@@ -35,8 +39,11 @@ export const CurrentUser = createParamDecorator(
 );
 
 export const CurrentTenant = createParamDecorator(
-  (_: unknown, context: ExecutionContext) =>
-    context.switchToHttp().getRequest<ApiRequest>().tenant,
+  (_: unknown, context: ExecutionContext): TenantContext => {
+    const tenant = context.switchToHttp().getRequest<ApiRequest>().tenant;
+    if (!tenant) throw new ForbiddenException();
+    return tenant;
+  },
 );
 
 @Injectable()
@@ -65,14 +72,11 @@ export class JwtAuthGuard implements CanActivate {
         sub?: unknown;
         exp?: unknown;
       }>(token);
-      if (
-        typeof claims.sub !== 'string' ||
-        !claims.sub ||
-        typeof claims.exp !== 'number'
-      ) {
+      const subject = uuid.safeParse(claims.sub);
+      if (!subject.success || typeof claims.exp !== 'number') {
         throw new UnauthorizedException();
       }
-      request.user = { id: claims.sub };
+      request.user = { id: subject.data };
       return true;
     } catch {
       throw new UnauthorizedException();
@@ -89,22 +93,24 @@ export class TenantAccessGuard implements CanActivate {
 
   async canActivate(context: ExecutionContext): Promise<boolean> {
     const request = context.switchToHttp().getRequest<ApiRequest>();
-    const roles = this.reflector.getAllAndOverride<string[]>(TENANT_ROLES, [
-      context.getHandler(),
-      context.getClass(),
-    ]);
-    const organizationId = request.params.organizationId;
-    if (roles === undefined && organizationId === undefined) return true;
+    const roles = this.reflector.getAllAndOverride<OrganizationRole[]>(
+      TENANT_ROLES,
+      [context.getHandler(), context.getClass()],
+    );
+    const routeOrganizationId = request.params.organizationId;
+    if (roles === undefined && routeOrganizationId === undefined) return true;
     if (!request.user) throw new UnauthorizedException();
-    if (typeof organizationId !== 'string' || !organizationId)
-      throw new ForbiddenException();
+    const organization = uuid.safeParse(routeOrganizationId);
+    if (!organization.success) {
+      throw new BadRequestException('organizationId must be a UUID');
+    }
 
     const membership = await this.memberships.findActiveTenant(
       request.user.id,
-      organizationId,
+      organization.data,
     );
     if (
-      membership?.organizationId !== organizationId ||
+      membership?.organizationId !== organization.data ||
       (roles?.length && !roles.includes(membership.role))
     ) {
       throw new ForbiddenException();
