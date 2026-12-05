@@ -1,6 +1,6 @@
 # QMS
 
-QMS is a queue management system for service businesses. The project implements the workspace, local infrastructure, NestJS architecture, and PostgreSQL database foundation from sections 1–7 of the Phase 1 plan.
+QMS is a queue management system for service businesses. The project implements the workspace, local infrastructure, NestJS architecture, database foundation, and tenant authorization from sections 1–8 of the Phase 1 plan.
 
 ## Local development
 
@@ -29,6 +29,6 @@ Readiness probes PostgreSQL through Prisma and Redis through ioredis. `pnpm infr
 - `pnpm build`, `pnpm lint`, `pnpm typecheck`, `pnpm test`, and `pnpm format:check` verify the workspace. The API tests use isolated configuration and do not need Docker.
 - `pnpm format` formats tracked source and configuration. `pnpm db:generate` generates the Prisma client and also runs as a prerequisite of builds that need it.
 - `pnpm db:migrate` applies checked-in migrations. `pnpm db:seed` invokes the seed entry point. Demo records are planned for section 16. `pnpm db:studio` opens Prisma Studio.
-- `pnpm db:test` verifies the database constraints against a dedicated local PostgreSQL database. See the [database verification steps](docs/database-design.md#database-verification).
+- `pnpm db:test` verifies database constraints and HTTP tenant authorization against a dedicated local PostgreSQL database. See the [database verification steps](docs/database-design.md#database-verification).
 
-See [Backend architecture](docs/architecture.md) for module boundaries and guard behavior, and [Database design](docs/database-design.md) for the schema and tenant constraints.
+See [Backend architecture](docs/architecture.md) for module boundaries, [Database design](docs/database-design.md) for the schema, and [Multi-tenancy](docs/multi-tenancy.md) for how to scope tenant routes and queries.

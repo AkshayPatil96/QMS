@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { randomBytes } from 'node:crypto';
+import { randomBytes, randomUUID } from 'node:crypto';
 import process from 'node:process';
 import { test } from 'node:test';
 import { JwtService } from '@nestjs/jwt';
@@ -9,7 +9,6 @@ import {
   RequireTenant,
   TenantAccessGuard,
 } from '../dist/common/access.js';
-import { MembershipsService } from '../dist/modules/memberships/memberships.service.js';
 
 test('the API serves liveness and OpenAPI with safe errors and restricted CORS', async (t) => {
   Object.assign(process.env, {
@@ -70,7 +69,9 @@ test('the guards require valid JWTs and enforce tenant access and roles', async 
   const jwt = new JwtService({ secret: randomBytes(32).toString('hex') });
   const reflector = new Reflector();
   const authenticate = new JwtAuthGuard(reflector, jwt);
-  const request = { cookies: {}, params: { organizationId: 'org-1' } };
+  const userId = randomUUID();
+  const organizationId = randomUUID();
+  const request = { cookies: {}, params: { organizationId } };
   class Controller {
     handler() {}
   }
@@ -86,25 +87,27 @@ test('the guards require valid JWTs and enforce tenant access and roles', async 
   };
 
   await assert.rejects(authenticate.canActivate(context), { status: 401 });
-  request.cookies.qms_access = jwt.sign({ sub: 'user-1' }, { expiresIn: '1m' });
+  request.cookies.qms_access = jwt.sign({ sub: userId }, { expiresIn: '1m' });
   assert.equal(await authenticate.canActivate(context), true);
-  assert.deepEqual(request.user, { id: 'user-1' });
+  assert.deepEqual(request.user, { id: userId });
 
-  const closed = new TenantAccessGuard(reflector, new MembershipsService());
+  const closed = new TenantAccessGuard(reflector, {
+    findActiveTenant: async () => null,
+  });
   await assert.rejects(closed.canActivate(context), { status: 403 });
 
-  let membership = { organizationId: 'org-2', role: 'ADMIN' };
+  let membership = { organizationId: randomUUID(), role: 'ADMIN' };
   const authorize = new TenantAccessGuard(reflector, {
-    findActiveTenant: async (userId, organizationId) => {
-      assert.equal(userId, 'user-1');
-      assert.equal(organizationId, 'org-1');
+    findActiveTenant: async (requestedUserId, requestedOrganizationId) => {
+      assert.equal(requestedUserId, userId);
+      assert.equal(requestedOrganizationId, organizationId);
       return membership;
     },
   });
   await assert.rejects(authorize.canActivate(context), { status: 403 });
-  membership = { organizationId: 'org-1', role: 'RECEPTIONIST' };
+  membership = { organizationId, role: 'RECEPTIONIST' };
   await assert.rejects(authorize.canActivate(context), { status: 403 });
-  membership = { organizationId: 'org-1', role: 'ADMIN' };
+  membership = { organizationId, role: 'ADMIN' };
   assert.equal(await authorize.canActivate(context), true);
   assert.deepEqual(request.tenant, membership);
 });
