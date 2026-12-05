@@ -4,9 +4,9 @@ QMS uses a shared PostgreSQL database and schema. Tenant-owned rows carry `organ
 
 ## Request authorization
 
-1. The JWT guard verifies the access-token cookie and takes the user UUID from the signed `sub` claim.
+1. The JWT guard verifies the access-token cookie, then checks that its session belongs to the signed user, is active, and belongs to an active account.
 2. The tenant guard takes the organization UUID from the `:organizationId` route parameter. The body, query string, headers, and token claims provide no tenant authority.
-3. The guard loads the user's membership for that organization with Prisma, checking that the account, membership, and organization are all active. `@RequireTenant('OWNER', 'ADMIN')` adds a role check using the membership's current role.
+3. The guard loads the user's active membership and organization with Prisma. `@RequireOrganizationPermission('organization:manage')` checks the centralized matrix against the membership's current role. `@RequireTenant('OWNER', 'ADMIN')` is also available for an explicit role check.
 4. `@CurrentTenant()` gives controllers the verified organization ID and role. The context belongs to the current request. A platform administrator needs an active membership for ordinary tenant routes.
 
 The API returns `401` for a missing or invalid access token, `400` for a malformed organization UUID after authentication, and `403` for failed tenant authorization. A valid UUID for an unknown organization gets the same denial as an organization the caller cannot access.

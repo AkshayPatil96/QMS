@@ -20,7 +20,8 @@
     "db:migrate": "pnpm --filter @qms/database db:migrate",
     "db:test": "turbo run db:test --filter @qms/database --filter @qms/api",
     "db:seed": "pnpm --filter @qms/database db:seed",
-    "db:studio": "pnpm --filter @qms/database db:studio"
+    "db:studio": "pnpm --filter @qms/database db:studio",
+    "auth:bootstrap-admin": "turbo run build --filter @qms/api && pnpm --filter @qms/api auth:bootstrap-admin"
   },
   "devDependencies": {
     "prettier": "3.10.2",

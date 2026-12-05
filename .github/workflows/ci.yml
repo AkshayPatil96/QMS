@@ -11,6 +11,15 @@ jobs:
   verify:
     runs-on: ubuntu-latest
     services:
+      redis:
+        image: redis:7.4-alpine
+        ports:
+          - 6379/tcp
+        options: >-
+          --health-cmd "redis-cli ping"
+          --health-interval 5s
+          --health-timeout 3s
+          --health-retries 12
       postgres:
         image: postgres:17-alpine
         env:
@@ -43,4 +52,5 @@ jobs:
       - run: pnpm db:test
         env:
           QMS_TEST_DATABASE_URL: postgresql://qms:qms_ci_test@127.0.0.1:${{ job.services.postgres.ports[5432] }}/qms_test
+          QMS_TEST_REDIS_URL: redis://127.0.0.1:${{ job.services.redis.ports[6379] }}/0
       - run: pnpm build

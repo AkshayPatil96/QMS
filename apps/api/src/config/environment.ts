@@ -16,6 +16,18 @@ const schema = z.object({
     .string()
     .min(32)
     .refine((value) => !value.startsWith('replace-with-')),
+  JWT_ACCESS_TTL_SECONDS: z.coerce.number().int().min(1).max(3600).default(900),
+  REFRESH_SESSION_TTL_SECONDS: z.coerce
+    .number()
+    .int()
+    .min(1)
+    .max(7_776_000)
+    .default(2_592_000),
+  AUTH_COOKIE_SAME_SITE: z.enum(['lax', 'strict', 'none']).default('lax'),
+  AUTH_COOKIE_DOMAIN: z.preprocess(
+    (value) => (value === '' ? undefined : value),
+    z.hostname().optional(),
+  ),
   SWAGGER_ENABLED: z
     .enum(['true', 'false'])
     .default('false')

@@ -1,6 +1,6 @@
 # QMS
 
-QMS is a queue management system for service businesses. The project implements the workspace, local infrastructure, NestJS architecture, database foundation, and tenant authorization from sections 1–8 of the Phase 1 plan.
+QMS is a queue management system for service businesses. The project implements the workspace, local infrastructure, NestJS architecture, database foundation, tenant authorization, and staff authentication from sections 1–9 of the Phase 1 plan.
 
 ## Local development
 
@@ -22,6 +22,8 @@ Use Node.js 24 LTS (`.nvmrc`), pnpm 11.28.8 (`packageManager`), and Docker with 
 - API readiness at `http://localhost:4000/api/v1/health/ready`
 - Swagger at `http://localhost:4000/api/v1/docs` when `SWAGGER_ENABLED=true`
 
+To create the first local superadmin and try the sign-in API, follow the [staff authentication guide](docs/authentication-authorization.md).
+
 Readiness probes PostgreSQL through Prisma and Redis through ioredis. `pnpm infra:logs` tails both services. `pnpm infra:down` stops them and preserves their volumes. Both infrastructure ports bind to localhost. Production infrastructure will be configured separately.
 
 ## Workspace commands
@@ -29,6 +31,6 @@ Readiness probes PostgreSQL through Prisma and Redis through ioredis. `pnpm infr
 - `pnpm build`, `pnpm lint`, `pnpm typecheck`, `pnpm test`, and `pnpm format:check` verify the workspace. The API tests use isolated configuration and do not need Docker.
 - `pnpm format` formats tracked source and configuration. `pnpm db:generate` generates the Prisma client and also runs as a prerequisite of builds that need it.
 - `pnpm db:migrate` applies checked-in migrations. `pnpm db:seed` invokes the seed entry point. Demo records are planned for section 16. `pnpm db:studio` opens Prisma Studio.
-- `pnpm db:test` verifies database constraints and HTTP tenant authorization against a dedicated local PostgreSQL database. See the [database verification steps](docs/database-design.md#database-verification).
+- `pnpm db:test` verifies database constraints, staff sessions, rate limits, and tenant authorization against disposable PostgreSQL and Redis instances. See the [database verification steps](docs/database-design.md#database-verification).
 
 See [Backend architecture](docs/architecture.md) for module boundaries, [Database design](docs/database-design.md) for the schema, and [Multi-tenancy](docs/multi-tenancy.md) for how to scope tenant routes and queries.
