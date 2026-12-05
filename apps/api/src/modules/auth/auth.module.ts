@@ -7,6 +7,7 @@ import { MembershipsModule } from '../memberships/memberships.module.js';
 import { AuthController } from './auth.controller.js';
 import { AuthService } from './auth.service.js';
 import { AuthRateLimitService } from './auth-rate-limit.service.js';
+import { StaffCredentialSetupService } from './staff-credential-setup.service.js';
 
 @Module({
   imports: [
@@ -31,7 +32,7 @@ import { AuthRateLimitService } from './auth-rate-limit.service.js';
     }),
   ],
   controllers: [AuthController],
-  providers: [AuthService, AuthRateLimitService],
-  exports: [AuthService, JwtModule],
+  providers: [AuthService, AuthRateLimitService, StaffCredentialSetupService],
+  exports: [AuthService, JwtModule, StaffCredentialSetupService],
 })
 export class AuthModule {}

@@ -11,7 +11,7 @@ import {
 import { ConfigService } from '@nestjs/config';
 import { ApiProperty, ApiTags } from '@nestjs/swagger';
 import { Transform } from 'class-transformer';
-import { IsEmail, IsString, Length, MaxLength } from 'class-validator';
+import { IsEmail, IsString, Length, Matches, MaxLength } from 'class-validator';
 import type { CookieOptions, Request, Response } from 'express';
 import { CurrentUser, Public } from '../../common/access.js';
 import {
@@ -23,6 +23,7 @@ import type { Environment } from '../../config/environment.js';
 import { MembershipsService } from '../memberships/memberships.service.js';
 import { AuthRateLimitService } from './auth-rate-limit.service.js';
 import { AuthService, type AuthenticatedUser } from './auth.service.js';
+import { StaffCredentialSetupService } from './staff-credential-setup.service.js';
 
 class LoginDto {
   @ApiProperty({ format: 'email', maxLength: 254 })
@@ -39,6 +40,28 @@ class LoginDto {
   password!: string;
 }
 
+class OwnerSetupDto {
+  @ApiProperty({
+    writeOnly: true,
+    description: 'Single-use owner setup code',
+    minLength: 43,
+    maxLength: 43,
+  })
+  @IsString()
+  @Matches(/^[A-Za-z0-9_-]{43}$/)
+  code!: string;
+
+  @ApiProperty({
+    format: 'password',
+    writeOnly: true,
+    minLength: 12,
+    maxLength: 128,
+  })
+  @IsString()
+  @Length(12, 128)
+  password!: string;
+}
+
 const clientIp = (request: Request) =>
   request.ip ?? request.socket.remoteAddress ?? 'unknown';
 
@@ -49,6 +72,7 @@ export class AuthController {
   constructor(
     private readonly auth: AuthService,
     private readonly limiter: AuthRateLimitService,
+    private readonly setup: StaffCredentialSetupService,
     private readonly memberships: MembershipsService,
     private readonly config: ConfigService<Environment, true>,
   ) {}
@@ -67,6 +91,18 @@ export class AuthController {
       response,
       await this.auth.login(input.email, input.password),
     );
+  }
+
+  @Public()
+  @Post('owner-setup')
+  @HttpCode(204)
+  @Header('Cache-Control', 'no-store')
+  async completeOwnerSetup(
+    @Body() input: OwnerSetupDto,
+    @Req() request: Request,
+  ) {
+    await this.limiter.consume('owner-setup', clientIp(request), 10, 900);
+    await this.setup.claim(input.code, input.password);
   }
 
   @Public()

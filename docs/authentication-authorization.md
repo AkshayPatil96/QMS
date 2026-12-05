@@ -37,4 +37,42 @@ Platform and organization permissions use separate matrices. `SUPER_ADMIN` grant
 
 Use `@RequirePlatformPermission()` on platform administration routes and `@RequireOrganizationPermission()` on tenant routes. Membership access changes recheck the actor's current role and run in a transaction that locks the organization before counting active owners. Only owners can grant or modify admin or owner memberships. The transaction prevents demoting or deactivating the last active owner and records each successful access change. Future membership and account-deactivation entry points must preserve this invariant.
 
-Section 10 adds tenant creation and onboarding. Staff can sign in through the API now. The web sign-in interface comes with the frontend phase.
+## Onboard an organization
+
+Sign in as a superadmin and keep its cookies in a separate client session. Send `POST /api/v1/admin/organizations` with the organization, owner, and initial branch. Use the same trusted `Origin` header required by login for all mutations.
+
+```json
+{
+  "name": "Demo Clinic",
+  "slug": "demo-clinic",
+  "businessCategory": "HEALTHCARE",
+  "email": "clinic@example.test",
+  "phone": "+91 00000 00000",
+  "owner": {
+    "email": "owner@example.test",
+    "firstName": "Demo",
+    "lastName": "Owner"
+  },
+  "branch": {
+    "name": "Main",
+    "slug": "main",
+    "addressLine1": "Example Street",
+    "city": "Pune",
+    "state": "Maharashtra",
+    "postalCode": "000000"
+  }
+}
+```
+
+The response contains `organization`, `branch`, `settings`, `owner`, and `ownerSetup`. Creation commits with the first owner membership, branch, default settings, and an audit record. The branch inherits the organization's timezone unless one is supplied. For an existing active owner, provide their email. Their account, password, and other memberships are preserved, and `ownerSetup` is `null`.
+
+For a new owner, privately pass the single-use `ownerSetup.code` to the verified recipient. It expires after 24 hours. The owner sends `POST /api/v1/auth/owner-setup` with JSON containing `code` and their chosen `password` of 12–128 characters. A `204` means they can now sign in. Use a separate client session for the owner's sign-in, then use `GET /api/v1/auth/memberships` to verify their access. PostgreSQL stores the code hash. Keep the code out of URLs and logs. [OWASP one-time credential setup guidance](https://cheatsheetseries.owasp.org/cheatsheets/Forgot_Password_Cheat_Sheet.html)
+
+| Superadmin route                                                        | Behavior                                                                                                                                      |
+| ----------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------- |
+| `GET /api/v1/admin/organizations`                                       | Lists organizations. Supports `page`, `limit`, and optional `status` filtering.                                                               |
+| `GET /api/v1/admin/organizations/:id`                                   | Returns the organization, first branch, settings, and active owner memberships.                                                               |
+| `PATCH /api/v1/admin/organizations/:id/status`                          | Accepts `{"status":"ACTIVE"}` or `{"status":"INACTIVE"}`. Deactivation blocks access to that tenant and preserves memberships.                |
+| `POST /api/v1/admin/organizations/:id/owners/:membershipId/setup-token` | Issues a replacement code for a pending owner and invalidates any previous code. Also use it if an existing pending owner needs a fresh code. |
+
+The web sign-in and platform administration screens come with the frontend phase.

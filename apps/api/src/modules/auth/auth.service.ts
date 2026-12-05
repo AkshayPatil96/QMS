@@ -60,7 +60,7 @@ export class AuthService implements OnModuleInit {
       password,
       user?.passwordHash ?? this.dummyHash,
     );
-    if (!valid || user?.status !== 'ACTIVE')
+    if (!valid || !user?.passwordHash || user.status !== 'ACTIVE')
       throw new UnauthorizedException('Invalid credentials');
 
     const refreshToken = randomBytes(32).toString('base64url');
