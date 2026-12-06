@@ -29,9 +29,12 @@ export function Brand({
   );
 }
 
-export function Avatar({ name }: { name: string }) {
+export function Avatar({ name, round }: { name: string; round?: boolean }) {
   return (
-    <span className="avatar" aria-hidden="true">
+    <span
+      className={round ? 'avatar avatar-round' : 'avatar'}
+      aria-hidden="true"
+    >
       {name
         .trim()
         .split(/\s+/)
@@ -151,10 +154,12 @@ export function EmptyState({
   title,
   description,
   icon: Icon = CircleDashed,
+  action,
 }: {
   title: string;
   description?: string;
   icon?: LucideIcon;
+  action?: ReactNode;
 }) {
   return (
     <div className="state-box">
@@ -163,6 +168,7 @@ export function EmptyState({
       </span>
       <h2>{title}</h2>
       {description && <p>{description}</p>}
+      {action}
     </div>
   );
 }

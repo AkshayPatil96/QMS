@@ -6,6 +6,17 @@ import {
   SettingsScreen,
   StaffScreen,
 } from '@/features/management/business';
+import {
+  AnalyticsScreen,
+  DisplaysScreen,
+  NotificationsScreen,
+} from '@/features/queue/insights';
+import { LiveQueueScreen } from '@/features/queue/live-queue';
+import {
+  ProviderWorkspaceScreen,
+  QueueSettingsScreen,
+  TokenHistoryScreen,
+} from '@/features/queue/screens';
 
 const screens = {
   branches: BranchesScreen,
@@ -13,6 +24,13 @@ const screens = {
   providers: ProvidersScreen,
   staff: StaffScreen,
   settings: SettingsScreen,
+  queue: LiveQueueScreen,
+  'queue-settings': QueueSettingsScreen,
+  tokens: TokenHistoryScreen,
+  workspace: ProviderWorkspaceScreen,
+  displays: DisplaysScreen,
+  notifications: NotificationsScreen,
+  analytics: AnalyticsScreen,
 };
 
 const titles = {
@@ -21,6 +39,13 @@ const titles = {
   providers: 'Providers',
   staff: 'Staff',
   settings: 'Organization settings',
+  queue: 'Live queue',
+  'queue-settings': 'Queue settings',
+  tokens: 'Token history',
+  workspace: 'My workspace',
+  displays: 'Display screens',
+  notifications: 'Notifications',
+  analytics: 'Analytics',
 };
 
 export async function generateMetadata({
