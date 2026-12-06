@@ -50,3 +50,17 @@ Services require a `name` and positive `defaultDurationMinutes`. Providers requi
 Both assignment routes accept `{ "status": "ACTIVE" }` or `{ "status": "INACTIVE" }`. `PUT` sets the status of the same relationship on repeat calls. Assign the service to the branch before assigning a provider to that combination. Service and provider records also support status changes. Each record keeps its own status so links are preserved during deactivation and reactivation.
 
 All lists use the same pagination response as branches. Service lists support `sortBy=name` or `sortBy=createdAt`. Provider lists support `sortBy=displayName` or `sortBy=createdAt`. Assignment lists support `status` and `sortOrder` by creation time.
+
+## Staff memberships
+
+| Method  | Path under `/organizations/:organizationId` | Access         |
+| ------- | ------------------------------------------- | -------------- |
+| `GET`   | `/memberships`                              | Owner or admin |
+| `POST`  | `/memberships`                              | Owner or admin |
+| `PATCH` | `/memberships/:membershipId`                | Owner or admin |
+
+Add someone with an existing active QMS account by sending their `email` and organization `role`. Duplicate memberships return `409`. The staff member signs in with their existing credentials. New accounts require a separate credential setup flow.
+
+Send `role`, `status`, or both to update a membership. Only an owner can grant or manage owner and admin roles. Demoting or deactivating the last active owner returns `409`. Deactivating a membership blocks access to that organization immediately, including for signed-in staff.
+
+The staff list supports `role` and `status` filters, `sortBy=name` or `sortBy=createdAt`, and the same paging and sort direction as the other lists.

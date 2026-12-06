@@ -1,9 +1,13 @@
 import { PrismaPg } from '@prisma/adapter-pg';
 import { PrismaClient } from './generated/prisma/client';
 
-export { BusinessCategory, RecordStatus } from './generated/prisma/enums';
+export {
+  BusinessCategory,
+  OrganizationRole,
+  RecordStatus,
+} from './generated/prisma/enums';
 export type { Prisma } from './generated/prisma/client';
-export type { OrganizationRole, PlatformRole } from './generated/prisma/enums';
+export type { PlatformRole } from './generated/prisma/enums';
 
 export function createPrismaClient(connectionString: string) {
   return new PrismaClient({

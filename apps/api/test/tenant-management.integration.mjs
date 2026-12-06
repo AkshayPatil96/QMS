@@ -436,6 +436,109 @@ test('tenant management applies permissions and scopes records to the active org
     },
   );
 
+  await t.test(
+    'staff management protects roles and restricts membership changes to the current tenant',
+    async () => {
+      const members = `${tenantPath}/memberships`;
+      const ownerMembership = await prisma.membership.findUniqueOrThrow({
+        where: {
+          organizationId_userId: { organizationId: alpha.id, userId: owner.id },
+        },
+      });
+      const admin = await makeUser('admin');
+      const staff = await makeUser('staff');
+      const alreadyInBeta = await prisma.membership.create({
+        data: {
+          organizationId: beta.id,
+          userId: staff.id,
+          role: 'RECEPTIONIST',
+        },
+      });
+
+      await expectStatus(403, members, receptionistCookie);
+      await expectStatus(404, members, ownerCookie, 'POST', {
+        email: `unknown-${key}@example.test`,
+        role: 'RECEPTIONIST',
+      });
+      await expectStatus(201, members, ownerCookie, 'POST', {
+        email: admin.email,
+        role: 'ADMIN',
+      });
+      const adminCookie = await login(admin);
+      await expectStatus(403, members, adminCookie, 'POST', {
+        email: staff.email,
+        role: 'OWNER',
+      });
+      const added = await (
+        await expectStatus(201, members, adminCookie, 'POST', {
+          email: ` ${staff.email.toUpperCase()} `,
+          role: 'RECEPTIONIST',
+        })
+      ).json();
+      assert.equal(added.user.id, staff.id);
+      assert.equal(Object.hasOwn(added.user, 'passwordHash'), false);
+      await expectStatus(409, members, adminCookie, 'POST', {
+        email: staff.email,
+        role: 'RECEPTIONIST',
+      });
+      const current = `${members}/${added.id}`;
+      await expectStatus(
+        404,
+        `${members}/${alreadyInBeta.id}`,
+        adminCookie,
+        'PATCH',
+        { status: 'INACTIVE' },
+      );
+      await expectStatus(403, current, adminCookie, 'PATCH', { role: 'ADMIN' });
+      await expectStatus(
+        403,
+        `${members}/${ownerMembership.id}`,
+        adminCookie,
+        'PATCH',
+        { status: 'INACTIVE' },
+      );
+      await expectStatus(
+        409,
+        `${members}/${ownerMembership.id}`,
+        ownerCookie,
+        'PATCH',
+        { role: 'ADMIN' },
+      );
+      await expectStatus(
+        409,
+        `${members}/${ownerMembership.id}`,
+        ownerCookie,
+        'PATCH',
+        { status: 'INACTIVE' },
+      );
+
+      const staffCookie = await login(staff);
+      await expectStatus(200, tenantPath, staffCookie);
+      await expectStatus(200, current, adminCookie, 'PATCH', {
+        role: 'SERVICE_PROVIDER',
+        status: 'INACTIVE',
+      });
+      await expectStatus(403, tenantPath, staffCookie);
+      await expectStatus(200, `organizations/${beta.id}`, staffCookie);
+      const listed = await (
+        await expectStatus(
+          200,
+          `${members}?role=SERVICE_PROVIDER&status=INACTIVE&sortBy=name`,
+          adminCookie,
+        )
+      ).json();
+      assert.deepEqual(
+        listed.items.map(({ id }) => id),
+        [added.id],
+      );
+      assert.equal(listed.total, 1);
+      await expectStatus(200, current, ownerCookie, 'PATCH', {
+        status: 'ACTIVE',
+      });
+      await expectStatus(200, tenantPath, staffCookie);
+    },
+  );
+
   const swagger = await send('docs-json');
   assert.equal(swagger.status, 200);
   const document = await swagger.json();
