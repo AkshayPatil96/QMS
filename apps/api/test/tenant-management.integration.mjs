@@ -37,6 +37,8 @@ test('tenant management applies permissions and scopes records to the active org
       await prisma.$transaction([
         prisma.auditLog.deleteMany({ where: { organizationId } }),
         prisma.refreshSession.deleteMany({ where: { userId } }),
+        prisma.queueSession.deleteMany({ where: { organizationId } }),
+        prisma.queue.deleteMany({ where: { organizationId } }),
         prisma.providerAssignment.deleteMany({ where: { organizationId } }),
         prisma.serviceProvider.deleteMany({ where: { organizationId } }),
         prisma.branchService.deleteMany({ where: { organizationId } }),
@@ -433,6 +435,141 @@ test('tenant management applies permissions and scopes records to the active org
         ).total,
         1,
       );
+    },
+  );
+
+  await t.test(
+    'receptionists operate sessions while queue configuration stays with managers',
+    async () => {
+      const service = await prisma.service.create({
+        data: {
+          organizationId: alpha.id,
+          name: 'Walk-in service',
+          defaultDurationMinutes: 20,
+        },
+      });
+      await prisma.branchService.create({
+        data: {
+          organizationId: alpha.id,
+          branchId: branch.id,
+          serviceId: service.id,
+        },
+      });
+      const desk = `${tenantPath}/queues`;
+      const queueInput = {
+        branchId: branch.id,
+        serviceId: service.id,
+        name: 'Walk-ins',
+        tokenPrefix: 'A',
+        maxTokens: 20,
+        requiresCheckIn: true,
+      };
+      await expectStatus(401, desk);
+      await expectStatus(403, desk, platformCookie);
+      await expectStatus(403, desk, receptionistCookie, 'POST', queueInput);
+      await expectStatus(404, desk, ownerCookie, 'POST', {
+        ...queueInput,
+        branchId: foreignBranch.id,
+      });
+      await expectStatus(400, desk, ownerCookie, 'POST', {
+        ...queueInput,
+        tokenPrefix: 'invalid prefix',
+      });
+      const queue = await (
+        await expectStatus(201, desk, ownerCookie, 'POST', queueInput)
+      ).json();
+      await expectStatus(409, desk, ownerCookie, 'POST', queueInput);
+      const queuePath = `${desk}/${queue.id}`;
+      const sessions = `${queuePath}/sessions`;
+      await expectStatus(
+        200,
+        `${desk}?branchId=${branch.id}`,
+        receptionistCookie,
+      );
+      await expectStatus(403, queuePath, receptionistCookie, 'PATCH', {
+        tokenPrefix: 'B',
+      });
+      await expectStatus(400, queuePath, ownerCookie, 'PATCH', {
+        branchId: foreignBranch.id,
+      });
+
+      const opening = await Promise.all([
+        send(sessions, receptionistCookie, 'POST'),
+        send(sessions, ownerCookie, 'POST'),
+      ]);
+      assert.deepEqual(opening.map(({ status }) => status).sort(), [201, 409]);
+      const first = await opening.find(({ status }) => status === 201).json();
+      assert.equal(first.ordinal, 1);
+      assert.equal(first.maxTokens, 20);
+      assert.match(first.serviceDate, /^\d{4}-\d{2}-\d{2}$/);
+      assert.equal(first.timezone, branch.timezone);
+      const session = `${tenantPath}/queue-sessions/${first.id}`;
+      const act = (expected, action) =>
+        expectStatus(
+          expected,
+          `${session}/actions`,
+          receptionistCookie,
+          'POST',
+          { action },
+        );
+      const snapshot = await (
+        await expectStatus(200, session, receptionistCookie)
+      ).json();
+      assert.equal(snapshot.counts.WAITING, 0);
+      assert.deepEqual(snapshot.currentTokens, []);
+      assert.deepEqual(snapshot.eligibleProviders, []);
+      await expectStatus(
+        404,
+        `${tenantPath}/queue-sessions/${randomUUID()}`,
+        ownerCookie,
+      );
+      await act(200, 'PAUSE');
+      await act(409, 'PAUSE');
+      await expectStatus(409, sessions, receptionistCookie, 'POST');
+      await act(200, 'RESUME');
+      await expectStatus(200, queuePath, ownerCookie, 'PATCH', {
+        tokenPrefix: 'B',
+        maxTokens: null,
+      });
+      const closed = await (await act(200, 'CLOSE')).json();
+      assert.equal(closed.status, 'CLOSED');
+      assert.equal(closed.revision, 3);
+      assert.equal(closed.tokenPrefix, 'A');
+      await act(409, 'RESUME');
+      const next = await (
+        await expectStatus(201, sessions, receptionistCookie, 'POST')
+      ).json();
+      assert.equal(
+        next.ordinal,
+        next.serviceDate === first.serviceDate ? 2 : 1,
+      );
+      assert.equal(next.tokenPrefix, 'B');
+      assert.equal(next.maxTokens, null);
+      const page = await (
+        await expectStatus(
+          200,
+          `${sessions}?serviceDate=${first.serviceDate}&status=CLOSED`,
+          receptionistCookie,
+        )
+      ).json();
+      assert.equal(page.total, 1);
+      assert.equal(page.items[0].id, first.id);
+      await expectStatus(
+        400,
+        `${sessions}?serviceDate=2026-02-30`,
+        receptionistCookie,
+      );
+      await expectStatus(200, queuePath, ownerCookie, 'PATCH', {
+        status: 'INACTIVE',
+      });
+      await expectStatus(
+        200,
+        `${tenantPath}/queue-sessions/${next.id}/actions`,
+        receptionistCookie,
+        'POST',
+        { action: 'CLOSE' },
+      );
+      await expectStatus(409, sessions, receptionistCookie, 'POST');
     },
   );
 

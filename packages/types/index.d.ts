@@ -109,3 +109,59 @@ export type OrganizationDetail = Organization & {
   settings: BusinessSettings | null;
   memberships: { id: string; user: Membership['user'] }[];
 };
+
+export type Queue = {
+  id: string;
+  organizationId: string;
+  branchId: string;
+  serviceId: string;
+  name: string;
+  tokenPrefix: string;
+  maxTokens: number | null;
+  requiresCheckIn: boolean;
+  status: Status;
+  createdAt: string;
+  updatedAt: string;
+};
+export type QueueSessionStatus = 'OPEN' | 'PAUSED' | 'CLOSED';
+export type QueueSessionAction = 'PAUSE' | 'RESUME' | 'CLOSE';
+export type QueueSession = {
+  id: string;
+  organizationId: string;
+  queueId: string;
+  branchId: string;
+  serviceId: string;
+  serviceDate: string;
+  ordinal: number;
+  timezone: string;
+  tokenPrefix: string;
+  maxTokens: number | null;
+  requiresCheckIn: boolean;
+  status: QueueSessionStatus;
+  revision: number;
+  openedAt: string;
+  closedAt: string | null;
+};
+export type QueueTokenStatus =
+  | 'WAITING'
+  | 'CALLED'
+  | 'IN_SERVICE'
+  | 'SKIPPED'
+  | 'COMPLETED'
+  | 'CANCELLED'
+  | 'NO_SHOW';
+export type QueueSessionSnapshot = QueueSession & {
+  eligibleProviders: Pick<Provider, 'id' | 'displayName'>[];
+  counts: Record<QueueTokenStatus, number>;
+  currentTokens: {
+    id: string;
+    number: number;
+    displayLabel: string;
+    customerName: string;
+    providerId: string | null;
+    status: QueueTokenStatus;
+    checkedInAt: string | null;
+    calledAt: string | null;
+    startedAt: string | null;
+  }[];
+};
