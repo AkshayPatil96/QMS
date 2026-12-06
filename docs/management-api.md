@@ -29,3 +29,24 @@ Branch creation requires `name`, `slug`, `addressLine1`, `city`, `state`, and `p
 Branch and platform organization lists accept `page`, `limit`, `status`, `sortBy` (`name` or `createdAt`), and `sortOrder` (`asc` or `desc`). They return `{ items, total, page, limit }`. The default is 20 items sorted by most recent creation.
 
 The API returns `403` if the caller lacks permission for the requested organization and `404` if a resource ID is absent from that organization.
+
+## Services and providers
+
+| Method  | Path under `/organizations/:organizationId`               | Access                                                    |
+| ------- | --------------------------------------------------------- | --------------------------------------------------------- |
+| `GET`   | `/services` and `/services/:serviceId`                    | Active organization members                               |
+| `POST`  | `/services`                                               | Owner or admin                                            |
+| `PATCH` | `/services/:serviceId`                                    | Owner or admin                                            |
+| `GET`   | `/branches/:branchId/services`                            | Active organization members                               |
+| `PUT`   | `/branches/:branchId/services/:serviceId`                 | Owner or admin                                            |
+| `GET`   | `/providers` and `/providers/:providerId`                 | Active organization members                               |
+| `POST`  | `/providers`                                              | Owner or admin                                            |
+| `PATCH` | `/providers/:providerId`                                  | Owner or admin                                            |
+| `GET`   | `/providers/:providerId/assignments`                      | Owner, admin, receptionist, or the provider's linked user |
+| `PUT`   | `/providers/:providerId/assignments/:branchId/:serviceId` | Owner or admin                                            |
+
+Services require a `name` and positive `defaultDurationMinutes`. Providers require `firstName`, `lastName`, and `displayName`. A provider's optional `userId` must belong to a member of the same organization. Set `userId: null` to unlink the account.
+
+Both assignment routes accept `{ "status": "ACTIVE" }` or `{ "status": "INACTIVE" }`. `PUT` sets the status of the same relationship on repeat calls. Assign the service to the branch before assigning a provider to that combination. Service and provider records also support status changes. Each record keeps its own status so links are preserved during deactivation and reactivation.
+
+All lists use the same pagination response as branches. Service lists support `sortBy=name` or `sortBy=createdAt`. Provider lists support `sortBy=displayName` or `sortBy=createdAt`. Assignment lists support `status` and `sortOrder` by creation time.

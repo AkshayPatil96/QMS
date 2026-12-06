@@ -1,0 +1,192 @@
+import { Inject, Injectable, NotFoundException } from '@nestjs/common';
+import type { Prisma, RecordStatus } from '@qms/database';
+import type { TenantContext } from '../../common/access.js';
+import type { ListRecordsDto } from '../../common/dto.js';
+import { hasPrismaCode } from '../../common/prisma-error.js';
+import {
+  type DatabaseClient,
+  PRISMA,
+} from '../../infrastructure/infrastructure.module.js';
+import type {
+  CreateProviderDto,
+  ListProvidersDto,
+  UpdateProviderDto,
+} from './provider.dto.js';
+
+@Injectable()
+export class ProvidersService {
+  constructor(@Inject(PRISMA) private readonly prisma: DatabaseClient) {}
+
+  async list(
+    { organizationId }: TenantContext,
+    { page, limit, status, sortBy, sortOrder }: ListProvidersDto,
+  ) {
+    const where = { organizationId, status };
+    const [items, total] = await this.prisma.$transaction(
+      [
+        this.prisma.serviceProvider.findMany({
+          where,
+          orderBy: [{ [sortBy]: sortOrder }, { id: sortOrder }],
+          skip: (page - 1) * limit,
+          take: limit,
+        }),
+        this.prisma.serviceProvider.count({ where }),
+      ],
+      { isolationLevel: 'RepeatableRead' },
+    );
+    return { items, total, page, limit };
+  }
+
+  async get({ organizationId }: TenantContext, id: string) {
+    const provider = await this.prisma.serviceProvider.findUnique({
+      where: { organizationId_id: { organizationId, id } },
+    });
+    if (!provider) throw new NotFoundException('Provider not found');
+    return provider;
+  }
+
+  create(
+    actorUserId: string,
+    { organizationId }: TenantContext,
+    input: CreateProviderDto,
+  ) {
+    return this.prisma.$transaction(async (tx) => {
+      await this.checkMember(tx, organizationId, input.userId);
+      const provider = await tx.serviceProvider.create({
+        data: { ...input, organizationId },
+      });
+      await tx.auditLog.create({
+        data: {
+          organizationId,
+          actorUserId,
+          action: 'provider.created',
+          entityType: 'ServiceProvider',
+          entityId: provider.id,
+        },
+      });
+      return provider;
+    });
+  }
+
+  async update(
+    actorUserId: string,
+    { organizationId }: TenantContext,
+    id: string,
+    input: UpdateProviderDto,
+  ) {
+    try {
+      return await this.prisma.$transaction(async (tx) => {
+        await this.checkMember(tx, organizationId, input.userId);
+        const provider = await tx.serviceProvider.update({
+          where: { organizationId_id: { organizationId, id } },
+          data: input,
+        });
+        await tx.auditLog.create({
+          data: {
+            organizationId,
+            actorUserId,
+            action: 'provider.updated',
+            entityType: 'ServiceProvider',
+            entityId: id,
+          },
+        });
+        return provider;
+      });
+    } catch (error) {
+      if (hasPrismaCode(error, 'P2025'))
+        throw new NotFoundException('Provider not found');
+      throw error;
+    }
+  }
+
+  async listAssignments(
+    actorUserId: string,
+    { organizationId, role }: TenantContext,
+    providerId: string,
+    { page, limit, status, sortOrder }: ListRecordsDto,
+  ) {
+    const where = { organizationId, providerId, status };
+    const [provider, items, total] = await this.prisma.$transaction(
+      [
+        this.prisma.serviceProvider.findUnique({
+          where: {
+            organizationId_id: { organizationId, id: providerId },
+            userId: role === 'SERVICE_PROVIDER' ? actorUserId : undefined,
+          },
+          select: { id: true },
+        }),
+        this.prisma.providerAssignment.findMany({
+          where,
+          orderBy: [{ createdAt: sortOrder }, { id: sortOrder }],
+          skip: (page - 1) * limit,
+          take: limit,
+        }),
+        this.prisma.providerAssignment.count({ where }),
+      ],
+      { isolationLevel: 'RepeatableRead' },
+    );
+    if (!provider) throw new NotFoundException('Provider not found');
+    return { items, total, page, limit };
+  }
+
+  setAssignment(
+    actorUserId: string,
+    { organizationId }: TenantContext,
+    {
+      providerId,
+      branchId,
+      serviceId,
+    }: { providerId: string; branchId: string; serviceId: string },
+    status: RecordStatus,
+  ) {
+    const key = { organizationId, providerId, branchId, serviceId };
+    return this.prisma.$transaction(async (tx) => {
+      const provider = await tx.serviceProvider.findUnique({
+        where: { organizationId_id: { organizationId, id: providerId } },
+        select: { id: true },
+      });
+      if (!provider) throw new NotFoundException('Provider not found');
+      const branchService = await tx.branchService.findUnique({
+        where: {
+          organizationId_branchId_serviceId: {
+            organizationId,
+            branchId,
+            serviceId,
+          },
+        },
+        select: { id: true },
+      });
+      if (!branchService)
+        throw new NotFoundException('Branch-service combination not found');
+      const assignment = await tx.providerAssignment.upsert({
+        where: { organizationId_providerId_branchId_serviceId: key },
+        create: { ...key, status },
+        update: { status },
+      });
+      await tx.auditLog.create({
+        data: {
+          organizationId,
+          actorUserId,
+          action: 'provider_assignment.status_set',
+          entityType: 'ProviderAssignment',
+          entityId: assignment.id,
+          metadata: { status },
+        },
+      });
+      return assignment;
+    });
+  }
+
+  private async checkMember(
+    tx: Prisma.TransactionClient,
+    organizationId: string,
+    userId: string | null | undefined,
+  ) {
+    if (!userId) return;
+    const member = await tx.membership.findUnique({
+      where: { organizationId_userId: { organizationId, userId } },
+      select: { id: true },
+    });
+    if (!member) throw new NotFoundException('Organization member not found');
+  }
+}

@@ -1,4 +1,4 @@
-import { ApiPropertyOptional } from '@nestjs/swagger';
+import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { Transform, Type } from 'class-transformer';
 import { IsEnum, IsIn, IsInt, Max, Min, ValidateIf } from 'class-validator';
 import { RecordStatus } from '@qms/database';
@@ -39,4 +39,10 @@ export class ListNamedRecordsDto extends ListRecordsDto {
   @ApiPropertyOptional({ enum: ['name', 'createdAt'], default: 'createdAt' })
   @IsIn(['name', 'createdAt'])
   sortBy: 'name' | 'createdAt' = 'createdAt';
+}
+
+export class SetRecordStatusDto {
+  @ApiProperty({ enum: RecordStatus })
+  @IsEnum(RecordStatus)
+  status!: RecordStatus;
 }

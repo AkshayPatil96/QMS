@@ -15,7 +15,7 @@ import {
   MaxLength,
   ValidateNested,
 } from 'class-validator';
-import { BusinessCategory, RecordStatus } from '@qms/database';
+import { BusinessCategory } from '@qms/database';
 import { ifProvided, slugPattern, trim } from '../../common/dto.js';
 import { CreateBranchDto } from '../branches/branch.dto.js';
 
@@ -131,10 +131,4 @@ export class UpdateBusinessSettingsDto {
   @IsLocale()
   @MaxLength(35)
   defaultLocale?: string;
-}
-
-export class SetOrganizationStatusDto {
-  @ApiProperty({ enum: RecordStatus })
-  @IsEnum(RecordStatus)
-  status!: RecordStatus;
 }
