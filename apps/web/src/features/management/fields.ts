@@ -81,9 +81,24 @@ export const branchFields: Field[] = [
 ];
 
 export const terminologyFields: Field[] = [
-  { name: 'customerLabel', label: 'Customer label', required: true },
-  { name: 'providerLabel', label: 'Provider label', required: true },
-  { name: 'serviceLabel', label: 'Service label', required: true },
+  {
+    name: 'customerLabel',
+    label: 'Customer label',
+    required: true,
+    hint: 'Singular, such as Patient or Guest.',
+  },
+  {
+    name: 'providerLabel',
+    label: 'Provider label',
+    required: true,
+    hint: 'Singular, such as Doctor or Stylist.',
+  },
+  {
+    name: 'serviceLabel',
+    label: 'Service label',
+    required: true,
+    hint: 'Singular, such as Consultation. Used in navigation and booking.',
+  },
   {
     name: 'defaultLocale',
     label: 'Default locale',

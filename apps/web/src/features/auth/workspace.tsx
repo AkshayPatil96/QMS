@@ -18,8 +18,8 @@ import {
   Users,
   type LucideIcon,
 } from 'lucide-react';
-import { useQueryClient } from '@tanstack/react-query';
-import type { SessionMembership } from '@qms/types';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
+import type { BusinessSettings, SessionMembership } from '@qms/types';
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import {
@@ -38,17 +38,52 @@ import {
   ErrorState,
   LoadingState,
 } from '@/components/ui';
-import { changeSession } from '@/lib/api';
-import { canManage, categoryLabels, roleLabels } from '@/lib/presentation';
+import { api, ApiError, changeSession } from '@/lib/api';
+import {
+  canManage,
+  categoryLabels,
+  roleLabels,
+  termsFrom,
+  type Terms,
+} from '@/lib/presentation';
 import { useSession, type Session } from './session';
 
-type TenantWorkspace = { membership: SessionMembership; userId: string };
+type TenantWorkspace = {
+  membership: SessionMembership;
+  userId: string;
+  terms: Terms;
+};
 const Tenant = createContext<TenantWorkspace | null>(null);
 export function useWorkspace() {
   const workspace = useContext(Tenant);
   if (!workspace)
     throw new Error('This screen needs an organization workspace.');
   return workspace;
+}
+
+export const defaultSettings: BusinessSettings = {
+  customerLabel: 'Customer',
+  providerLabel: 'Provider',
+  serviceLabel: 'Service',
+  defaultLocale: 'en-IN',
+};
+
+// Organizations created before settings existed return 404; treat that as defaults.
+export function useSettings(organizationId?: string) {
+  const path = `/organizations/${organizationId}/settings`;
+  return useQuery({
+    queryKey: ['data', path],
+    enabled: !!organizationId,
+    queryFn: async ({ signal }) => {
+      try {
+        return await api<BusinessSettings>(path, { signal });
+      } catch (error) {
+        if (error instanceof ApiError && error.status === 404)
+          return defaultSettings;
+        throw error;
+      }
+    },
+  });
 }
 
 type NavItem = {
@@ -58,7 +93,7 @@ type NavItem = {
   exact?: boolean;
 };
 
-function navItems(membership?: SessionMembership): NavItem[] {
+function navItems(membership?: SessionMembership, terms?: Terms): NavItem[] {
   if (!membership)
     return [
       { label: 'Overview', href: '/admin/dashboard', icon: LayoutDashboard },
@@ -68,8 +103,16 @@ function navItems(membership?: SessionMembership): NavItem[] {
   const items = [
     { label: 'Overview', href: base, icon: LayoutDashboard, exact: true },
     { label: 'Branches', href: `${base}/branches`, icon: Building2 },
-    { label: 'Services', href: `${base}/services`, icon: ListChecks },
-    { label: 'Providers', href: `${base}/providers`, icon: BriefcaseBusiness },
+    {
+      label: terms?.services ?? 'Services',
+      href: `${base}/services`,
+      icon: ListChecks,
+    },
+    {
+      label: terms?.providers ?? 'Providers',
+      href: `${base}/providers`,
+      icon: BriefcaseBusiness,
+    },
   ];
   if (canManage(membership.role))
     items.push({ label: 'Staff', href: `${base}/staff`, icon: Users });
@@ -173,15 +216,17 @@ function AccountMenu({
 function WorkspaceShell({
   session,
   membership,
+  terms,
   children,
 }: {
   session: Session;
   membership?: SessionMembership;
+  terms?: Terms;
   children: ReactNode;
 }) {
   const pathname = usePathname();
   const [mobileMenu, setMobileMenu] = useState(false);
-  const items = navItems(membership);
+  const items = navItems(membership, terms);
   const active = items.find(
     (item) =>
       pathname === item.href ||
@@ -296,6 +341,8 @@ export function ProtectedWorkspace({
   const membership = session?.memberships.find(
     (item) => item.organization.id === organizationId?.toLowerCase(),
   );
+  const settings = useSettings(membership?.organization.id);
+  const terms = termsFrom(settings.data ?? defaultSettings);
   useEffect(() => {
     if (session === null) router.replace('/login');
   }, [router, session]);
@@ -327,9 +374,13 @@ export function ProtectedWorkspace({
       </main>
     );
   return (
-    <WorkspaceShell session={session} membership={membership}>
+    <WorkspaceShell
+      session={session}
+      membership={membership}
+      terms={membership ? terms : undefined}
+    >
       {membership ? (
-        <Tenant.Provider value={{ membership, userId: session.user.id }}>
+        <Tenant.Provider value={{ membership, userId: session.user.id, terms }}>
           {children}
         </Tenant.Provider>
       ) : (

@@ -48,8 +48,8 @@ function useSetAssignment() {
   };
 }
 
-const offeringsColumns: Column<BranchService>[] = [
-  { label: 'Service', cell: ({ service }) => <strong>{service.name}</strong> },
+const offeringsColumns = (service: string): Column<BranchService>[] => [
+  { label: service, cell: ({ service }) => <strong>{service.name}</strong> },
   {
     label: 'Default duration',
     cell: ({ service }) => `${service.defaultDurationMinutes} min`,
@@ -61,7 +61,8 @@ const offeringsColumns: Column<BranchService>[] = [
 ];
 
 export function BranchOfferingsScreen({ branchId }: { branchId: string }) {
-  const { organization, role } = useWorkspace().membership;
+  const { membership, terms } = useWorkspace();
+  const { organization, role } = membership;
   const base = `/organizations/${organization.id}`;
   const branchPath = `${base}/branches/${branchId}`;
   const path = `${branchPath}/services`;
@@ -85,7 +86,7 @@ export function BranchOfferingsScreen({ branchId }: { branchId: string }) {
 
   const serviceField: Field = {
     name: 'serviceId',
-    label: 'Service',
+    label: terms.service,
     required: true,
     options: (services.data ?? []).map((service) => ({
       value: service.id,
@@ -95,7 +96,7 @@ export function BranchOfferingsScreen({ branchId }: { branchId: string }) {
   return (
     <>
       <PageHeading
-        title="Branch services"
+        title={`Branch ${terms.services.toLowerCase()}`}
         description={branch.data.name}
         back={{
           href: `/dashboard/${organization.id}/branches`,
@@ -109,15 +110,15 @@ export function BranchOfferingsScreen({ branchId }: { branchId: string }) {
               onClick={() => setEditing(null)}
             >
               <Plus />
-              Assign service
+              Assign {terms.service.toLowerCase()}
             </button>
           )
         }
       />
       <RecordTable
         path={path}
-        label="Assigned services"
-        columns={offeringsColumns}
+        label={`Assigned ${terms.services.toLowerCase()}`}
+        columns={offeringsColumns(terms.service)}
         action={
           writable
             ? (record) => (
@@ -137,7 +138,7 @@ export function BranchOfferingsScreen({ branchId }: { branchId: string }) {
           title={
             editing
               ? `Update ${editing.service.name}`
-              : 'Assign service to branch'
+              : `Assign ${terms.service.toLowerCase()} to branch`
           }
           onClose={() => setEditing(undefined)}
         >
@@ -190,6 +191,7 @@ function NewProviderAssignment({
   branches: Branch[];
   submit: (branchId: string, values: FormValues) => Promise<void>;
 }) {
+  const { terms } = useWorkspace();
   const inputId = useId();
   const [branchId, setBranchId] = useState('');
   const query = useOptions<BranchService>(
@@ -231,20 +233,20 @@ function NewProviderAssignment({
           <ErrorState error={query.error} retry={() => void query.refetch()} />
         ) : !services?.length ? (
           <EmptyState
-            title="No active branch services"
-            description="Assign an active service to this branch first."
+            title={`No active branch ${terms.services.toLowerCase()}`}
+            description={`Assign an active ${terms.service.toLowerCase()} to this branch first.`}
           />
         ) : (
           <RecordForm
             key={branchId}
             initial={{ status: 'ACTIVE' }}
-            submitLabel="Assign provider"
+            submitLabel={`Assign ${terms.provider.toLowerCase()}`}
             groups={[
               {
                 fields: [
                   {
                     name: 'serviceId',
-                    label: 'Service',
+                    label: terms.service,
                     required: true,
                     options: services.map(({ service }) => ({
                       value: service.id,
@@ -267,7 +269,8 @@ export function ProviderAssignmentsScreen({
 }: {
   providerId: string;
 }) {
-  const { organization, role } = useWorkspace().membership;
+  const { membership, terms } = useWorkspace();
+  const { organization, role } = membership;
   const base = `/organizations/${organization.id}`;
   const providerPath = `${base}/providers/${providerId}`;
   const path = `${providerPath}/assignments`;
@@ -292,7 +295,7 @@ export function ProviderAssignmentsScreen({
         '—',
     },
     {
-      label: 'Service',
+      label: terms.service,
       cell: (item) =>
         services.data?.find((service) => service.id === item.serviceId)?.name ??
         '—',
@@ -315,11 +318,11 @@ export function ProviderAssignmentsScreen({
   return (
     <>
       <PageHeading
-        title="Provider assignments"
+        title={`${terms.provider} assignments`}
         description={provider.data.displayName}
         back={{
           href: `/dashboard/${organization.id}/providers`,
-          label: 'Providers',
+          label: terms.providers,
         }}
         action={
           writable && (
@@ -329,7 +332,7 @@ export function ProviderAssignmentsScreen({
               onClick={() => setEditing(null)}
             >
               <Plus />
-              Assign provider
+              Assign {terms.provider.toLowerCase()}
             </button>
           )
         }
@@ -345,7 +348,7 @@ export function ProviderAssignmentsScreen({
       )}
       <RecordTable
         path={path}
-        label="Provider assignments"
+        label={`${terms.provider} assignments`}
         columns={columns}
         action={
           writable
@@ -363,11 +366,15 @@ export function ProviderAssignmentsScreen({
       />
       {editing !== undefined && (
         <Dialog
-          title={editing ? 'Update assignment' : 'Assign provider'}
+          title={
+            editing
+              ? 'Update assignment'
+              : `Assign ${terms.provider.toLowerCase()}`
+          }
           description={
             editing
               ? undefined
-              : 'Choose an active branch and one of its offered services.'
+              : `Choose an active branch and one of its offered ${terms.services.toLowerCase()}.`
           }
           onClose={() => setEditing(undefined)}
         >

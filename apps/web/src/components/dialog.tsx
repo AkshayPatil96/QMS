@@ -8,7 +8,9 @@ export function Dialog({
   description,
   children,
   onClose,
+  drawer = false,
 }: {
+  drawer?: boolean;
   title: string;
   description?: string;
   children: ReactNode;
@@ -26,7 +28,7 @@ export function Dialog({
   return (
     <dialog
       ref={ref}
-      className="dialog"
+      className={drawer ? 'dialog dialog-drawer' : 'dialog'}
       aria-labelledby={titleId}
       aria-describedby={description ? descriptionId : undefined}
       onCancel={(event) => {
