@@ -55,7 +55,7 @@ import {
 } from '@/features/sample/data';
 import type { SampleQueue } from '@/features/sample/queue-store';
 import { useToast } from '@/providers/query-provider';
-import { useTenantQueue } from './live-queue';
+import { useTenantQueue } from '@/features/sample/queue-preview';
 
 const initials = (name: string) =>
   name

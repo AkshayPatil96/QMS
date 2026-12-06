@@ -42,12 +42,57 @@ export class QueuesService {
           orderBy: [{ [sortBy]: sortOrder }, { id: sortOrder }],
           skip: (page - 1) * limit,
           take: limit,
+          include: {
+            branchService: {
+              select: {
+                status: true,
+                branch: {
+                  select: {
+                    id: true,
+                    name: true,
+                    timezone: true,
+                    status: true,
+                  },
+                },
+                service: { select: { id: true, name: true, status: true } },
+              },
+            },
+            sessions: {
+              where: { status: { in: ['OPEN', 'PAUSED'] } },
+              take: 1,
+              select: {
+                id: true,
+                status: true,
+                _count: {
+                  select: { tokens: { where: { status: 'WAITING' } } },
+                },
+              },
+            },
+          },
         }),
         this.prisma.queue.count({ where }),
       ],
       { isolationLevel: 'RepeatableRead' },
     );
-    return { items, total, page, limit };
+    return {
+      items: items.map(({ branchService, sessions: [session], ...queue }) => ({
+        ...queue,
+        branch: branchService.branch,
+        service: branchService.service,
+        offeringStatus: branchService.status,
+        activeSession:
+          session && session.status !== 'CLOSED'
+            ? {
+                id: session.id,
+                status: session.status,
+                waiting: session._count.tokens,
+              }
+            : null,
+      })),
+      total,
+      page,
+      limit,
+    };
   }
 
   async get({ organizationId }: TenantContext, id: string) {

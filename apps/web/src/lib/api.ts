@@ -20,6 +20,7 @@ type Options = {
   method?: 'GET' | 'POST' | 'PATCH' | 'PUT';
   body?: unknown;
   signal?: AbortSignal;
+  headers?: HeadersInit;
   refresh?: false;
 };
 
@@ -27,14 +28,19 @@ let refreshInFlight: Promise<boolean> | undefined;
 let refreshRevision = 0;
 let sessionRevision = 0;
 
-function request(path: string, { method, body, signal }: Options = {}) {
+function request(
+  path: string,
+  { method, body, signal, headers }: Options = {},
+) {
+  const requestHeaders = new Headers(headers);
+  if (body !== undefined)
+    requestHeaders.set('Content-Type', 'application/json');
   return fetch(baseUrl + path, {
     method,
     signal,
     credentials: 'include',
     cache: 'no-store',
-    headers:
-      body === undefined ? undefined : { 'Content-Type': 'application/json' },
+    headers: requestHeaders,
     body: body === undefined ? undefined : JSON.stringify(body),
   });
 }

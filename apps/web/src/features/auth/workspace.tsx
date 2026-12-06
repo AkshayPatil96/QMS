@@ -2,7 +2,6 @@
 
 import {
   ArrowLeftRight,
-  Bell,
   BellRing,
   Building2,
   Calendar,
@@ -14,7 +13,6 @@ import {
   HeartPulse,
   Layers,
   ListOrdered,
-  MapPin,
   MonitorPlay,
   ScrollText,
   Tags,
@@ -63,11 +61,12 @@ import {
   type Terms,
 } from '@/lib/presentation';
 import { SessionBadge } from '@/features/sample/badges';
+import { useNow } from '@/features/sample/queue-store';
 import {
-  useNow,
-  useSampleQueue,
-  type SampleQueue,
-} from '@/features/sample/queue-store';
+  accessLost,
+  canOperateQueue,
+  useQueues,
+} from '@/features/queue/queue-data';
 import { useSession, type Session } from './session';
 
 type TenantWorkspace = {
@@ -143,7 +142,7 @@ function navItems(
   const base = `/dashboard/${membership.organization.id}`;
   const role = membership.role;
   const manager = canManage(role);
-  const desk = manager || role === 'RECEPTIONIST';
+  const desk = canOperateQueue(role);
   const items: (NavItem | false)[] = [
     { label: 'Overview', href: base, icon: LayoutDashboard, exact: true },
     role === 'SERVICE_PROVIDER' && {
@@ -158,6 +157,11 @@ function navItems(
       count: waiting,
     },
     desk && { label: 'Tokens', href: `${base}/tokens`, icon: Ticket },
+    manager && {
+      label: 'Queue settings',
+      href: `${base}/queue-settings`,
+      icon: Settings,
+    },
     manager && {
       label: terms?.services ?? 'Services',
       href: `${base}/services`,
@@ -186,7 +190,15 @@ function navItems(
   return items.filter((item): item is NavItem => !!item);
 }
 
-function TopbarMeta({ base, queue }: { base?: string; queue?: SampleQueue }) {
+function TopbarMeta({
+  base,
+  open,
+  paused,
+}: {
+  base?: string;
+  open: number;
+  paused: number;
+}) {
   const now = useNow(10_000);
   const date = now
     ? new Date(now).toLocaleDateString('en-GB', {
@@ -203,12 +215,6 @@ function TopbarMeta({ base, queue }: { base?: string; queue?: SampleQueue }) {
     : '--:--';
   return (
     <div className="topbar-meta">
-      {queue && (
-        <span className="hide-lg">
-          <MapPin aria-hidden="true" />
-          {queue.org.branch}
-        </span>
-      )}
       <span className="hide-sm">
         <Calendar aria-hidden="true" />
         {date}
@@ -216,25 +222,20 @@ function TopbarMeta({ base, queue }: { base?: string; queue?: SampleQueue }) {
           {time}
         </time>
       </span>
-      {queue && base && (
-        <>
-          <Link
-            className="hide-sm"
-            href={`${base}/queue`}
-            title="Session status (sample)"
-          >
-            <SessionBadge status={queue.session} />
-          </Link>
-          <Link
-            className="btn btn-ghost btn-icon bell"
-            href={`${base}/notifications?tab=history`}
-            aria-label="Notifications, 2 failed messages"
-            title="Notifications"
-          >
-            <Bell />
-            <span className="bell-pip" />
-          </Link>
-        </>
+      {base && open + paused > 0 && (
+        <Link
+          className="hide-sm"
+          href={`${base}/queue`}
+          aria-label="View active queues"
+        >
+          {open + paused === 1 ? (
+            <SessionBadge status={open ? 'open' : 'paused'} />
+          ) : (
+            <span className="badge badge-neutral">
+              {open + paused} active queues
+            </span>
+          )}
+        </Link>
       )}
     </div>
   );
@@ -347,11 +348,19 @@ function WorkspaceShell({
   const pathname = usePathname();
   const [mobileMenu, setMobileMenu] = useState(false);
   const organization = membership?.organization;
-  const queue = useSampleQueue(
-    organization?.id ?? 'platform',
-    organization?.businessCategory,
+  const queues = useQueues(
+    membership && canOperateQueue(membership.role)
+      ? organization?.id
+      : undefined,
   );
-  const items = navItems(membership, terms, queue.waitingFor().length);
+  const activeSessions = accessLost(queues.error)
+    ? []
+    : (queues.data ?? []).flatMap((queue) => queue.activeSession ?? []);
+  const waiting = activeSessions.reduce(
+    (total, activeSession) => total + activeSession.waiting,
+    0,
+  );
+  const items = navItems(membership, terms, waiting);
   const manager = !!membership && canManage(membership.role);
   const active = items.find(
     (item) =>
@@ -453,7 +462,16 @@ function WorkspaceShell({
           <div className="topbar-actions">
             <TopbarMeta
               base={organization ? first : undefined}
-              queue={organization ? queue : undefined}
+              open={
+                activeSessions.filter(
+                  (activeSession) => activeSession.status === 'OPEN',
+                ).length
+              }
+              paused={
+                activeSessions.filter(
+                  (activeSession) => activeSession.status === 'PAUSED',
+                ).length
+              }
             />
             <ThemeToggle />
             <AccountMenu

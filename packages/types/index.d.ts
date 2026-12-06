@@ -124,6 +124,16 @@ export type Queue = {
   updatedAt: string;
 };
 export type QueueSessionStatus = 'OPEN' | 'PAUSED' | 'CLOSED';
+export type QueueSummary = Queue & {
+  branch: Pick<Branch, 'id' | 'name' | 'timezone' | 'status'>;
+  service: Pick<Service, 'id' | 'name' | 'status'>;
+  offeringStatus: Status;
+  activeSession: {
+    id: string;
+    status: Exclude<QueueSessionStatus, 'CLOSED'>;
+    waiting: number;
+  } | null;
+};
 export type QueueSessionAction = 'PAUSE' | 'RESUME' | 'CLOSE';
 export type QueueSession = {
   id: string;
