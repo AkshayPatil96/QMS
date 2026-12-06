@@ -26,4 +26,4 @@ All HTTP endpoints use the `/api/v1` prefix. Start the API with `SWAGGER_ENABLED
 - Use `PATCH` for a subset of editable fields and status changes. Assignment `PUT` routes set the status of a branch-service or provider assignment and can be repeated for the same IDs.
 - Error responses contain `statusCode`, `message` and `requestId`. The `X-Request-ID` response header and server logs carry the same ID. Typical responses include `400` for invalid input, `401` for missing authentication, `403` for denied access, `404` for an absent record in the authorized scope, `409` for a conflict and `429` for an authentication rate limit.
 
-See the [authentication guide](authentication-authorization.md) and [management API](management-api.md) for permission and field details.
+See the [authentication guide](authentication-authorization.md), [management API](management-api.md), and [queue API](queue-api.md) for permission and field details.

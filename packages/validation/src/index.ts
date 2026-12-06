@@ -5,6 +5,9 @@ export const staffEmailMaxLength = 254;
 export const staffPasswordLimits = { minimum: 8, maximum: 128 } as const;
 export const ownerSetupCodeLength = 43;
 export const ownerSetupCodePattern = /^[A-Za-z0-9_-]{43}$/;
+export const queueTokenPrefixPattern = /^[A-Z0-9]{1,8}$/;
+export const queueMaxTokenCapacity = 2_147_483_646;
+export const queueServiceDatePattern = /^\d{4}-\d{2}-\d{2}$/;
 
 export const emailSchema = z
   .string()

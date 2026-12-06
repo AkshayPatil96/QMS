@@ -1,0 +1,84 @@
+import { ConflictException, NotFoundException } from '@nestjs/common';
+import type { Prisma } from '@qms/database';
+import type { QueueSession } from '@qms/types';
+
+export const activeTokenStatuses = ['CALLED', 'IN_SERVICE'] as const;
+export const unresolvedTokenStatuses = [
+  'WAITING',
+  ...activeTokenStatuses,
+  'SKIPPED',
+] as const;
+
+type Offering = { organizationId: string; branchId: string; serviceId: string };
+
+export async function requireActiveOffering(
+  tx: Prisma.TransactionClient,
+  { organizationId, branchId, serviceId }: Offering,
+) {
+  const [offering] = await tx.$queryRaw<
+    { timezone: string; active: boolean }[]
+  >`
+    SELECT b.timezone, (bs.status = 'ACTIVE' AND b.status = 'ACTIVE' AND s.status = 'ACTIVE') AS active
+    FROM branch_services bs
+    JOIN branches b ON b.organization_id = bs.organization_id AND b.id = bs.branch_id
+    JOIN services s ON s.organization_id = bs.organization_id AND s.id = bs.service_id
+    WHERE bs.organization_id = ${organizationId}::uuid AND bs.branch_id = ${branchId}::uuid
+      AND bs.service_id = ${serviceId}::uuid
+    FOR SHARE OF bs, b, s
+  `;
+  if (!offering)
+    throw new NotFoundException('Branch service offering not found');
+  if (!offering.active)
+    throw new ConflictException('Branch service offering is inactive');
+  return offering;
+}
+
+export async function lockSession(
+  tx: Prisma.TransactionClient,
+  organizationId: string,
+  sessionId: string,
+) {
+  const locked = await tx.$queryRaw<{ id: string }[]>`
+    SELECT id FROM queue_sessions WHERE organization_id = ${organizationId}::uuid
+      AND id = ${sessionId}::uuid FOR UPDATE
+  `;
+  if (!locked.length) throw new NotFoundException('Queue session not found');
+  return tx.queueSession.findUniqueOrThrow({
+    where: { organizationId, id: sessionId },
+  });
+}
+
+export function serviceDateAt(time: Date, timeZone: string) {
+  const parts = new Intl.DateTimeFormat('en', {
+    timeZone,
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+  }).formatToParts(time);
+  const date = Object.fromEntries(
+    parts.map(({ type, value }) => [type, value]),
+  );
+  return new Date(`${date.year}-${date.month}-${date.day}T00:00:00Z`);
+}
+
+export function sessionView(
+  session: Prisma.QueueSessionGetPayload<object>,
+): QueueSession {
+  return {
+    id: session.id,
+    organizationId: session.organizationId,
+    queueId: session.queueId,
+    branchId: session.branchId,
+    serviceId: session.serviceId,
+    serviceDate: session.serviceDate.toISOString().slice(0, 10),
+    ordinal: session.ordinal,
+    timezone: session.timezone,
+    tokenPrefix: session.tokenPrefix,
+    maxTokens: session.maxTokens,
+    requiresCheckIn: session.requiresCheckIn,
+    status: session.status,
+    revision: session.revision,
+    openedAt: session.openedAt.toISOString(),
+    closedAt: session.closedAt?.toISOString() ?? null,
+  };
+}

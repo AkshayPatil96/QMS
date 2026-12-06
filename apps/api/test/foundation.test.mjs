@@ -8,6 +8,19 @@ import {
   RequireTenant,
   TenantAccessGuard,
 } from '../dist/common/access.js';
+import { serviceDateAt } from '../dist/modules/queues/queue-session.js';
+
+test('the queue service date uses the branch time zone at midnight', () => {
+  const opening = new Date('2026-12-06T19:00:00Z');
+  assert.equal(
+    serviceDateAt(opening, 'Asia/Kolkata').toISOString(),
+    '2026-12-07T00:00:00.000Z',
+  );
+  assert.equal(
+    serviceDateAt(opening, 'America/New_York').toISOString(),
+    '2026-12-06T00:00:00.000Z',
+  );
+});
 
 test('the API serves liveness and OpenAPI with safe errors and restricted CORS', async (t) => {
   Object.assign(process.env, {

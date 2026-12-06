@@ -6,6 +6,8 @@ export type OrganizationPermission =
   | 'organization:manage'
   | 'memberships:manage'
   | 'owners:manage'
+  | 'queues:operate'
+  | 'queues:configure'
   | 'provider:assignments:read-own';
 
 const platform: Record<PlatformRole, readonly PlatformPermission[]> = {
@@ -22,15 +24,19 @@ const organization: Record<
     'organization:manage',
     'memberships:manage',
     'owners:manage',
+    'queues:operate',
+    'queues:configure',
     'provider:assignments:read-own',
   ],
   ADMIN: [
     'organization:read',
     'organization:manage',
     'memberships:manage',
+    'queues:operate',
+    'queues:configure',
     'provider:assignments:read-own',
   ],
-  RECEPTIONIST: ['organization:read'],
+  RECEPTIONIST: ['organization:read', 'queues:operate'],
   SERVICE_PROVIDER: ['organization:read', 'provider:assignments:read-own'],
 };
 
