@@ -1,20 +1,15 @@
 'use client';
 
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import {
-  BriefcaseBusiness,
-  Building2,
-  ListChecks,
-  Pencil,
-  Plus,
-  Users,
-} from 'lucide-react';
+import { Pencil, Plus } from 'lucide-react';
 import Link from 'next/link';
+import { useSearchParams } from 'next/navigation';
 import { useState, type ReactNode } from 'react';
 import { emailSchema } from '@qms/validation';
 import type {
   Branch,
   BusinessSettings,
+  OrganizationRole,
   Membership,
   Organization,
   Provider,
@@ -27,22 +22,33 @@ import {
   type Field,
   type FormValues,
 } from '@/components/record-form';
-import { RecordTable, useCount, type Column } from '@/components/record-table';
+import { RecordTable, type Column } from '@/components/record-table';
 import {
+  Avatar,
   Card,
   EmptyState,
-  ErrorNotice,
   ErrorState,
   LoadingState,
-  Metric,
   PageHeading,
   StatusBadge,
 } from '@/components/ui';
-import { useWorkspace } from '@/features/auth/workspace';
+import { LinkTabs } from '@/components/kit';
+import { useSettings, useWorkspace } from '@/features/auth/workspace';
+import {
+  BookingTab,
+  BrandingTab,
+  NotificationSettingsTab,
+  QrTab,
+  SecurityTab,
+} from './settings-tabs';
 import { api, listOptions } from '@/lib/api';
-import { canManage, categoryLabels, roleLabels } from '@/lib/presentation';
+import {
+  canManage,
+  categoryLabels,
+  roleDescriptions,
+  roleLabels,
+} from '@/lib/presentation';
 import { useToast } from '@/providers/query-provider';
-import { useBusinessSettings } from './business-settings';
 import {
   branchFields,
   branchPayload,
@@ -55,8 +61,10 @@ import {
 } from './fields';
 
 function useTenantPath() {
-  const { organization, role } = useWorkspace().membership;
+  const { membership, terms } = useWorkspace();
+  const { organization, role } = membership;
   return {
+    terms,
     apiPath: `/organizations/${organization.id}`,
     href: `/dashboard/${organization.id}`,
     role,
@@ -88,76 +96,6 @@ function OrganizationFacts({ org }: { org: Organization }) {
   );
 }
 
-export function BusinessOverview() {
-  const { apiPath, href, organization, writable } = useTenantPath();
-  const profile = useQuery({
-    queryKey: ['data', apiPath],
-    queryFn: ({ signal }) => api<Organization>(apiPath, { signal }),
-  });
-  const branches = useCount(`${apiPath}/branches`);
-  const services = useCount(`${apiPath}/services`);
-  const providers = useCount(`${apiPath}/providers`);
-  const staff = useCount(`${apiPath}/memberships`, writable);
-  const error =
-    branches.error ?? services.error ?? providers.error ?? staff.error;
-  return (
-    <>
-      <PageHeading
-        title="Business overview"
-        description={profile.data?.name ?? organization.name}
-      />
-      {error && <ErrorNotice error={error} />}
-      <div className="metric-grid">
-        <Metric
-          label="Branches"
-          value={branches.data}
-          icon={Building2}
-          href={`${href}/branches`}
-        />
-        <Metric
-          label="Services"
-          value={services.data}
-          icon={ListChecks}
-          href={`${href}/services`}
-        />
-        <Metric
-          label="Providers"
-          value={providers.data}
-          icon={BriefcaseBusiness}
-          href={`${href}/providers`}
-        />
-        {writable && (
-          <Metric
-            label="Staff"
-            value={staff.data}
-            icon={Users}
-            href={`${href}/staff`}
-          />
-        )}
-      </div>
-      <Card
-        title="Organization details"
-        action={
-          <Link className="btn" href={`${href}/settings`}>
-            View settings
-          </Link>
-        }
-      >
-        {profile.isPending ? (
-          <LoadingState />
-        ) : profile.isError ? (
-          <ErrorState
-            error={profile.error}
-            retry={() => void profile.refetch()}
-          />
-        ) : (
-          <OrganizationFacts org={profile.data} />
-        )}
-      </Card>
-    </>
-  );
-}
-
 type CatalogProps<T> = {
   path: string;
   title: string;
@@ -170,6 +108,8 @@ type CatalogProps<T> = {
   mayEdit?: (record: T) => boolean;
   links?: (record: T) => ReactNode;
   createLabel?: string;
+  emptyDescription?: string;
+  after?: ReactNode;
 };
 
 function Catalog<T extends { id: string }>({
@@ -184,33 +124,35 @@ function Catalog<T extends { id: string }>({
   mayEdit,
   links,
   createLabel = `Add ${singular}`,
+  emptyDescription,
+  after,
 }: CatalogProps<T>) {
   const [record, setRecord] = useState<T | null | undefined>();
   const client = useQueryClient();
   const toast = useToast();
   const visibleFields = record === undefined ? [] : fields(record);
+  const createButton = writable && (
+    <button
+      type="button"
+      className="btn btn-primary"
+      onClick={() => setRecord(null)}
+    >
+      <Plus />
+      {createLabel}
+    </button>
+  );
   return (
     <>
       <PageHeading
         title={title}
         description={description}
-        action={
-          writable && (
-            <button
-              type="button"
-              className="btn btn-primary"
-              onClick={() => setRecord(null)}
-            >
-              <Plus />
-              {createLabel}
-            </button>
-          )
-        }
+        action={createButton}
       />
       <RecordTable
         path={path}
         label={title}
         columns={columns}
+        empty={{ description: emptyDescription, action: createButton }}
         action={
           writable || links
             ? (item) => (
@@ -233,6 +175,7 @@ function Catalog<T extends { id: string }>({
       />
       {record !== undefined && (
         <Dialog
+          drawer
           title={record ? `Edit ${singular}` : createLabel}
           onClose={() => setRecord(undefined)}
         >
@@ -257,6 +200,7 @@ function Catalog<T extends { id: string }>({
           />
         </Dialog>
       )}
+      {after}
     </>
   );
 }
@@ -286,13 +230,13 @@ const branchColumns: Column<Branch>[] = [
 
 export function BranchesScreen() {
   const { apiPath, href, writable } = useTenantPath();
-  const { terminology } = useBusinessSettings(apiPath);
   return (
     <Catalog<Branch>
       path={`${apiPath}/branches`}
       title="Branches"
       singular="branch"
-      description={`Manage the locations your organization uses for ${terminology.customerLabel.toLowerCase()} visits.`}
+      description="Each physical location has its own queues, booking link and display."
+      emptyDescription="Add your first branch to start serving from a location."
       writable={writable}
       columns={branchColumns}
       fields={(record) =>
@@ -308,8 +252,8 @@ export function BranchesScreen() {
   );
 }
 
-const serviceFields = (label: string): Field[] => [
-  { name: 'name', label: `${label} name`, required: true },
+const serviceFields = (service: string): Field[] => [
+  { name: 'name', label: `${service} name`, required: true },
   {
     name: 'defaultDurationMinutes',
     label: 'Default duration in minutes',
@@ -323,11 +267,17 @@ const serviceFields = (label: string): Field[] => [
         'Enter a smaller number',
       ),
   },
-  { name: 'description', label: 'Description', type: 'textarea', full: true },
-];
-const serviceColumns = (label: string): Column<Service>[] => [
   {
-    label,
+    name: 'description',
+    label: 'Description',
+    type: 'textarea',
+    full: true,
+    hint: 'Shown on the booking page.',
+  },
+];
+const serviceColumns = (service: string): Column<Service>[] => [
+  {
+    label: service,
     cell: (service) => (
       <>
         <strong>{service.name}</strong>
@@ -346,18 +296,17 @@ const serviceColumns = (label: string): Column<Service>[] => [
 ];
 
 export function ServicesScreen() {
-  const { apiPath, writable } = useTenantPath();
-  const { terminology } = useBusinessSettings(apiPath);
-  const { serviceLabel } = terminology;
-  const fields = serviceFields(serviceLabel);
+  const { apiPath, writable, terms } = useTenantPath();
+  const fields = serviceFields(terms.service);
   return (
     <Catalog<Service>
       path={`${apiPath}/services`}
-      title="Services"
-      singular={serviceLabel.toLowerCase()}
-      description="Define the services your branches can offer."
+      title={terms.services}
+      singular={terms.service.toLowerCase()}
+      description={`What ${terms.customers.toLowerCase()} can book. Offer each one at some or all branches.`}
+      emptyDescription={`Add a ${terms.service.toLowerCase()} so ${terms.customers.toLowerCase()} have something to book.`}
       writable={writable}
-      columns={serviceColumns(serviceLabel)}
+      columns={serviceColumns(terms.service)}
       fields={(record) => (record ? [...fields, statusField] : fields)}
       payload={({ defaultDurationMinutes, description, ...values }) => ({
         ...values,
@@ -371,22 +320,31 @@ export function ServicesScreen() {
 const providerFields: Field[] = [
   { name: 'firstName', label: 'First name', required: true },
   { name: 'lastName', label: 'Last name', required: true },
-  { name: 'displayName', label: 'Display name', required: true },
+  {
+    name: 'displayName',
+    label: 'Display name',
+    required: true,
+    hint: 'Shown to customers and on the TV display.',
+  },
   { name: 'specialization', label: 'Specialization' },
 ];
-const providerColumns = (label: string): Column<Provider>[] => [
+const providerColumns = (provider: string): Column<Provider>[] => [
   {
-    label,
-    cell: (provider) => (
-      <>
-        <strong>{provider.displayName}</strong>
-        {provider.specialization && <small>{provider.specialization}</small>}
-      </>
+    label: provider,
+    cell: (item) => (
+      <div className="cell-person">
+        <Avatar name={item.displayName} />
+        <span>
+          <strong>{item.displayName}</strong>
+          {item.specialization && <small>{item.specialization}</small>}
+        </span>
+      </div>
     ),
   },
   {
     label: 'Staff account',
-    cell: (provider) => (provider.userId ? 'Linked' : 'Unlinked'),
+    cell: (provider) =>
+      provider.userId ? 'Linked' : <span className="muted">Not linked</span>,
   },
   {
     label: 'Status',
@@ -395,8 +353,7 @@ const providerColumns = (label: string): Column<Provider>[] => [
 ];
 
 export function ProvidersScreen() {
-  const { apiPath, href, role, writable } = useTenantPath();
-  const { terminology } = useBusinessSettings(apiPath);
+  const { apiPath, href, role, writable, terms } = useTenantPath();
   const { userId } = useWorkspace();
   const staff = useQuery({
     queryKey: ['data', `${apiPath}/memberships`, 'options'],
@@ -407,11 +364,12 @@ export function ProvidersScreen() {
   return (
     <Catalog<Provider>
       path={`${apiPath}/providers`}
-      title="Providers"
-      singular={terminology.providerLabel.toLowerCase()}
-      description="Manage the people who deliver your services and where they work."
+      title={terms.providers}
+      singular={terms.provider.toLowerCase()}
+      description={`People who serve ${terms.customers.toLowerCase()}. A ${terms.provider.toLowerCase()} doesn’t need a staff login.`}
+      emptyDescription={`Add a ${terms.provider.toLowerCase()}, then assign them to branches and ${terms.services.toLowerCase()}.`}
       writable={writable}
-      columns={providerColumns(terminology.providerLabel)}
+      columns={providerColumns(terms.provider)}
       fields={(record) => {
         const options = (staff.data ?? []).map(({ user }) => ({
           value: user.id,
@@ -434,7 +392,7 @@ export function ProvidersScreen() {
             options,
             hint: staff.isError
               ? 'Staff accounts could not be loaded.'
-              : 'Optional. Link an existing staff membership.',
+              : `Optional. Link one if this ${terms.provider.toLowerCase()} should sign in to call ${terms.customers.toLowerCase()}.`,
           },
           ...(record ? [statusField] : []),
         ];
@@ -463,12 +421,15 @@ const memberColumns: Column<Membership>[] = [
   {
     label: 'Staff member',
     cell: ({ user }) => (
-      <>
-        <strong>
-          {user.firstName} {user.lastName}
-        </strong>
-        <small>{user.email}</small>
-      </>
+      <div className="cell-person">
+        <Avatar name={`${user.firstName} ${user.lastName}`} round />
+        <span>
+          <strong>
+            {user.firstName} {user.lastName}
+          </strong>
+          <small>{user.email}</small>
+        </span>
+      </div>
     ),
   },
   { label: 'Role', cell: (member) => roleLabels[member.role] },
@@ -510,6 +471,8 @@ export function StaffScreen() {
       title="Staff"
       singular="staff member"
       description="Add existing QMS accounts and manage their access to this organization."
+      emptyDescription="Add a staff member by the email they use to sign in to QMS."
+      after={<RoleGuide />}
       writable
       columns={memberColumns}
       fields={(member) =>
@@ -534,79 +497,128 @@ export function StaffScreen() {
   );
 }
 
+const roles: OrganizationRole[] = [
+  'OWNER',
+  'ADMIN',
+  'RECEPTIONIST',
+  'SERVICE_PROVIDER',
+];
+
+function RoleGuide() {
+  return (
+    <Card title="What each role can do">
+      <dl className="role-guide">
+        {roles.map((role) => (
+          <div key={role}>
+            <dt>{roleLabels[role]}</dt>
+            <dd>{roleDescriptions[role]}</dd>
+          </div>
+        ))}
+      </dl>
+    </Card>
+  );
+}
+
 export function SettingsScreen() {
-  const { apiPath, writable } = useTenantPath();
+  const { apiPath, writable, organization } = useTenantPath();
   const client = useQueryClient();
   const toast = useToast();
   const profile = useQuery({
     queryKey: ['data', apiPath],
     queryFn: ({ signal }) => api<Organization>(apiPath, { signal }),
   });
-  const { query: settings } = useBusinessSettings(apiPath);
+  const settings = useSettings(organization.id);
+  const tab = useSearchParams().get('tab') ?? 'general';
+  const tabs = [
+    ['general', 'General'],
+    ['branding', 'Branding'],
+    ['terminology', 'Terminology'],
+    ['booking', 'Booking'],
+    ['notifications', 'Notifications'],
+    ['security', 'Security'],
+    ['qr', 'QR code'],
+  ].map(([key = '', label = '']) => ({
+    key,
+    label,
+    href: `/dashboard/${organization.id}/settings?tab=${key}`,
+  }));
+  const Sample = {
+    branding: BrandingTab,
+    booking: BookingTab,
+    notifications: NotificationSettingsTab,
+    security: SecurityTab,
+    qr: QrTab,
+  }[tab];
   return (
     <>
       <PageHeading
-        title="Organization settings"
+        title="Settings"
         description="Manage business information and the terms used in your workspace."
       />
-      <Card title="Business information">
-        {profile.isPending ? (
-          <LoadingState />
-        ) : profile.isError ? (
-          <ErrorState
-            error={profile.error}
-            retry={() => void profile.refetch()}
-          />
-        ) : writable ? (
-          <RecordForm
-            groups={[{ fields: profileFields }]}
-            initial={initialValues(profileFields, profile.data)}
-            onSave={async (values) => {
-              const updated = await api<Organization>(apiPath, {
-                method: 'PATCH',
-                body: profilePayload(values),
-              });
-              client.setQueryData(['data', apiPath], updated);
-              void client.invalidateQueries({ queryKey: ['session'] });
-              toast('Business information saved');
-            }}
-          />
-        ) : (
-          <OrganizationFacts org={profile.data} />
-        )}
-      </Card>
-      <Card title="Terminology and locale">
-        {settings.isPending ? (
-          <LoadingState />
-        ) : settings.isError ? (
-          <ErrorState
-            error={settings.error}
-            retry={() => void settings.refetch()}
-          />
-        ) : writable ? (
-          <RecordForm
-            groups={[{ fields: terminologyFields }]}
-            initial={initialValues(terminologyFields, settings.data)}
-            onSave={async (values) => {
-              const updated = await api<BusinessSettings>(
-                `${apiPath}/settings`,
-                { method: 'PATCH', body: values },
-              );
-              client.setQueryData(['data', `${apiPath}/settings`], updated);
-              toast('Organization settings saved');
-            }}
-          />
-        ) : (
-          <dl className="details">
-            {terminologyFields.map(({ name, label }) => (
-              <div key={name}>
-                <dt>{label}</dt>
-                <dd>{settings.data[name as keyof BusinessSettings]}</dd>
-              </div>
-            ))}
-          </dl>
-        )}
-      </Card>
+      <LinkTabs label="Settings sections" tabs={tabs} active={tab} />
+      {Sample && <Sample />}
+      {tab === 'general' && (
+        <Card title="Business information">
+          {profile.isPending ? (
+            <LoadingState />
+          ) : profile.isError ? (
+            <ErrorState
+              error={profile.error}
+              retry={() => void profile.refetch()}
+            />
+          ) : writable ? (
+            <RecordForm
+              groups={[{ fields: profileFields }]}
+              initial={initialValues(profileFields, profile.data)}
+              onSave={async (values) => {
+                const updated = await api<Organization>(apiPath, {
+                  method: 'PATCH',
+                  body: profilePayload(values),
+                });
+                client.setQueryData(['data', apiPath], updated);
+                void client.invalidateQueries({ queryKey: ['session'] });
+                toast('Business information saved');
+              }}
+            />
+          ) : (
+            <OrganizationFacts org={profile.data} />
+          )}
+        </Card>
+      )}
+      {tab === 'terminology' && (
+        <Card title="Terminology and locale">
+          {settings.isPending ? (
+            <LoadingState />
+          ) : settings.isError ? (
+            <ErrorState
+              error={settings.error}
+              retry={() => void settings.refetch()}
+            />
+          ) : writable ? (
+            <RecordForm
+              groups={[{ fields: terminologyFields }]}
+              initial={initialValues(terminologyFields, settings.data)}
+              onSave={async (values) => {
+                const updated = await api<BusinessSettings>(
+                  `${apiPath}/settings`,
+                  { method: 'PATCH', body: values },
+                );
+                client.setQueryData(['data', `${apiPath}/settings`], updated);
+                toast('Organization settings saved');
+              }}
+            />
+          ) : (
+            <dl className="details">
+              {terminologyFields.map(({ name, label }) => (
+                <div key={name}>
+                  <dt>{label}</dt>
+                  <dd>{settings.data[name as keyof BusinessSettings]}</dd>
+                </div>
+              ))}
+            </dl>
+          )}
+        </Card>
+      )}
     </>
   );
 }

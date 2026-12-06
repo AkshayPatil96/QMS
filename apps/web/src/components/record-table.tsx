@@ -5,7 +5,34 @@ import { ChevronLeft, ChevronRight, ListFilter } from 'lucide-react';
 import { useId, useState, type ReactNode } from 'react';
 import type { Page } from '@qms/types';
 import { api } from '@/lib/api';
-import { EmptyState, ErrorState, LoadingState } from './ui';
+import { EmptyState, ErrorState } from './ui';
+
+function TableSkeleton({ columns, label }: { columns: number; label: string }) {
+  return (
+    <div
+      className="table-scroll"
+      role="status"
+      aria-label={`Loading ${label.toLowerCase()}`}
+    >
+      <table className="data-table" aria-hidden="true">
+        <tbody>
+          {Array.from({ length: 4 }, (_, row) => (
+            <tr key={row}>
+              {Array.from({ length: columns }, (_, cell) => (
+                <td key={cell}>
+                  <span
+                    className="skeleton"
+                    style={{ width: cell === 0 ? '60%' : '40%' }}
+                  />
+                </td>
+              ))}
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
+  );
+}
 
 export type Column<T> = { label: string; cell: (item: T) => ReactNode };
 const pageSize = 10;
@@ -29,7 +56,9 @@ export function RecordTable<T extends { id: string }>({
   action,
   statusFilter = true,
   controls,
+  empty,
 }: {
+  empty?: { description?: string; action?: ReactNode };
   path: string;
   label: string;
   columns: Column<T>[];
@@ -86,15 +115,37 @@ export function RecordTable<T extends { id: string }>({
         </div>
       )}
       {query.isPending ? (
-        <LoadingState label={`Loading ${label.toLowerCase()}…`} />
+        <TableSkeleton
+          columns={columns.length + (action ? 1 : 0)}
+          label={label}
+        />
       ) : query.isError ? (
         <ErrorState error={query.error} retry={() => void query.refetch()} />
       ) : query.data.items.length === 0 ? (
-        <EmptyState
-          title={
-            status ? 'No matching records' : `No ${label.toLowerCase()} yet`
-          }
-        />
+        status ? (
+          <EmptyState
+            title="No matching records"
+            description="Try a different status filter."
+            action={
+              <button
+                type="button"
+                className="btn"
+                onClick={() => {
+                  setStatus('');
+                  setPage(1);
+                }}
+              >
+                Clear filter
+              </button>
+            }
+          />
+        ) : (
+          <EmptyState
+            title={`No ${label.toLowerCase()} yet`}
+            description={empty?.description}
+            action={empty?.action}
+          />
+        )
       ) : (
         <div
           className="table-scroll"

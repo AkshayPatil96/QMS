@@ -1,6 +1,6 @@
-import { CreateOrganization } from '@/features/platform/organizations';
+import { CreateOrganization } from '@/features/platform/onboarding';
 
-export const metadata = { title: 'Create organization' };
+export const metadata = { title: 'Onboard organization' };
 
 export default function CreateOrganizationPage() {
   return <CreateOrganization />;
