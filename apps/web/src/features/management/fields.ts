@@ -1,0 +1,131 @@
+import { z } from 'zod';
+import { emailSchema } from '@qms/validation';
+import type { Field, FormValues, Option } from '@/components/record-form';
+import { categoryLabels, roleLabels } from '@/lib/presentation';
+
+export const statusOptions: Option[] = [
+  { value: 'ACTIVE', label: 'Active' },
+  { value: 'INACTIVE', label: 'Inactive' },
+];
+export const categoryOptions = Object.entries(categoryLabels).map(
+  ([value, label]) => ({ value, label }),
+);
+export const roleOptions = Object.entries(roleLabels).map(([value, label]) => ({
+  value,
+  label,
+}));
+
+const slug = z
+  .string()
+  .trim()
+  .max(80)
+  .regex(
+    /^[a-z0-9]+(?:-[a-z0-9]+)*$/,
+    'Use lowercase letters, numbers and hyphens',
+  );
+const timeZone = z
+  .string()
+  .trim()
+  .refine((value) => {
+    if (!value) return true;
+    try {
+      new Intl.DateTimeFormat('en', { timeZone: value });
+      return true;
+    } catch {
+      return false;
+    }
+  }, 'Enter an IANA timezone, such as Asia/Kolkata');
+
+export const profileFields: Field[] = [
+  { name: 'name', label: 'Organization name', required: true },
+  {
+    name: 'slug',
+    label: 'Organization slug',
+    required: true,
+    validation: slug,
+  },
+  {
+    name: 'businessCategory',
+    label: 'Business category',
+    required: true,
+    options: categoryOptions,
+  },
+  {
+    name: 'timezone',
+    label: 'Timezone',
+    validation: timeZone,
+    hint: 'For example, Asia/Kolkata',
+  },
+  {
+    name: 'email',
+    label: 'Organization email',
+    required: true,
+    type: 'email',
+    validation: emailSchema,
+  },
+  { name: 'phone', label: 'Organization phone', required: true, type: 'tel' },
+  { name: 'logoUrl', label: 'Logo URL', type: 'url', full: true },
+];
+
+export const branchFields: Field[] = [
+  { name: 'name', label: 'Branch name', required: true },
+  { name: 'slug', label: 'Branch slug', required: true, validation: slug },
+  { name: 'addressLine1', label: 'Address line 1', required: true },
+  { name: 'addressLine2', label: 'Address line 2' },
+  { name: 'city', label: 'City', required: true },
+  { name: 'state', label: 'State or region', required: true },
+  { name: 'postalCode', label: 'Postal code', required: true },
+  { name: 'country', label: 'Country' },
+  { name: 'phone', label: 'Branch phone', type: 'tel' },
+  { name: 'timezone', label: 'Branch timezone', validation: timeZone },
+];
+
+export const terminologyFields: Field[] = [
+  { name: 'customerLabel', label: 'Customer label', required: true },
+  { name: 'providerLabel', label: 'Provider label', required: true },
+  { name: 'serviceLabel', label: 'Service label', required: true },
+  {
+    name: 'defaultLocale',
+    label: 'Default locale',
+    required: true,
+    hint: 'For example, en-IN',
+  },
+];
+
+export function initialValues(fields: Field[], source: object): FormValues {
+  const entries = new Map<string, unknown>(Object.entries(source));
+  return Object.fromEntries(
+    fields.map(({ name }) => [name, String(entries.get(name) ?? '')]),
+  );
+}
+
+export function profilePayload({ timezone, logoUrl, ...fields }: FormValues) {
+  return {
+    ...fields,
+    timezone: timezone || undefined,
+    logoUrl: logoUrl || null,
+  };
+}
+
+export function branchPayload({
+  country,
+  timezone,
+  addressLine2,
+  phone,
+  ...fields
+}: FormValues) {
+  return {
+    ...fields,
+    country: country || undefined,
+    timezone: timezone || undefined,
+    addressLine2: addressLine2 || null,
+    phone: phone || null,
+  };
+}
+
+export const statusField: Field = {
+  name: 'status',
+  label: 'Status',
+  required: true,
+  options: statusOptions,
+};

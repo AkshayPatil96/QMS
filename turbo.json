@@ -14,6 +14,7 @@
         "DATABASE_URL",
         "JWT_ACCESS_SECRET",
         "JWT_ACCESS_TTL_SECONDS",
+        "NEXT_PUBLIC_API_URL",
         "REDIS_URL",
         "REFRESH_SESSION_TTL_SECONDS",
         "SWAGGER_ENABLED"
@@ -30,6 +31,7 @@
     },
     "build": {
       "dependsOn": ["^build", "db:generate"],
+      "env": ["NEXT_PUBLIC_API_URL"],
       "outputs": ["dist/**", ".next/**", "!.next/cache/**"]
     },
     "lint": {

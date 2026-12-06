@@ -1,6 +1,6 @@
 # QMS
 
-QMS is a queue management system for service businesses. The project implements the backend foundation from sections 1–11 of the Phase 1 plan, including tenant authorization, staff authentication, platform onboarding, and tenant management APIs.
+QMS is a queue management system for service businesses. The foundation includes staff authentication, platform onboarding, and tenant management APIs with Next.js workspaces for platform and organization staff.
 
 ## Local development
 
@@ -17,7 +17,7 @@ Use Node.js 24 LTS (`.nvmrc`), pnpm 11.28.8 (`packageManager`), and Docker with 
    pnpm dev
    ```
 
-- Web shell at `http://localhost:3000`
+- Web sign-in at `http://localhost:3000/login`
 - API liveness at `http://localhost:4000/api/v1/health/live`
 - API readiness at `http://localhost:4000/api/v1/health/ready`
 - Swagger at `http://localhost:4000/api/v1/docs` when `SWAGGER_ENABLED=true`
@@ -25,6 +25,10 @@ Use Node.js 24 LTS (`.nvmrc`), pnpm 11.28.8 (`packageManager`), and Docker with 
 To create the first local superadmin and onboard a tenant through the API, follow the [staff authentication and onboarding guide](docs/authentication-authorization.md).
 
 For endpoints that manage organizations, settings, branches, services, providers, and staff, see the [organization management API](docs/management-api.md).
+
+The frontend uses `http://localhost:4000/api/v1` by default. If your API runs elsewhere, set `NEXT_PUBLIC_API_URL` to the API's full base URL including `/api/v1`, for example in `apps/web/.env.local`. Include the web origin in the API's `CORS_ORIGINS` and use the same hostname for both local apps.
+
+After creating an organization in the platform dashboard, copy the owner setup link and share it privately with the owner. The owner picks a password and returns to sign-in. Organization staff can switch between workspaces from the sidebar. The Staff screen adds existing active QMS accounts by email.
 
 Readiness probes PostgreSQL through Prisma and Redis through ioredis. `pnpm infra:logs` tails both services. `pnpm infra:down` stops them and preserves their volumes. Both infrastructure ports bind to localhost. Production infrastructure will be configured separately.
 
