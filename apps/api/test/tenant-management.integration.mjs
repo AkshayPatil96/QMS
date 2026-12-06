@@ -37,6 +37,8 @@ test('tenant management applies permissions and scopes records to the active org
       await prisma.$transaction([
         prisma.auditLog.deleteMany({ where: { organizationId } }),
         prisma.refreshSession.deleteMany({ where: { userId } }),
+        prisma.tokenEvent.deleteMany({ where: { organizationId } }),
+        prisma.token.deleteMany({ where: { organizationId } }),
         prisma.queueSession.deleteMany({ where: { organizationId } }),
         prisma.queue.deleteMany({ where: { organizationId } }),
         prisma.providerAssignment.deleteMany({ where: { organizationId } }),
@@ -95,8 +97,8 @@ test('tenant management applies permissions and scopes records to the active org
   const operator = await makeUser('operator', undefined, 'SUPER_ADMIN');
   await app.listen(0, '127.0.0.1');
   const base = `${await app.getUrl()}/api/v1`;
-  const send = (path, cookie, method = 'GET', body) => {
-    const headers = { Origin: origin };
+  const send = (path, cookie, method = 'GET', body, requestHeaders = {}) => {
+    const headers = { Origin: origin, ...requestHeaders };
     if (cookie) headers.Cookie = cookie;
     if (body) headers['Content-Type'] = 'application/json';
     return fetch(`${base}/${path}`, {
@@ -570,6 +572,275 @@ test('tenant management applies permissions and scopes records to the active org
         { action: 'CLOSE' },
       );
       await expectStatus(409, sessions, receptionistCookie, 'POST');
+    },
+  );
+
+  await t.test(
+    'walk-ins remain consistent across retries, token actions, and competing receptionist requests',
+    async () => {
+      const desk = await prisma.serviceProvider.create({
+        data: {
+          organizationId: alpha.id,
+          firstName: 'Demo',
+          lastName: 'Desk',
+          displayName: 'Demo Desk',
+        },
+      });
+      const queues = `${tenantPath}/queues`;
+      const makeQueue = async (prefix) => {
+        const service = await prisma.service.create({
+          data: {
+            organizationId: alpha.id,
+            name: `Desk ${prefix}`,
+            defaultDurationMinutes: 20,
+          },
+        });
+        const offering = {
+          organizationId: alpha.id,
+          branchId: branch.id,
+          serviceId: service.id,
+        };
+        await prisma.branchService.create({ data: offering });
+        await prisma.providerAssignment.create({
+          data: { ...offering, providerId: desk.id },
+        });
+        const response = await expectStatus(201, queues, ownerCookie, 'POST', {
+          branchId: branch.id,
+          serviceId: service.id,
+          name: service.name,
+          tokenPrefix: prefix,
+          maxTokens: 3,
+          requiresCheckIn: true,
+        });
+        return (await response.json()).id;
+      };
+      const open = async (queueId) => {
+        const response = await expectStatus(
+          201,
+          `${queues}/${queueId}/sessions`,
+          receptionistCookie,
+          'POST',
+        );
+        return `${tenantPath}/queue-sessions/${(await response.json()).id}`;
+      };
+      const issue = (session, body, key = randomUUID()) =>
+        send(`${session}/tokens`, receptionistCookie, 'POST', body, {
+          'Idempotency-Key': key,
+        });
+      const sessionAction = (session, action, status = 200) =>
+        expectStatus(status, `${session}/actions`, receptionistCookie, 'POST', {
+          action,
+        });
+      const tokenAction = async (
+        session,
+        id,
+        action,
+        fields = {},
+        status = 200,
+      ) => {
+        const response = await expectStatus(
+          status,
+          `${session}/tokens/${id}/actions`,
+          receptionistCookie,
+          'POST',
+          { action, ...fields },
+        );
+        return response.json();
+      };
+      const snapshot = async (session) =>
+        (await expectStatus(200, session, receptionistCookie)).json();
+      const call = (session, revision, cookie = receptionistCookie) =>
+        send(`${session}/call-next`, cookie, 'POST', {
+          providerId: desk.id,
+          revision,
+        });
+      const detail = async (session, id) =>
+        (
+          await expectStatus(200, `${session}/tokens/${id}`, receptionistCookie)
+        ).json();
+
+      const queueId = await makeQueue('W');
+      const session = await open(queueId);
+      const initial = await snapshot(session);
+      assert.deepEqual(initial.eligibleProviders, [
+        { id: desk.id, displayName: 'Demo Desk' },
+      ]);
+      assert.deepEqual(await (await call(session, initial.revision)).json(), {
+        token: null,
+        revision: 0,
+      });
+      const walkIn = {
+        customerName: 'Demo Guest',
+        customerPhone: '+12025550123',
+      };
+      await expectStatus(
+        400,
+        `${session}/tokens`,
+        receptionistCookie,
+        'POST',
+        walkIn,
+      );
+      assert.equal(
+        (await issue(session, { ...walkIn, providerId: randomUUID() })).status,
+        404,
+      );
+      const firstKey = randomUUID();
+      const firstResponse = await issue(session, walkIn, firstKey);
+      assert.equal(firstResponse.status, 201);
+      const first = await firstResponse.json();
+      assert.equal(first.number, 1);
+      assert.equal(first.maskedPhone, '••••0123');
+      assert.equal('customerPhone' in first, false);
+      assert.equal('issuanceKey' in first, false);
+      const sameKey = randomUUID();
+      const another = { customerName: 'Second Guest', checkIn: true };
+      const issued = await Promise.all([
+        issue(session, another, sameKey),
+        issue(session, another, sameKey),
+        issue(session, { customerName: 'Third Guest', checkIn: true }),
+      ]);
+      assert.deepEqual(
+        issued.map(({ status }) => status),
+        [201, 201, 201],
+      );
+      const [second, duplicate, third] = await Promise.all(
+        issued.map((response) => response.json()),
+      );
+      assert.equal(duplicate.id, second.id);
+      assert.deepEqual([second.number, third.number].sort(), [2, 3]);
+      assert.equal(
+        (
+          await issue(
+            session,
+            { ...another, customerName: 'Different' },
+            sameKey,
+          )
+        ).status,
+        409,
+      );
+      assert.equal((await issue(session, walkIn)).status, 409);
+      const beforeCall = await snapshot(session);
+      assert.equal(beforeCall.counts.WAITING, 3);
+      await sessionAction(session, 'CLOSE', 409);
+      await tokenAction(session, first.id, 'START', {}, 409);
+      const concurrent = await Promise.all([
+        call(session, beforeCall.revision),
+        call(session, beforeCall.revision, ownerCookie),
+      ]);
+      assert.deepEqual(
+        concurrent.map(({ status }) => status).sort(),
+        [200, 409],
+      );
+      const { token: called } = await concurrent
+        .find(({ status }) => status === 200)
+        .json();
+      assert.equal(called.number, Math.min(second.number, third.number));
+      assert.equal((await snapshot(session)).currentTokens[0].id, called.id);
+      await sessionAction(session, 'PAUSE');
+      assert.equal(
+        (await call(session, (await snapshot(session)).revision)).status,
+        409,
+      );
+      await tokenAction(session, called.id, 'RECALL');
+      await tokenAction(session, called.id, 'START');
+      assert.equal(
+        (await tokenAction(session, called.id, 'COMPLETE')).status,
+        'COMPLETED',
+      );
+      const history = await detail(session, called.id);
+      assert.deepEqual(
+        history.events.map(({ action }) => action),
+        ['ISSUED', 'CHECKED_IN', 'CALLED', 'RECALLED', 'STARTED', 'COMPLETED'],
+      );
+      assert.equal('issuanceFingerprint' in history, false);
+      await sessionAction(session, 'RESUME');
+
+      await tokenAction(session, first.id, 'CHECK_IN');
+      const checkedIn = await snapshot(session);
+      await tokenAction(session, first.id, 'CHECK_IN');
+      assert.equal((await snapshot(session)).revision, checkedIn.revision);
+      assert.equal(
+        (await (await call(session, checkedIn.revision)).json()).token.id,
+        first.id,
+      );
+      await tokenAction(session, first.id, 'SKIP');
+      assert.equal(
+        (await tokenAction(session, first.id, 'REQUEUE')).number,
+        first.number,
+      );
+      await tokenAction(session, first.id, 'ASSIGN', { providerId: null });
+      await tokenAction(session, first.id, 'ASSIGN', { providerId: desk.id });
+      const filtered = await (
+        await expectStatus(
+          200,
+          `${session}/tokens?status=WAITING&providerId=${desk.id}&limit=1`,
+          receptionistCookie,
+        )
+      ).json();
+      assert.equal(filtered.total, 1);
+      assert.equal(filtered.items[0].id, first.id);
+      const remaining = called.id === second.id ? third : second;
+      assert.equal(
+        (await (await call(session, (await snapshot(session)).revision)).json())
+          .token.id,
+        remaining.id,
+      );
+      await tokenAction(session, remaining.id, 'NO_SHOW', {}, 400);
+      await tokenAction(session, remaining.id, 'NO_SHOW', {
+        reason: 'NO_RESPONSE',
+      });
+      await tokenAction(session, first.id, 'CANCEL', {
+        reason: 'CUSTOMER_REQUEST',
+      });
+      await sessionAction(session, 'CLOSE');
+      const replay = await issue(session, walkIn, firstKey);
+      assert.equal(replay.status, 201);
+      assert.equal((await replay.json()).id, first.id);
+
+      const nextSession = await open(queueId);
+      const otherSession = await open(await makeQueue('X'));
+      await expectStatus(
+        404,
+        `${otherSession}/tokens/${first.id}`,
+        ownerCookie,
+      );
+      assert.equal((await issue(nextSession, another)).status, 201);
+      assert.equal((await issue(otherSession, another)).status, 201);
+      const [nextState, otherState] = await Promise.all([
+        snapshot(nextSession),
+        snapshot(otherSession),
+      ]);
+      const competition = await Promise.all([
+        call(nextSession, nextState.revision),
+        call(otherSession, otherState.revision),
+      ]);
+      assert.deepEqual(
+        competition.map(({ status }) => status).sort(),
+        [200, 409],
+      );
+      const calls = await Promise.all([
+        snapshot(nextSession),
+        snapshot(otherSession),
+      ]);
+      assert.equal(
+        calls.reduce((total, state) => total + state.counts.CALLED, 0),
+        1,
+      );
+      assert.equal(
+        calls.reduce((total, state) => total + state.counts.WAITING, 0),
+        1,
+      );
+
+      const closingSession = await open(await makeQueue('Y'));
+      const [issuedDuringClose, close] = await Promise.all([
+        issue(closingSession, walkIn),
+        send(`${closingSession}/actions`, receptionistCookie, 'POST', {
+          action: 'CLOSE',
+        }),
+      ]);
+      if (close.status === 200) assert.equal(issuedDuringClose.status, 409);
+      else
+        assert.deepEqual([issuedDuringClose.status, close.status], [201, 409]);
     },
   );
 

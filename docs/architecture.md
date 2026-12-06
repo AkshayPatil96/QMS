@@ -2,7 +2,7 @@
 
 `apps/api` is a NestJS modular monolith that owns authorization and data access. `apps/web` contains the Next.js sign-in, platform and tenant workspaces. `packages/database` owns the Prisma configuration, client, migrations and demo seed. Shared API contracts, validation and tooling live in their respective `@qms/*` packages.
 
-NestJS registers the auth, users, organizations, memberships, branches, services, providers and health modules. Health exposes liveness and readiness. Organizations handles operator-led onboarding, and auth handles staff sessions and first-time owner credentials. PostgreSQL and Redis connect when first used and close with the API.
+NestJS registers the auth, users, organizations, memberships, branches, services, providers, queues and health modules. Health exposes liveness and readiness. Organizations handles operator-led onboarding, and auth handles staff sessions and first-time owner credentials. Queues manages configuration, sessions, walk-ins and token transitions through PostgreSQL transactions. PostgreSQL and Redis connect when first used and close with the API. [Queue API](queue-api.md)
 
 The global JWT guard verifies the access-token cookie and checks its active staff session in PostgreSQL. Browser mutations using authentication cookies require a trusted origin. For tenant routes, the authorization guard checks the organization, current membership, and role or permission, then attaches the verified tenant context to the request. The operator can bootstrap the first superadmin and sign in through the API. [Staff authentication](authentication-authorization.md) · [Multi-tenancy](multi-tenancy.md)
 

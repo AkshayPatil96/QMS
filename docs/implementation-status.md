@@ -40,4 +40,4 @@ Workspace formatting, linting, type checking, unit tests and production builds p
 
 Owners receive a link shared by the superadmin, and staff management adds existing active QMS accounts. Email delivery and first-time staff registration are deferred. The automated browser suite uses Chromium. The [Phase 1 scope](phase-1-scope.md) lists the features scheduled for later milestones.
 
-Start Phase 2 with queue configuration and sessions scoped to an organization and its branch-service offerings. Define the token lifecycle and concurrency rules for token issuance and calling the next customer, then test receptionist workflows and tenant boundaries before adding customer-facing booking.
+The Phase 2 backend supports tenant-scoped queue configuration, daily sessions, walk-in issuance, call-next, token actions, and history. The next Phase 2 milestone is connecting the Live Queue workspace to these endpoints and verifying the receptionist flow in the browser. [Queue API](queue-api.md)
