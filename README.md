@@ -1,6 +1,6 @@
 # QMS
 
-QMS is a queue management system for service businesses. The project implements the workspace, local infrastructure, NestJS architecture, database foundation, tenant authorization, staff authentication, and platform onboarding from sections 1–10 of the Phase 1 plan.
+QMS is a queue management system for service businesses. The project implements the backend foundation from sections 1–11 of the Phase 1 plan, including tenant authorization, staff authentication, platform onboarding, and tenant management APIs.
 
 ## Local development
 
@@ -23,6 +23,8 @@ Use Node.js 24 LTS (`.nvmrc`), pnpm 11.28.8 (`packageManager`), and Docker with 
 - Swagger at `http://localhost:4000/api/v1/docs` when `SWAGGER_ENABLED=true`
 
 To create the first local superadmin and onboard a tenant through the API, follow the [staff authentication and onboarding guide](docs/authentication-authorization.md).
+
+For endpoints that manage organizations, settings, branches, services, providers, and staff, see the [organization management API](docs/management-api.md).
 
 Readiness probes PostgreSQL through Prisma and Redis through ioredis. `pnpm infra:logs` tails both services. `pnpm infra:down` stops them and preserves their volumes. Both infrastructure ports bind to localhost. Production infrastructure will be configured separately.
 
