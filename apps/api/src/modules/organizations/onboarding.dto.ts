@@ -1,10 +1,10 @@
-import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
+import { ApiProperty, ApiPropertyOptional, PartialType } from '@nestjs/swagger';
 import { Transform, Type } from 'class-transformer';
 import {
   IsDefined,
   IsEmail,
   IsEnum,
-  IsInt,
+  IsLocale,
   IsObject,
   IsOptional,
   IsString,
@@ -12,18 +12,12 @@ import {
   IsUrl,
   Length,
   Matches,
-  Max,
   MaxLength,
-  Min,
   ValidateNested,
 } from 'class-validator';
 import { BusinessCategory, RecordStatus } from '@qms/database';
-
-const slug = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
-const trim = () =>
-  Transform(({ value }: { value: unknown }) =>
-    typeof value === 'string' ? value.trim() : value,
-  );
+import { ifProvided, slugPattern, trim } from '../../common/dto.js';
+import { CreateBranchDto } from '../branches/branch.dto.js';
 
 class OwnerDto {
   @ApiProperty({ format: 'email' })
@@ -49,71 +43,7 @@ class OwnerDto {
   lastName?: string;
 }
 
-class InitialBranchDto {
-  @ApiProperty()
-  @trim()
-  @IsString()
-  @Length(1, 120)
-  name!: string;
-
-  @ApiProperty({ example: 'main' })
-  @IsString()
-  @Length(1, 80)
-  @Matches(slug)
-  slug!: string;
-
-  @ApiProperty()
-  @trim()
-  @IsString()
-  @Length(1, 200)
-  addressLine1!: string;
-
-  @ApiPropertyOptional()
-  @IsOptional()
-  @trim()
-  @IsString()
-  @Length(1, 200)
-  addressLine2?: string;
-
-  @ApiProperty()
-  @trim()
-  @IsString()
-  @Length(1, 100)
-  city!: string;
-
-  @ApiProperty()
-  @trim()
-  @IsString()
-  @Length(1, 100)
-  state!: string;
-
-  @ApiProperty()
-  @trim()
-  @IsString()
-  @Length(1, 20)
-  postalCode!: string;
-
-  @ApiPropertyOptional({ default: 'India' })
-  @IsOptional()
-  @trim()
-  @IsString()
-  @Length(1, 100)
-  country?: string;
-
-  @ApiPropertyOptional()
-  @IsOptional()
-  @trim()
-  @IsString()
-  @Length(1, 32)
-  phone?: string;
-
-  @ApiPropertyOptional({ description: 'Defaults to the organization timezone' })
-  @IsOptional()
-  @IsTimeZone()
-  timezone?: string;
-}
-
-export class CreateOrganizationDto {
+class OrganizationProfileDto {
   @ApiProperty()
   @trim()
   @IsString()
@@ -123,7 +53,7 @@ export class CreateOrganizationDto {
   @ApiProperty({ example: 'demo-clinic' })
   @IsString()
   @Length(1, 80)
-  @Matches(slug)
+  @Matches(slugPattern)
   slug!: string;
 
   @ApiProperty({ enum: BusinessCategory })
@@ -147,12 +77,14 @@ export class CreateOrganizationDto {
   @IsTimeZone()
   timezone?: string;
 
-  @ApiPropertyOptional()
+  @ApiPropertyOptional({ type: String, nullable: true })
   @IsOptional()
   @IsUrl({ protocols: ['https', 'http'], require_protocol: true })
   @MaxLength(2048)
-  logoUrl?: string;
+  logoUrl?: string | null;
+}
 
+export class CreateOrganizationDto extends OrganizationProfileDto {
   @ApiProperty({ type: OwnerDto })
   @IsDefined()
   @IsObject()
@@ -160,33 +92,45 @@ export class CreateOrganizationDto {
   @Type(() => OwnerDto)
   owner!: OwnerDto;
 
-  @ApiProperty({ type: InitialBranchDto })
+  @ApiProperty({ type: CreateBranchDto })
   @IsDefined()
   @IsObject()
   @ValidateNested()
-  @Type(() => InitialBranchDto)
-  branch!: InitialBranchDto;
+  @Type(() => CreateBranchDto)
+  branch!: CreateBranchDto;
 }
 
-export class ListOrganizationsDto {
-  @ApiPropertyOptional({ default: 1, minimum: 1, maximum: 100000 })
-  @Type(() => Number)
-  @IsInt()
-  @Min(1)
-  @Max(100_000)
-  page = 1;
+export class UpdateOrganizationDto extends PartialType(OrganizationProfileDto, {
+  skipNullProperties: false,
+}) {}
 
-  @ApiPropertyOptional({ default: 20, minimum: 1, maximum: 100 })
-  @Type(() => Number)
-  @IsInt()
-  @Min(1)
-  @Max(100)
-  limit = 20;
+export class UpdateBusinessSettingsDto {
+  @ApiPropertyOptional()
+  @ifProvided()
+  @trim()
+  @IsString()
+  @Length(1, 80)
+  customerLabel?: string;
 
-  @ApiPropertyOptional({ enum: RecordStatus })
-  @IsOptional()
-  @IsEnum(RecordStatus)
-  status?: RecordStatus;
+  @ApiPropertyOptional()
+  @ifProvided()
+  @trim()
+  @IsString()
+  @Length(1, 80)
+  providerLabel?: string;
+
+  @ApiPropertyOptional()
+  @ifProvided()
+  @trim()
+  @IsString()
+  @Length(1, 80)
+  serviceLabel?: string;
+
+  @ApiPropertyOptional({ example: 'en-IN' })
+  @ifProvided()
+  @IsLocale()
+  @MaxLength(35)
+  defaultLocale?: string;
 }
 
 export class SetOrganizationStatusDto {

@@ -11,11 +11,12 @@ import {
 } from '@nestjs/common';
 import { ApiOperation, ApiTags } from '@nestjs/swagger';
 import { CurrentUser, RequirePlatformPermission } from '../../common/access.js';
+import { ListNamedRecordsDto } from '../../common/dto.js';
 import type { AuthenticatedUser } from '../auth/auth.service.js';
 import {
   CreateOrganizationDto,
-  ListOrganizationsDto,
   SetOrganizationStatusDto,
+  UpdateOrganizationDto,
 } from './onboarding.dto.js';
 import { OrganizationsService } from './organizations.service.js';
 
@@ -39,7 +40,7 @@ export class OrganizationsController {
 
   @Get()
   @Header('Cache-Control', 'no-store')
-  list(@Query() query: ListOrganizationsDto) {
+  list(@Query() query: ListNamedRecordsDto) {
     return this.organizations.list(query);
   }
 
@@ -47,6 +48,16 @@ export class OrganizationsController {
   @Header('Cache-Control', 'no-store')
   get(@Param('id', ParseUUIDPipe) id: string) {
     return this.organizations.get(id);
+  }
+
+  @Patch(':id')
+  @Header('Cache-Control', 'no-store')
+  update(
+    @CurrentUser() user: AuthenticatedUser,
+    @Param('id', ParseUUIDPipe) id: string,
+    @Body() input: UpdateOrganizationDto,
+  ) {
+    return this.organizations.updateProfile(user.id, id, input);
   }
 
   @Patch(':id/status')

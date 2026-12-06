@@ -1,0 +1,266 @@
+import assert from 'node:assert/strict';
+import { randomBytes, randomUUID } from 'node:crypto';
+import { env } from 'node:process';
+import { test } from 'node:test';
+import { URL } from 'node:url';
+import { PRISMA } from '../dist/infrastructure/infrastructure.module.js';
+import { hashPassword } from '../dist/modules/auth/password.js';
+
+test('tenant management applies permissions and scopes records to the active organization', async (t) => {
+  assert.ok(env.QMS_TEST_DATABASE_URL && env.QMS_TEST_REDIS_URL);
+  const database = new URL(env.QMS_TEST_DATABASE_URL);
+  const redis = new URL(env.QMS_TEST_REDIS_URL);
+  const loopback = ['127.0.0.1', 'localhost', '[::1]'];
+  assert.ok(
+    ['postgres:', 'postgresql:'].includes(database.protocol) &&
+      loopback.includes(database.hostname),
+  );
+  assert.equal(database.pathname, '/qms_test');
+  assert.ok(redis.protocol === 'redis:' && loopback.includes(redis.hostname));
+
+  const origin = 'http://localhost:3000';
+  Object.assign(env, {
+    NODE_ENV: 'test',
+    DATABASE_URL: database.href,
+    REDIS_URL: redis.href,
+    JWT_ACCESS_SECRET: randomBytes(32).toString('hex'),
+    CORS_ORIGINS: origin,
+    SWAGGER_ENABLED: 'true',
+  });
+  const { createApp } = await import('../dist/main.js');
+  const app = await createApp();
+  const prisma = app.get(PRISMA);
+  const organizationId = { in: [] };
+  const userId = { in: [] };
+  t.after(async () => {
+    try {
+      await prisma.$transaction([
+        prisma.auditLog.deleteMany({ where: { organizationId } }),
+        prisma.refreshSession.deleteMany({ where: { userId } }),
+        prisma.membership.deleteMany({ where: { organizationId } }),
+        prisma.branch.deleteMany({ where: { organizationId } }),
+        prisma.businessSettings.deleteMany({ where: { organizationId } }),
+        prisma.organization.deleteMany({ where: { id: organizationId } }),
+        prisma.user.deleteMany({ where: { id: userId } }),
+      ]);
+    } finally {
+      await app.close();
+    }
+  });
+
+  const key = randomUUID();
+  const makeOrganization = async (name) => {
+    const organization = await prisma.organization.create({
+      data: {
+        name,
+        slug: `${name.toLowerCase()}-${key}`,
+        businessCategory: 'OTHER',
+        email: 'test@example.test',
+        phone: '0000000000',
+        timezone: 'Europe/London',
+        settings: { create: {} },
+      },
+    });
+    organizationId.in.push(organization.id);
+    return organization;
+  };
+  const alpha = await makeOrganization('Alpha');
+  const beta = await makeOrganization('Beta');
+  const password = randomBytes(18).toString('hex');
+  const passwordHash = await hashPassword(password);
+  const makeUser = async (lastName, role, platformRole = 'USER') => {
+    const user = await prisma.user.create({
+      data: {
+        firstName: 'Test',
+        lastName,
+        email: `${lastName}-${key}@example.test`,
+        passwordHash,
+        platformRole,
+        memberships: role
+          ? { create: { role, organizationId: alpha.id } }
+          : undefined,
+      },
+    });
+    userId.in.push(user.id);
+    return user;
+  };
+  const owner = await makeUser('owner', 'OWNER');
+  const receptionist = await makeUser('receptionist', 'RECEPTIONIST');
+  const operator = await makeUser('operator', undefined, 'SUPER_ADMIN');
+  await app.listen(0, '127.0.0.1');
+  const base = `${await app.getUrl()}/api/v1`;
+  const send = (path, cookie, method = 'GET', body) => {
+    const headers = { Origin: origin };
+    if (cookie) headers.Cookie = cookie;
+    if (body) headers['Content-Type'] = 'application/json';
+    return fetch(`${base}/${path}`, {
+      method,
+      headers,
+      body: body ? JSON.stringify(body) : undefined,
+    });
+  };
+  const login = async ({ email }) => {
+    const response = await send('auth/login', undefined, 'POST', {
+      email,
+      password,
+    });
+    assert.equal(response.status, 204);
+    const cookie = response.headers
+      .getSetCookie()
+      .find((value) => value.startsWith('qms_access='));
+    assert.ok(cookie);
+    return cookie.split(';', 1)[0];
+  };
+  const ownerCookie = await login(owner);
+  const receptionistCookie = await login(receptionist);
+  const platformCookie = await login(operator);
+  const platformPath = `admin/organizations/${alpha.id}`;
+  const tenantPath = `organizations/${alpha.id}`;
+  const branchPath = `${tenantPath}/branches`;
+
+  assert.equal(
+    (await send(platformPath, ownerCookie, 'PATCH', { name: 'Denied' })).status,
+    403,
+  );
+  assert.equal(
+    (await send(platformPath, platformCookie, 'PATCH', { slug: beta.slug }))
+      .status,
+    409,
+  );
+  assert.equal(
+    (
+      await send(platformPath, platformCookie, 'PATCH', {
+        name: 'Updated Alpha',
+      })
+    ).status,
+    200,
+  );
+  assert.equal((await send(tenantPath, platformCookie)).status, 403);
+  const profile = await send(tenantPath, ownerCookie);
+  assert.equal(profile.status, 200);
+  assert.equal((await profile.json()).name, 'Updated Alpha');
+  assert.equal(
+    (await send(tenantPath, ownerCookie, 'PATCH', { phone: '0100000000' }))
+      .status,
+    200,
+  );
+  assert.equal(
+    (await send(tenantPath, ownerCookie, 'PATCH', { name: null })).status,
+    400,
+  );
+  assert.equal(
+    (await send(tenantPath, ownerCookie, 'PATCH', { status: 'INACTIVE' }))
+      .status,
+    400,
+  );
+
+  const settingsPath = `${tenantPath}/settings`;
+  assert.equal(
+    (
+      await send(settingsPath, receptionistCookie, 'PATCH', {
+        customerLabel: 'Patient',
+      })
+    ).status,
+    403,
+  );
+  assert.equal(
+    (
+      await send(settingsPath, ownerCookie, 'PATCH', {
+        customerLabel: 'Patient',
+        defaultLocale: 'en-IN',
+      })
+    ).status,
+    200,
+  );
+  const settings = await send(settingsPath, ownerCookie);
+  assert.equal(settings.status, 200);
+  const { customerLabel, serviceLabel } = await settings.json();
+  assert.equal(customerLabel, 'Patient');
+  assert.equal(serviceLabel, 'Service');
+
+  const input = {
+    name: 'Main',
+    slug: 'main',
+    addressLine1: 'Test Street',
+    city: 'London',
+    state: 'London',
+    postalCode: 'SW1A 1AA',
+    phone: '0100000000',
+  };
+  const foreignBranch = await prisma.branch.create({
+    data: { ...input, organizationId: beta.id },
+  });
+  assert.equal(
+    (await send(`organizations/${beta.id}/branches`, ownerCookie)).status,
+    403,
+  );
+  assert.equal(
+    (await send(`${branchPath}/${foreignBranch.id}`, ownerCookie)).status,
+    404,
+  );
+  assert.equal(
+    (
+      await send(`${branchPath}/${foreignBranch.id}`, ownerCookie, 'PATCH', {
+        name: 'Denied',
+      })
+    ).status,
+    404,
+  );
+  assert.equal(
+    (await send(branchPath, receptionistCookie, 'POST', input)).status,
+    403,
+  );
+  assert.equal(
+    (
+      await send(branchPath, ownerCookie, 'POST', {
+        ...input,
+        organizationId: beta.id,
+      })
+    ).status,
+    400,
+  );
+  const created = await send(branchPath, ownerCookie, 'POST', input);
+  assert.equal(created.status, 201);
+  const branch = await created.json();
+  assert.equal(branch.timezone, alpha.timezone);
+  assert.equal(branch.organizationId, alpha.id);
+  assert.equal(
+    (await send(branchPath, ownerCookie, 'POST', input)).status,
+    409,
+  );
+  const updated = await send(
+    `${branchPath}/${branch.id}`,
+    ownerCookie,
+    'PATCH',
+    { phone: null, status: 'INACTIVE' },
+  );
+  assert.equal(updated.status, 200);
+  assert.equal((await updated.json()).phone, null);
+  const list = await send(
+    `${branchPath}?sortBy=name&sortOrder=asc&status=INACTIVE&limit=1`,
+    receptionistCookie,
+  );
+  assert.equal(list.status, 200);
+  const result = await list.json();
+  assert.equal(result.total, 1);
+  assert.deepEqual(
+    result.items.map(({ id }) => id),
+    [branch.id],
+  );
+  assert.equal(
+    (await send(`${branchPath}?sortBy=slug`, ownerCookie)).status,
+    400,
+  );
+
+  const swagger = await send('docs-json');
+  assert.equal(swagger.status, 200);
+  const document = await swagger.json();
+  assert.ok(
+    document.paths[
+      '/api/v1/organizations/{organizationId}/branches'
+    ].get.parameters.some(
+      ({ name, in: location }) =>
+        name === 'organizationId' && location === 'path',
+    ),
+  );
+});
