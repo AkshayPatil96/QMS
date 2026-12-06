@@ -52,3 +52,14 @@ For an existing migrated development or dedicated demo database, set `SEED_ADMIN
 | `salon.provider@qms-demo.test`                 | Salon provider and their assignments  |
 
 The demo staff use `SEED_DEMO_PASSWORD`. Use the original passwords if you have already seeded the database. See [testing](testing-strategy.md) for dedicated test setup.
+
+## Try a walk-in queue
+
+The demo seed creates one queue per sample organization for an offering with an assigned provider. Rerun `pnpm db:seed` after applying the queue migration to add these queues to an existing demo database. The seed preserves queue settings, credentials, sessions, and tokens across runs.
+
+1. Sign in as the clinic or salon owner and open **Queue settings** to review the seeded queue. For a new queue, choose an active branch and an offered service. Assign at least one active provider to that offering before calling tokens.
+2. Sign in as `reception@qms-demo.test`, choose the organization, and open **Live Queue**. Select the queue and choose **Open queue** to start a session for the branch’s local date.
+3. Choose **Add walk-in** and generate a token. Use a fictional name and select **Check in now**, or check in later from the token drawer.
+4. Choose **Call next**, **Start service**, and **Complete**. Confirm that another signed-in browser sees the updated queue, then close the session and check the activity in **Token history**.
+
+Public booking, customer tracking, TV displays, and WhatsApp remain labelled previews. [Queue API](queue-api.md)

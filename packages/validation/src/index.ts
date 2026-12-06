@@ -11,6 +11,45 @@ export const queueServiceDatePattern = /^\d{4}-\d{2}-\d{2}$/;
 export const queueCustomerNameMaxLength = 120;
 export const queueCustomerPhonePattern = /^\+?[0-9]{7,15}$/;
 
+export const walkInFormSchema = z.object({
+  customerName: z
+    .string()
+    .trim()
+    .min(1, 'Enter a name')
+    .max(queueCustomerNameMaxLength),
+  customerPhone: z
+    .string()
+    .trim()
+    .refine(
+      (value) => !value || queueCustomerPhonePattern.test(value),
+      'Enter 7–15 digits with an optional leading +',
+    ),
+  providerId: z.string(),
+  checkIn: z.boolean(),
+});
+
+export const queueConfigurationFormSchema = z.object({
+  name: z.string().trim().min(1, 'Enter a queue name').max(120),
+  tokenPrefix: z
+    .string()
+    .trim()
+    .toUpperCase()
+    .regex(queueTokenPrefixPattern, 'Use 1–8 letters or digits'),
+  maxTokens: z
+    .string()
+    .trim()
+    .refine(
+      (value) =>
+        !value ||
+        (/^\d+$/.test(value) &&
+          Number(value) >= 1 &&
+          Number(value) <= queueMaxTokenCapacity),
+      'Enter a positive whole number',
+    ),
+  requiresCheckIn: z.boolean(),
+  status: z.enum(['ACTIVE', 'INACTIVE']),
+});
+
 export const emailSchema = z
   .string()
   .trim()

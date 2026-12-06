@@ -242,6 +242,18 @@ async function seedOrganization(tx, example, demoHashes) {
       create: assignment,
       update: {},
     });
+    if (serviceName === example.services[0][0]) {
+      await tx.queue.upsert({
+        where: { organizationId_branchId_serviceId: offering },
+        create: {
+          ...offering,
+          name: `${serviceName} queue`,
+          tokenPrefix: businessCategory === 'HEALTHCARE' ? 'C' : 'S',
+          requiresCheckIn: true,
+        },
+        update: {},
+      });
+    }
   }
 }
 

@@ -12,11 +12,9 @@ import {
   NotificationsScreen,
 } from '@/features/queue/insights';
 import { LiveQueueScreen } from '@/features/queue/live-queue';
-import {
-  ProviderWorkspaceScreen,
-  QueueSettingsScreen,
-  TokenHistoryScreen,
-} from '@/features/queue/screens';
+import { QueueSettingsScreen } from '@/features/queue/queue-settings';
+import { TokenHistoryScreen } from '@/features/queue/token-history';
+import { ProviderWorkspaceScreen } from '@/features/sample/provider-workspace';
 
 const screens = {
   branches: BranchesScreen,
@@ -63,11 +61,23 @@ export async function generateMetadata({
 
 export default async function ResourcePage({
   params,
+  searchParams,
 }: {
   params: Promise<{ resource: string }>;
+  searchParams: Promise<{ queue?: string | string[] }>;
 }) {
   const { resource } = await params;
   if (!Object.hasOwn(screens, resource)) notFound();
   const Screen = screens[resource as keyof typeof screens];
+  if (
+    resource === 'queue' ||
+    resource === 'queue-settings' ||
+    resource === 'tokens'
+  ) {
+    const { queue } = await searchParams;
+    const QueueScreen = screens[resource];
+    const initialQueue = typeof queue === 'string' ? queue : undefined;
+    return <QueueScreen key={initialQueue} initialQueue={initialQueue} />;
+  }
   return <Screen />;
 }

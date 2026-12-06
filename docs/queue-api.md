@@ -17,6 +17,8 @@ All routes below use `/api/v1/organizations/:organizationId`. Sign in with the e
 
 Queue creation requires an active branch-service offering. The token prefix uses one to eight uppercase letters or digits. Session opening copies the queue configuration and branch time zone. A later edit applies to future sessions. The service date stays fixed through midnight, and another session opened the same day receives the next ordinal.
 
+The queue list includes the branch and service names, offering status, and any active session’s ID, status, and waiting count. The workspace uses these summaries to show live counts across queues.
+
 Only one open or paused session can exist per queue. An attempt to open a second session, change a closed session, or close one with unresolved tokens returns `409`. Staff can resolve active sessions after the queue is deactivated.
 
 ## Walk-ins and token history
