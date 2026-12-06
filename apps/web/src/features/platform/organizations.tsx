@@ -2,16 +2,11 @@
 
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import type { Organization, OrganizationDetail, OwnerSetup } from '@qms/types';
-import { Building2, Check, CircleOff, Copy, Plus } from 'lucide-react';
+import { Building2, Check, CircleOff, Copy, Lock, Plus } from 'lucide-react';
 import Link from 'next/link';
 import { useId, useRef, useState } from 'react';
-import { emailSchema } from '@qms/validation';
 import { Dialog } from '@/components/dialog';
-import {
-  RecordForm,
-  type Field,
-  type FormValues,
-} from '@/components/record-form';
+import { RecordForm, type FormValues } from '@/components/record-form';
 import { RecordTable, useCount, type Column } from '@/components/record-table';
 import {
   Avatar,
@@ -28,18 +23,18 @@ import { api } from '@/lib/api';
 import { categoryLabels, dateLabel } from '@/lib/presentation';
 import { useToast } from '@/providers/query-provider';
 import {
-  branchFields,
-  branchPayload,
   initialValues,
   profileFields,
   profilePayload,
 } from '@/features/management/fields';
 
+import { OrganizationUsage, PlatformInsights } from './admin-pages';
+
 const endpoint = '/admin/organizations';
 const createLink = (
   <Link href="/admin/organizations/new" className="btn btn-primary">
     <Plus />
-    Create organization
+    Onboard organization
   </Link>
 );
 const columns: Column<Organization>[] = [
@@ -106,6 +101,7 @@ export function PlatformOverview() {
           statusFilter={false}
         />
       </div>
+      <PlatformInsights />
     </>
   );
 }
@@ -123,7 +119,7 @@ export function PlatformOrganizations() {
   );
 }
 
-function SetupLink({ setup }: { setup: OwnerSetup }) {
+export function SetupLink({ setup }: { setup: OwnerSetup }) {
   const id = useId();
   const input = useRef<HTMLInputElement>(null);
   const toast = useToast();
@@ -169,113 +165,6 @@ function SetupLink({ setup }: { setup: OwnerSetup }) {
         </p>
       )}
     </div>
-  );
-}
-
-const ownerFields: Field[] = [
-  {
-    name: 'ownerEmail',
-    label: 'Owner email',
-    type: 'email',
-    required: true,
-    validation: emailSchema,
-    full: true,
-  },
-  {
-    name: 'ownerFirstName',
-    label: 'Owner first name',
-    hint: 'Required for a new owner account',
-  },
-  {
-    name: 'ownerLastName',
-    label: 'Owner last name',
-    hint: 'Required for a new owner account',
-  },
-];
-
-type CreatedOrganization = {
-  organization: Organization;
-  owner: { setupRequired: boolean };
-  ownerSetup: OwnerSetup | null;
-};
-
-export function CreateOrganization() {
-  const [created, setCreated] = useState<CreatedOrganization>();
-  const client = useQueryClient();
-  const toast = useToast();
-  const submit = async (values: FormValues) => {
-    const profile = Object.fromEntries(
-      profileFields.map(({ name }) => [name, values[name] ?? '']),
-    );
-    const branch = Object.fromEntries(
-      branchFields.map(({ name }) => [name, values[`branch_${name}`] ?? '']),
-    );
-    const result = await api<CreatedOrganization>(endpoint, {
-      method: 'POST',
-      body: {
-        ...profilePayload(profile),
-        owner: {
-          email: values.ownerEmail,
-          firstName: values.ownerFirstName || undefined,
-          lastName: values.ownerLastName || undefined,
-        },
-        branch: branchPayload(branch),
-      },
-    });
-    setCreated(result);
-    void client.invalidateQueries({ queryKey: ['data'] });
-    toast('Organization created');
-  };
-
-  return (
-    <>
-      <PageHeading
-        title={created ? 'Organization created' : 'Create organization'}
-        description={
-          created
-            ? created.organization.name
-            : 'Add the business, its first owner and its initial branch.'
-        }
-        back={{ href: endpoint, label: 'Organizations' }}
-      />
-      <Card title={created ? 'Owner access' : 'Organization setup'}>
-        {created ? (
-          <div className="stack">
-            {created.ownerSetup ? (
-              <SetupLink setup={created.ownerSetup} />
-            ) : (
-              <p>
-                {created.owner.setupRequired
-                  ? 'The owner already has a pending setup. Open the organization to generate a replacement link.'
-                  : 'The owner can sign in with their existing QMS account.'}
-              </p>
-            )}
-            <Link
-              className="btn btn-primary"
-              href={`${endpoint}/${created.organization.id}`}
-            >
-              View organization
-            </Link>
-          </div>
-        ) : (
-          <RecordForm
-            onSave={submit}
-            submitLabel="Create organization"
-            groups={[
-              { title: 'Business information', fields: profileFields },
-              { title: 'Owner account', fields: ownerFields },
-              {
-                title: 'Initial branch',
-                fields: branchFields.map((field) => ({
-                  ...field,
-                  name: `branch_${field.name}`,
-                })),
-              },
-            ]}
-          />
-        )}
-      </Card>
-    </>
   );
 }
 
@@ -338,6 +227,16 @@ export function PlatformOrganizationDetail({ id }: { id: string }) {
           </div>
         }
       />
+      <div className="alert">
+        <Lock aria-hidden="true" />
+        <div>
+          <strong>Customer records are private</strong>
+          <p>
+            You can see counts and configuration, not customers’ names or phone
+            numbers. Every view here is recorded in the audit log.
+          </p>
+        </div>
+      </div>
       <div className="detail-grid">
         <Card
           title="Organization details"
@@ -440,6 +339,7 @@ export function PlatformOrganizationDetail({ id }: { id: string }) {
           {replacement && <SetupLink setup={replacement} />}
         </div>
       </Card>
+      <OrganizationUsage name={org.name} created={dateLabel(org.createdAt)} />
       {dialog === 'edit' && (
         <Dialog title="Edit organization" onClose={() => setDialog(undefined)}>
           <RecordForm

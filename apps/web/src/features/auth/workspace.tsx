@@ -2,12 +2,28 @@
 
 import {
   ArrowLeftRight,
-  BriefcaseBusiness,
+  Bell,
+  BellRing,
   Building2,
+  Calendar,
+  CalendarDays,
+  ChartColumn,
+  ChartNoAxesCombined,
+  ContactRound,
+  CreditCard,
+  HeartPulse,
+  Layers,
+  ListOrdered,
+  MapPin,
+  MonitorPlay,
+  ScrollText,
+  Tags,
+  Ticket,
+  Tv,
+  UsersRound,
   ChevronDown,
   ChevronRight,
   LayoutDashboard,
-  ListChecks,
   LogOut,
   Menu,
   Moon,
@@ -46,6 +62,12 @@ import {
   termsFrom,
   type Terms,
 } from '@/lib/presentation';
+import { SessionBadge } from '@/features/sample/badges';
+import {
+  useNow,
+  useSampleQueue,
+  type SampleQueue,
+} from '@/features/sample/queue-store';
 import { useSession, type Session } from './session';
 
 type TenantWorkspace = {
@@ -91,33 +113,131 @@ type NavItem = {
   href: string;
   icon: LucideIcon;
   exact?: boolean;
+  count?: number;
 };
 
-function navItems(membership?: SessionMembership, terms?: Terms): NavItem[] {
-  if (!membership)
-    return [
-      { label: 'Overview', href: '/admin/dashboard', icon: LayoutDashboard },
-      { label: 'Organizations', href: '/admin/organizations', icon: Building2 },
-    ];
+const adminNav: NavItem[] = [
+  { label: 'Overview', href: '/admin/dashboard', icon: LayoutDashboard },
+  { label: 'Organizations', href: '/admin/organizations', icon: Building2 },
+  { label: 'Platform Users', href: '/admin/users', icon: Users },
+  { label: 'Business Categories', href: '/admin/categories', icon: Tags },
+  { label: 'Usage', href: '/admin/usage', icon: ChartNoAxesCombined },
+  { label: 'Notifications', href: '/admin/notifications', icon: BellRing },
+  { label: 'Audit Logs', href: '/admin/audit', icon: ScrollText },
+  { label: 'System Health', href: '/admin/health', icon: HeartPulse },
+  { label: 'Platform Settings', href: '/admin/settings', icon: Settings },
+];
+
+const tenantSoon: [string, LucideIcon][] = [
+  ['Appointments', CalendarDays],
+  ['Billing', CreditCard],
+];
+const platformSoon: [string, LucideIcon][] = [['Subscriptions', CreditCard]];
+
+function navItems(
+  membership?: SessionMembership,
+  terms?: Terms,
+  waiting = 0,
+): NavItem[] {
+  if (!membership) return adminNav;
   const base = `/dashboard/${membership.organization.id}`;
-  const items = [
+  const role = membership.role;
+  const manager = canManage(role);
+  const desk = manager || role === 'RECEPTIONIST';
+  const items: (NavItem | false)[] = [
     { label: 'Overview', href: base, icon: LayoutDashboard, exact: true },
-    { label: 'Branches', href: `${base}/branches`, icon: Building2 },
-    {
+    role === 'SERVICE_PROVIDER' && {
+      label: 'My workspace',
+      href: `${base}/workspace`,
+      icon: MonitorPlay,
+    },
+    desk && {
+      label: 'Live Queue',
+      href: `${base}/queue`,
+      icon: ListOrdered,
+      count: waiting,
+    },
+    desk && { label: 'Tokens', href: `${base}/tokens`, icon: Ticket },
+    manager && {
       label: terms?.services ?? 'Services',
       href: `${base}/services`,
-      icon: ListChecks,
+      icon: Layers,
     },
-    {
+    manager && {
       label: terms?.providers ?? 'Providers',
       href: `${base}/providers`,
-      icon: BriefcaseBusiness,
+      icon: UsersRound,
     },
+    manager && { label: 'Branches', href: `${base}/branches`, icon: Building2 },
+    manager && { label: 'Staff', href: `${base}/staff`, icon: ContactRound },
+    manager && {
+      label: 'Notifications',
+      href: `${base}/notifications`,
+      icon: BellRing,
+    },
+    desk && { label: 'Display Screens', href: `${base}/displays`, icon: Tv },
+    manager && {
+      label: 'Analytics',
+      href: `${base}/analytics`,
+      icon: ChartColumn,
+    },
+    manager && { label: 'Settings', href: `${base}/settings`, icon: Settings },
   ];
-  if (canManage(membership.role))
-    items.push({ label: 'Staff', href: `${base}/staff`, icon: Users });
-  items.push({ label: 'Settings', href: `${base}/settings`, icon: Settings });
-  return items;
+  return items.filter((item): item is NavItem => !!item);
+}
+
+function TopbarMeta({ base, queue }: { base?: string; queue?: SampleQueue }) {
+  const now = useNow(10_000);
+  const date = now
+    ? new Date(now).toLocaleDateString('en-GB', {
+        weekday: 'short',
+        day: 'numeric',
+        month: 'short',
+      })
+    : '';
+  const time = now
+    ? new Date(now).toLocaleTimeString('en-GB', {
+        hour: '2-digit',
+        minute: '2-digit',
+      })
+    : '--:--';
+  return (
+    <div className="topbar-meta">
+      {queue && (
+        <span className="hide-lg">
+          <MapPin aria-hidden="true" />
+          {queue.org.branch}
+        </span>
+      )}
+      <span className="hide-sm">
+        <Calendar aria-hidden="true" />
+        {date}
+        <time className="topbar-clock" aria-label="Current time">
+          {time}
+        </time>
+      </span>
+      {queue && base && (
+        <>
+          <Link
+            className="hide-sm"
+            href={`${base}/queue`}
+            title="Session status (sample)"
+          >
+            <SessionBadge status={queue.session} />
+          </Link>
+          <Link
+            className="btn btn-ghost btn-icon bell"
+            href={`${base}/notifications?tab=history`}
+            aria-label="Notifications, 2 failed messages"
+            title="Notifications"
+          >
+            <Bell />
+            <span className="bell-pip" />
+          </Link>
+        </>
+      )}
+    </div>
+  );
 }
 
 function ThemeToggle() {
@@ -226,13 +346,18 @@ function WorkspaceShell({
 }) {
   const pathname = usePathname();
   const [mobileMenu, setMobileMenu] = useState(false);
-  const items = navItems(membership, terms);
+  const organization = membership?.organization;
+  const queue = useSampleQueue(
+    organization?.id ?? 'platform',
+    organization?.businessCategory,
+  );
+  const items = navItems(membership, terms, queue.waitingFor().length);
+  const manager = !!membership && canManage(membership.role);
   const active = items.find(
     (item) =>
       pathname === item.href ||
       (!item.exact && pathname.startsWith(`${item.href}/`)),
   );
-  const organization = membership?.organization;
   const role = membership ? roleLabels[membership.role] : 'Super administrator';
   const first = organization
     ? `/dashboard/${organization.id}`
@@ -261,7 +386,7 @@ function WorkspaceShell({
           organization ? 'Organization navigation' : 'Platform navigation'
         }
       >
-        {items.map(({ href, label, icon: Icon }) => (
+        {items.map(({ href, label, icon: Icon, count }) => (
           <Link
             key={href}
             className="nav-link"
@@ -271,8 +396,25 @@ function WorkspaceShell({
           >
             <Icon />
             {label}
+            {!!count && <span className="nav-count">{count}</span>}
           </Link>
         ))}
+        {(manager || !organization) && (
+          <>
+            <div className="nav-group">Coming later</div>
+            {(organization ? tenantSoon : platformSoon).map(([label, Icon]) => (
+              <span
+                key={label}
+                className="nav-link nav-link-soon"
+                aria-disabled="true"
+              >
+                <Icon />
+                {label}
+                <span className="nav-count">Soon</span>
+              </span>
+            ))}
+          </>
+        )}
       </nav>
       <div className="side-footer">
         <ShieldCheck />
@@ -309,6 +451,10 @@ function WorkspaceShell({
             <span aria-current="page">{active?.label ?? 'Overview'}</span>
           </nav>
           <div className="topbar-actions">
+            <TopbarMeta
+              base={organization ? first : undefined}
+              queue={organization ? queue : undefined}
+            />
             <ThemeToggle />
             <AccountMenu
               name={name}

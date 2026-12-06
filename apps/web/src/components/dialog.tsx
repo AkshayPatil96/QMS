@@ -54,3 +54,61 @@ export function Dialog({
     </dialog>
   );
 }
+
+export function ConfirmDialog({
+  title,
+  text,
+  confirm,
+  danger = false,
+  reason,
+  onConfirm,
+  onClose,
+}: {
+  title: string;
+  text: string;
+  confirm: string;
+  danger?: boolean;
+  reason?: string;
+  onConfirm: (reason: string) => void;
+  onClose: () => void;
+}) {
+  const reasonId = useId();
+  return (
+    <Dialog title={title} description={text} onClose={onClose}>
+      <form
+        className="stack"
+        onSubmit={(event) => {
+          event.preventDefault();
+          const value = new FormData(event.currentTarget).get('reason');
+          onConfirm(typeof value === 'string' ? value.trim() : '');
+          onClose();
+        }}
+      >
+        {reason && (
+          <div className="field">
+            <label htmlFor={reasonId}>{reason}</label>
+            <textarea
+              className="input"
+              id={reasonId}
+              name="reason"
+              rows={3}
+              required
+              placeholder="Visible to staff in the token timeline"
+            />
+          </div>
+        )}
+        <div className="form-actions">
+          <button type="button" className="btn" onClick={onClose}>
+            Cancel
+          </button>
+          <button
+            type="submit"
+            className={danger ? 'btn btn-danger-outline' : 'btn btn-primary'}
+          >
+            {confirm}
+          </button>
+        </div>
+      </form>
+    </Dialog>
+  );
+}

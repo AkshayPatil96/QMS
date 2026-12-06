@@ -1,15 +1,9 @@
 'use client';
 
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import {
-  BriefcaseBusiness,
-  Building2,
-  ListChecks,
-  Pencil,
-  Plus,
-  Users,
-} from 'lucide-react';
+import { Pencil, Plus } from 'lucide-react';
 import Link from 'next/link';
+import { useSearchParams } from 'next/navigation';
 import { useState, type ReactNode } from 'react';
 import { emailSchema } from '@qms/validation';
 import type {
@@ -28,19 +22,25 @@ import {
   type Field,
   type FormValues,
 } from '@/components/record-form';
-import { RecordTable, useCount, type Column } from '@/components/record-table';
+import { RecordTable, type Column } from '@/components/record-table';
 import {
   Avatar,
   Card,
   EmptyState,
-  ErrorNotice,
   ErrorState,
   LoadingState,
-  Metric,
   PageHeading,
   StatusBadge,
 } from '@/components/ui';
+import { LinkTabs } from '@/components/kit';
 import { useSettings, useWorkspace } from '@/features/auth/workspace';
+import {
+  BookingTab,
+  BrandingTab,
+  NotificationSettingsTab,
+  QrTab,
+  SecurityTab,
+} from './settings-tabs';
 import { api, listOptions } from '@/lib/api';
 import {
   canManage,
@@ -93,76 +93,6 @@ function OrganizationFacts({ org }: { org: Organization }) {
         <dd>{org.timezone}</dd>
       </div>
     </dl>
-  );
-}
-
-export function BusinessOverview() {
-  const { apiPath, href, organization, writable, terms } = useTenantPath();
-  const profile = useQuery({
-    queryKey: ['data', apiPath],
-    queryFn: ({ signal }) => api<Organization>(apiPath, { signal }),
-  });
-  const branches = useCount(`${apiPath}/branches`);
-  const services = useCount(`${apiPath}/services`);
-  const providers = useCount(`${apiPath}/providers`);
-  const staff = useCount(`${apiPath}/memberships`, writable);
-  const error =
-    branches.error ?? services.error ?? providers.error ?? staff.error;
-  return (
-    <>
-      <PageHeading
-        title="Business overview"
-        description={profile.data?.name ?? organization.name}
-      />
-      {error && <ErrorNotice error={error} />}
-      <div className="metric-grid">
-        <Metric
-          label="Branches"
-          value={branches.data}
-          icon={Building2}
-          href={`${href}/branches`}
-        />
-        <Metric
-          label={terms.services}
-          value={services.data}
-          icon={ListChecks}
-          href={`${href}/services`}
-        />
-        <Metric
-          label={terms.providers}
-          value={providers.data}
-          icon={BriefcaseBusiness}
-          href={`${href}/providers`}
-        />
-        {writable && (
-          <Metric
-            label="Staff"
-            value={staff.data}
-            icon={Users}
-            href={`${href}/staff`}
-          />
-        )}
-      </div>
-      <Card
-        title="Organization details"
-        action={
-          <Link className="btn" href={`${href}/settings`}>
-            View settings
-          </Link>
-        }
-      >
-        {profile.isPending ? (
-          <LoadingState />
-        ) : profile.isError ? (
-          <ErrorState
-            error={profile.error}
-            retry={() => void profile.refetch()}
-          />
-        ) : (
-          <OrganizationFacts org={profile.data} />
-        )}
-      </Card>
-    </>
   );
 }
 
@@ -598,70 +528,97 @@ export function SettingsScreen() {
     queryFn: ({ signal }) => api<Organization>(apiPath, { signal }),
   });
   const settings = useSettings(organization.id);
+  const tab = useSearchParams().get('tab') ?? 'general';
+  const tabs = [
+    ['general', 'General'],
+    ['branding', 'Branding'],
+    ['terminology', 'Terminology'],
+    ['booking', 'Booking'],
+    ['notifications', 'Notifications'],
+    ['security', 'Security'],
+    ['qr', 'QR code'],
+  ].map(([key = '', label = '']) => ({
+    key,
+    label,
+    href: `/dashboard/${organization.id}/settings?tab=${key}`,
+  }));
+  const Sample = {
+    branding: BrandingTab,
+    booking: BookingTab,
+    notifications: NotificationSettingsTab,
+    security: SecurityTab,
+    qr: QrTab,
+  }[tab];
   return (
     <>
       <PageHeading
-        title="Organization settings"
+        title="Settings"
         description="Manage business information and the terms used in your workspace."
       />
-      <Card title="Business information">
-        {profile.isPending ? (
-          <LoadingState />
-        ) : profile.isError ? (
-          <ErrorState
-            error={profile.error}
-            retry={() => void profile.refetch()}
-          />
-        ) : writable ? (
-          <RecordForm
-            groups={[{ fields: profileFields }]}
-            initial={initialValues(profileFields, profile.data)}
-            onSave={async (values) => {
-              const updated = await api<Organization>(apiPath, {
-                method: 'PATCH',
-                body: profilePayload(values),
-              });
-              client.setQueryData(['data', apiPath], updated);
-              void client.invalidateQueries({ queryKey: ['session'] });
-              toast('Business information saved');
-            }}
-          />
-        ) : (
-          <OrganizationFacts org={profile.data} />
-        )}
-      </Card>
-      <Card title="Terminology and locale">
-        {settings.isPending ? (
-          <LoadingState />
-        ) : settings.isError ? (
-          <ErrorState
-            error={settings.error}
-            retry={() => void settings.refetch()}
-          />
-        ) : writable ? (
-          <RecordForm
-            groups={[{ fields: terminologyFields }]}
-            initial={initialValues(terminologyFields, settings.data)}
-            onSave={async (values) => {
-              const updated = await api<BusinessSettings>(
-                `${apiPath}/settings`,
-                { method: 'PATCH', body: values },
-              );
-              client.setQueryData(['data', `${apiPath}/settings`], updated);
-              toast('Organization settings saved');
-            }}
-          />
-        ) : (
-          <dl className="details">
-            {terminologyFields.map(({ name, label }) => (
-              <div key={name}>
-                <dt>{label}</dt>
-                <dd>{settings.data[name as keyof BusinessSettings]}</dd>
-              </div>
-            ))}
-          </dl>
-        )}
-      </Card>
+      <LinkTabs label="Settings sections" tabs={tabs} active={tab} />
+      {Sample && <Sample />}
+      {tab === 'general' && (
+        <Card title="Business information">
+          {profile.isPending ? (
+            <LoadingState />
+          ) : profile.isError ? (
+            <ErrorState
+              error={profile.error}
+              retry={() => void profile.refetch()}
+            />
+          ) : writable ? (
+            <RecordForm
+              groups={[{ fields: profileFields }]}
+              initial={initialValues(profileFields, profile.data)}
+              onSave={async (values) => {
+                const updated = await api<Organization>(apiPath, {
+                  method: 'PATCH',
+                  body: profilePayload(values),
+                });
+                client.setQueryData(['data', apiPath], updated);
+                void client.invalidateQueries({ queryKey: ['session'] });
+                toast('Business information saved');
+              }}
+            />
+          ) : (
+            <OrganizationFacts org={profile.data} />
+          )}
+        </Card>
+      )}
+      {tab === 'terminology' && (
+        <Card title="Terminology and locale">
+          {settings.isPending ? (
+            <LoadingState />
+          ) : settings.isError ? (
+            <ErrorState
+              error={settings.error}
+              retry={() => void settings.refetch()}
+            />
+          ) : writable ? (
+            <RecordForm
+              groups={[{ fields: terminologyFields }]}
+              initial={initialValues(terminologyFields, settings.data)}
+              onSave={async (values) => {
+                const updated = await api<BusinessSettings>(
+                  `${apiPath}/settings`,
+                  { method: 'PATCH', body: values },
+                );
+                client.setQueryData(['data', `${apiPath}/settings`], updated);
+                toast('Organization settings saved');
+              }}
+            />
+          ) : (
+            <dl className="details">
+              {terminologyFields.map(({ name, label }) => (
+                <div key={name}>
+                  <dt>{label}</dt>
+                  <dd>{settings.data[name as keyof BusinessSettings]}</dd>
+                </div>
+              ))}
+            </dl>
+          )}
+        </Card>
+      )}
     </>
   );
 }
