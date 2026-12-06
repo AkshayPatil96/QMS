@@ -6,6 +6,9 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import type { RecordStatus } from '@qms/database';
+import type { TenantContext } from '../../common/access.js';
+import type { ListNamedRecordsDto } from '../../common/dto.js';
+import { hasPrismaCode } from '../../common/prisma-error.js';
 import {
   type DatabaseClient,
   PRISMA,
@@ -13,7 +16,8 @@ import {
 import { StaffCredentialSetupService } from '../auth/staff-credential-setup.service.js';
 import type {
   CreateOrganizationDto,
-  ListOrganizationsDto,
+  UpdateBusinessSettingsDto,
+  UpdateOrganizationDto,
 } from './onboarding.dto.js';
 
 @Injectable()
@@ -106,12 +110,7 @@ export class OrganizationsService {
         };
       });
     } catch (error) {
-      if (
-        error &&
-        typeof error === 'object' &&
-        'code' in error &&
-        error.code === 'P2002'
-      ) {
+      if (hasPrismaCode(error, 'P2002')) {
         throw new ConflictException(
           'An organization slug or owner account conflicts with an existing record',
         );
@@ -120,13 +119,13 @@ export class OrganizationsService {
     }
   }
 
-  async list({ page, limit, status }: ListOrganizationsDto) {
+  async list({ page, limit, status, sortBy, sortOrder }: ListNamedRecordsDto) {
     const where = { status };
     const [items, total] = await this.prisma.$transaction(
       [
         this.prisma.organization.findMany({
           where,
-          orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
+          orderBy: [{ [sortBy]: sortOrder }, { id: sortOrder }],
           skip: (page - 1) * limit,
           take: limit,
         }),
@@ -162,6 +161,78 @@ export class OrganizationsService {
     });
     if (!organization) throw new NotFoundException('Organization not found');
     return organization;
+  }
+
+  async getProfile({ organizationId }: TenantContext) {
+    const organization = await this.prisma.organization.findUnique({
+      where: { id: organizationId },
+    });
+    if (!organization) throw new NotFoundException('Organization not found');
+    return organization;
+  }
+
+  async updateProfile(
+    actorUserId: string,
+    organizationId: string,
+    input: UpdateOrganizationDto,
+  ) {
+    try {
+      return await this.prisma.$transaction(async (tx) => {
+        const organization = await tx.organization.update({
+          where: { id: organizationId },
+          data: { ...input, timezone: input.timezone ?? undefined },
+        });
+        await tx.auditLog.create({
+          data: {
+            actorUserId,
+            organizationId,
+            action: 'organization.updated',
+            entityType: 'Organization',
+            entityId: organizationId,
+          },
+        });
+        return organization;
+      });
+    } catch (error) {
+      if (hasPrismaCode(error, 'P2002'))
+        throw new ConflictException('Organization slug already exists');
+      if (hasPrismaCode(error, 'P2025'))
+        throw new NotFoundException('Organization not found');
+      throw error;
+    }
+  }
+
+  async getSettings({ organizationId }: TenantContext) {
+    const settings = await this.prisma.businessSettings.findUnique({
+      where: { organizationId },
+    });
+    if (!settings)
+      throw new NotFoundException('Organization settings not found');
+    return settings;
+  }
+
+  updateSettings(
+    actorUserId: string,
+    { organizationId }: TenantContext,
+    input: UpdateBusinessSettingsDto,
+  ) {
+    return this.prisma.$transaction(async (tx) => {
+      const settings = await tx.businessSettings.upsert({
+        where: { organizationId },
+        create: { ...input, organizationId },
+        update: input,
+      });
+      await tx.auditLog.create({
+        data: {
+          actorUserId,
+          organizationId,
+          action: 'organization.settings_updated',
+          entityType: 'BusinessSettings',
+          entityId: settings.id,
+        },
+      });
+      return settings;
+    });
   }
 
   setStatus(actorUserId: string, id: string, status: RecordStatus) {
