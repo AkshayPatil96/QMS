@@ -5,10 +5,16 @@
 Start local PostgreSQL and Redis with `pnpm infra:up`, apply the migration with `pnpm db:migrate`, then run `pnpm auth:bootstrap-admin` from the repository root with `BOOTSTRAP_ADMIN_EMAIL` and `BOOTSTRAP_ADMIN_PASSWORD` set in your shell. Use a unique password of 12–128 characters. For example, in PowerShell:
 
 ```powershell
+Set-Location -LiteralPath 'D:\Freelancing MVPs\QMS\qms-app'
 $env:BOOTSTRAP_ADMIN_EMAIL = 'admin@example.test'
-$password = Read-Host 'Superadmin password' -AsSecureString
+$password = Read-Host 'Superadmin password (8–128 characters)' -AsSecureString
 $env:BOOTSTRAP_ADMIN_PASSWORD = [System.Net.NetworkCredential]::new('', $password).Password
-try { pnpm auth:bootstrap-admin } finally { Remove-Item Env:BOOTSTRAP_ADMIN_PASSWORD }
+
+try {
+    pnpm.cmd auth:bootstrap-admin
+} finally {
+    Remove-Item Env:BOOTSTRAP_ADMIN_PASSWORD
+}
 ```
 
 The operator command uses the configured `DATABASE_URL`, hashes the password with Argon2id, and logs the bootstrap action in `AuditLog`. It refuses to promote or replace an existing account. Running it again for the same active superadmin leaves the original credentials intact. [OWASP password storage guidance](https://cheatsheetseries.owasp.org/cheatsheets/Password_Storage_Cheat_Sheet.html)
