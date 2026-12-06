@@ -5,3 +5,107 @@ export type ApiError = {
   message: string | string[];
   requestId: string;
 };
+
+export type Status = 'ACTIVE' | 'INACTIVE';
+export type OrganizationRole =
+  'OWNER' | 'ADMIN' | 'RECEPTIONIST' | 'SERVICE_PROVIDER';
+export type BusinessCategory =
+  | 'HEALTHCARE'
+  | 'BEAUTY_AND_WELLNESS'
+  | 'DIAGNOSTICS'
+  | 'AUTOMOTIVE'
+  | 'RESTAURANT'
+  | 'RETAIL'
+  | 'OTHER';
+export type StaffUser = {
+  id: string;
+  email: string;
+  firstName: string;
+  lastName: string;
+  platformRole: 'USER' | 'SUPER_ADMIN';
+};
+export type Organization = {
+  id: string;
+  name: string;
+  slug: string;
+  businessCategory: BusinessCategory;
+  email: string;
+  phone: string;
+  timezone: string;
+  status: Status;
+  logoUrl: string | null;
+  createdAt: string;
+};
+export type SessionMembership = {
+  role: OrganizationRole;
+  organization: Pick<Organization, 'id' | 'name' | 'slug' | 'businessCategory'>;
+};
+export type BusinessSettings = {
+  customerLabel: string;
+  providerLabel: string;
+  serviceLabel: string;
+  defaultLocale: string;
+};
+export type Membership = {
+  id: string;
+  role: OrganizationRole;
+  status: Status;
+  user: Pick<StaffUser, 'id' | 'email' | 'firstName' | 'lastName'> & {
+    status: Status;
+  };
+};
+export type Branch = {
+  id: string;
+  name: string;
+  slug: string;
+  addressLine1: string;
+  addressLine2: string | null;
+  city: string;
+  state: string;
+  postalCode: string;
+  country: string;
+  phone: string | null;
+  timezone: string;
+  status: Status;
+};
+export type Service = {
+  id: string;
+  name: string;
+  description: string | null;
+  defaultDurationMinutes: number;
+  status: Status;
+};
+export type Provider = {
+  id: string;
+  firstName: string;
+  lastName: string;
+  displayName: string;
+  specialization: string | null;
+  userId: string | null;
+  status: Status;
+};
+export type BranchService = {
+  id: string;
+  branchId: string;
+  serviceId: string;
+  status: Status;
+  service: Service;
+};
+export type ProviderAssignment = {
+  id: string;
+  branchId: string;
+  serviceId: string;
+  status: Status;
+};
+export type Page<T> = {
+  items: T[];
+  total: number;
+  page: number;
+  limit: number;
+};
+export type OwnerSetup = { code: string; expiresAt: string };
+export type OrganizationDetail = Organization & {
+  branches: Branch[];
+  settings: BusinessSettings | null;
+  memberships: { id: string; user: Membership['user'] }[];
+};
