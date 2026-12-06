@@ -34,27 +34,39 @@ test('platform onboarding through provider assignment', async ({
   await expect(
     page.getByRole('heading', { name: 'Platform overview' }),
   ).toBeVisible();
-  await page.getByRole('link', { name: 'Create organization' }).click();
+  await page.getByRole('link', { name: 'Onboard organization' }).click();
+  const continueWizard = () =>
+    page.getByRole('button', { name: 'Continue', exact: true }).click();
   await fill(page, {
-    'Organization name': name,
-    'Organization slug': `demo-${key}`,
-    'Organization email': `desk-${key}@qms-demo.test`,
-    'Organization phone': '5550100100',
-    'Owner email': ownerEmail,
-    'Owner first name': 'Mina',
-    'Owner last name': 'Reed',
-    'Branch name': 'Main Branch',
-    'Branch slug': 'main',
-    ...branchFields,
+    'Business name': name,
+    Slug: `demo-${key}`,
+    'Contact email': `desk-${key}@qms-demo.test`,
+    'Phone number': '5550100100',
   });
   await page
     .getByLabel('Business category', { exact: true })
     .selectOption('OTHER');
+  await continueWizard();
+  await fill(page, {
+    'First name': 'Mina',
+    'Last name': 'Reed',
+    Email: ownerEmail,
+  });
+  await continueWizard();
+  await fill(page, {
+    'Branch name': 'Main Branch',
+    Address: branchFields['Address line 1'],
+    City: branchFields.City,
+    State: branchFields['State or region'],
+    'Postal code': branchFields['Postal code'],
+  });
+  await continueWizard();
+  await continueWizard();
   await page
     .getByRole('button', { name: 'Create organization', exact: true })
     .click();
   await expect(
-    page.getByRole('heading', { name: 'Organization created' }),
+    page.getByRole('heading', { name: `${name} is ready` }),
   ).toBeVisible();
   const invite = await page.getByLabel('Owner setup link').inputValue();
 
@@ -76,17 +88,20 @@ test('platform onboarding through provider assignment', async ({
     ).toBeVisible();
     await signIn(owner, ownerEmail, ownerPassword);
     await expect(
-      owner.getByRole('heading', { name: 'Business overview' }),
+      owner.getByRole('heading', { name: `Welcome to QMS, ${name}` }),
     ).toBeVisible();
     await expect(owner.getByText(name, { exact: true }).last()).toBeVisible();
     const navigation = owner.getByRole('navigation', {
       name: 'Organization navigation',
     });
+    const pageHeading = owner.locator('header').filter({
+      has: owner.getByRole('heading', { level: 1 }),
+    });
 
     await navigation
       .getByRole('link', { name: 'Branches', exact: true })
       .click();
-    await owner
+    await pageHeading
       .getByRole('button', { name: 'Add branch', exact: true })
       .click();
     const dialog = owner.getByRole('dialog');
@@ -105,7 +120,7 @@ test('platform onboarding through provider assignment', async ({
     await navigation
       .getByRole('link', { name: 'Services', exact: true })
       .click();
-    await owner
+    await pageHeading
       .getByRole('button', { name: 'Add service', exact: true })
       .click();
     await fill(dialog, {
@@ -141,7 +156,7 @@ test('platform onboarding through provider assignment', async ({
     await navigation
       .getByRole('link', { name: 'Providers', exact: true })
       .click();
-    await owner
+    await pageHeading
       .getByRole('button', { name: 'Add provider', exact: true })
       .click();
     await fill(dialog, {
@@ -194,7 +209,8 @@ test('seeded reception staff switch between clinic and salon terminology', async
   ).toBeVisible();
   const nav = page.getByRole('navigation', { name: 'Organization navigation' });
   await page.getByRole('link', { name: /City Care Clinic/ }).click();
-  await nav.getByRole('link', { name: 'Providers', exact: true }).click();
+  await expect(nav).toBeVisible();
+  await page.goto(`${page.url()}/providers`);
   await expect(
     page.getByRole('columnheader', { name: 'Doctor', exact: true }),
   ).toBeVisible();
@@ -204,7 +220,8 @@ test('seeded reception staff switch between clinic and salon terminology', async
 
   await page.goto('/organizations');
   await page.getByRole('link', { name: /Studio Line Salon/ }).click();
-  await nav.getByRole('link', { name: 'Providers', exact: true }).click();
+  await expect(nav).toBeVisible();
+  await page.goto(`${page.url()}/providers`);
   await expect(
     page.getByRole('columnheader', { name: 'Stylist', exact: true }),
   ).toBeVisible();

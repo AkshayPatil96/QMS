@@ -39,6 +39,18 @@
   --success-soft: #e3f6e9;
   --danger: #b42323;
   --danger-soft: #fde8e8;
+  --warning: #a15c07;
+  --warning-soft: #fdf2d6;
+  --info: #1d5fd1;
+  --info-soft: #e4eeff;
+  --purple: #7e3ad6;
+  --purple-soft: #f1e9fd;
+  --orange: #b4480c;
+  --orange-soft: #fdeee2;
+  --series-1: #4f46e5;
+  --series-2: #0d9488;
+  --grid: #e9ecf1;
+  --shadow-md: 0 4px 16px rgb(15 23 42 / 8%);
   --shadow-sm: 0 1px 2px rgb(15 23 42 / 6%);
   --shadow-lg: 0 24px 60px rgb(15 23 42 / 18%);
   --radius: 8px;
@@ -64,6 +76,18 @@
   --success-soft: #11291c;
   --danger: #fca5a5;
   --danger-soft: #321617;
+  --warning: #fbbf24;
+  --warning-soft: #2d2210;
+  --info: #7aa7ff;
+  --info-soft: #14223d;
+  --purple: #c4a1ff;
+  --purple-soft: #271a40;
+  --orange: #fb923c;
+  --orange-soft: #30200f;
+  --series-1: #818cf8;
+  --series-2: #0d9488;
+  --grid: #232c3d;
+  --shadow-md: 0 4px 16px rgb(0 0 0 / 40%);
   --shadow-sm: none;
   --shadow-lg: 0 24px 60px rgb(0 0 0 / 42%);
 }
@@ -72,8 +96,7 @@ body {
   background: var(--background);
   color: var(--foreground);
   font:
-    14px/1.5 Geist,
-    Inter,
+    14px/1.5 var(--font-geist),
     system-ui,
     sans-serif;
   -webkit-font-smoothing: antialiased;
@@ -123,7 +146,7 @@ svg {
   color: var(--muted-foreground);
 }
 .mono {
-  font-family: 'Geist Mono', ui-monospace, monospace;
+  font-family: var(--font-geist-mono), ui-monospace, monospace;
   font-size: 0.9em;
 }
 .stack,
@@ -847,6 +870,67 @@ svg {
 }
 .table-action .btn-icon {
   width: 32px;
+}
+
+.avatar-round {
+  border-radius: 999px;
+}
+.cell-person {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+.cell-person .avatar {
+  width: 30px;
+  height: 30px;
+  font-size: 11px;
+}
+.role-guide {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 200px), 1fr));
+  gap: 16px;
+}
+.role-guide dt {
+  font-weight: 650;
+}
+.role-guide dd {
+  margin-top: 4px;
+  color: var(--muted-foreground);
+  font-size: 13px;
+}
+.skeleton {
+  display: block;
+  height: 12px;
+  border-radius: 4px;
+  background: linear-gradient(90deg, var(--muted), var(--border), var(--muted));
+  background-size: 200% 100%;
+  animation: shimmer 1.4s infinite;
+}
+@keyframes shimmer {
+  to {
+    background-position: -200% 0;
+  }
+}
+.dialog-drawer {
+  width: min(100%, 480px);
+  height: 100dvh;
+  max-height: 100dvh;
+  margin: 0 0 0 auto;
+  border-radius: 0;
+  border-width: 0 0 0 1px;
+}
+.dialog-drawer[open] {
+  animation: drawer-in 0.18s ease-out;
+}
+.dialog-drawer .form-grid {
+  grid-template-columns: minmax(0, 1fr);
+}
+@keyframes drawer-in {
+  from {
+    transform: translateX(24px);
+    opacity: 0;
+  }
 }
 
 @media (max-width: 900px) {

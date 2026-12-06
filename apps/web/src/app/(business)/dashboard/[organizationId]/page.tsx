@@ -1,4 +1,4 @@
-import { BusinessOverview } from '@/features/management/business';
+import { BusinessOverview } from '@/features/queue/overview';
 
 export const metadata = { title: 'Business overview' };
 
