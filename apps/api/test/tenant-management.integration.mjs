@@ -37,6 +37,10 @@ test('tenant management applies permissions and scopes records to the active org
       await prisma.$transaction([
         prisma.auditLog.deleteMany({ where: { organizationId } }),
         prisma.refreshSession.deleteMany({ where: { userId } }),
+        prisma.providerAssignment.deleteMany({ where: { organizationId } }),
+        prisma.serviceProvider.deleteMany({ where: { organizationId } }),
+        prisma.branchService.deleteMany({ where: { organizationId } }),
+        prisma.service.deleteMany({ where: { organizationId } }),
         prisma.membership.deleteMany({ where: { organizationId } }),
         prisma.branch.deleteMany({ where: { organizationId } }),
         prisma.businessSettings.deleteMany({ where: { organizationId } }),
@@ -98,6 +102,11 @@ test('tenant management applies permissions and scopes records to the active org
       headers,
       body: body ? JSON.stringify(body) : undefined,
     });
+  };
+  const expectStatus = async (status, path, cookie, method = 'GET', body) => {
+    const response = await send(path, cookie, method, body);
+    assert.equal(response.status, status, `${method} ${path}`);
+    return response;
   };
   const login = async ({ email }) => {
     const response = await send('auth/login', undefined, 'POST', {
@@ -250,6 +259,181 @@ test('tenant management applies permissions and scopes records to the active org
   assert.equal(
     (await send(`${branchPath}?sortBy=slug`, ownerCookie)).status,
     400,
+  );
+
+  await t.test(
+    'services and providers link only to records in the same tenant',
+    async () => {
+      const active = { status: 'ACTIVE' };
+      const inactive = { status: 'INACTIVE' };
+      await expectStatus(
+        200,
+        `${branchPath}/${branch.id}`,
+        ownerCookie,
+        'PATCH',
+        active,
+      );
+      const services = `${tenantPath}/services`;
+      const serviceInput = { name: 'Consultation', defaultDurationMinutes: 30 };
+      const foreignService = await prisma.service.create({
+        data: { ...serviceInput, organizationId: beta.id },
+      });
+      await expectStatus(400, services, ownerCookie, 'POST', {
+        ...serviceInput,
+        defaultDurationMinutes: 0,
+      });
+      const service = await (
+        await expectStatus(201, services, ownerCookie, 'POST', serviceInput)
+      ).json();
+      const servicePath = `${services}/${service.id}`;
+      await expectStatus(200, servicePath, receptionistCookie);
+      await expectStatus(
+        403,
+        servicePath,
+        receptionistCookie,
+        'PATCH',
+        inactive,
+      );
+      await expectStatus(404, `${services}/${foreignService.id}`, ownerCookie);
+      await expectStatus(200, servicePath, ownerCookie, 'PATCH', {
+        defaultDurationMinutes: 45,
+      });
+      assert.equal(
+        (
+          await (
+            await expectStatus(
+              200,
+              `${services}?status=ACTIVE&limit=1`,
+              ownerCookie,
+            )
+          ).json()
+        ).total,
+        1,
+      );
+
+      const branchServices = `${branchPath}/${branch.id}/services`;
+      const branchServicePath = `${branchServices}/${service.id}`;
+      await expectStatus(
+        404,
+        `${branchServices}/${foreignService.id}`,
+        ownerCookie,
+        'PUT',
+        active,
+      );
+      await expectStatus(
+        404,
+        `${branchPath}/${foreignBranch.id}/services/${service.id}`,
+        ownerCookie,
+        'PUT',
+        active,
+      );
+      await expectStatus(
+        403,
+        branchServicePath,
+        receptionistCookie,
+        'PUT',
+        active,
+      );
+      const links = await Promise.all(
+        [1, 2].map(() =>
+          expectStatus(200, branchServicePath, ownerCookie, 'PUT', active),
+        ),
+      );
+      const [firstLink, secondLink] = await Promise.all(
+        links.map((response) => response.json()),
+      );
+      assert.equal(firstLink.id, secondLink.id);
+      const offerings = await (
+        await expectStatus(200, branchServices, receptionistCookie)
+      ).json();
+      assert.equal(offerings.total, 1);
+      assert.equal(offerings.items[0].service.defaultDurationMinutes, 45);
+
+      const providers = `${tenantPath}/providers`;
+      const providerInput = {
+        firstName: 'Demo',
+        lastName: 'Provider',
+        displayName: 'Demo Provider',
+      };
+      const providerUser = await makeUser('provider', 'SERVICE_PROVIDER');
+      const providerCookie = await login(providerUser);
+      const foreignProvider = await prisma.serviceProvider.create({
+        data: { ...providerInput, organizationId: beta.id },
+      });
+      await expectStatus(
+        404,
+        `${providers}/${foreignProvider.id}`,
+        ownerCookie,
+        'PATCH',
+        inactive,
+      );
+      await expectStatus(404, providers, ownerCookie, 'POST', {
+        ...providerInput,
+        userId: operator.id,
+      });
+      const provider = await (
+        await expectStatus(201, providers, ownerCookie, 'POST', {
+          ...providerInput,
+          userId: providerUser.id,
+        })
+      ).json();
+      const otherProvider = await (
+        await expectStatus(201, providers, ownerCookie, 'POST', providerInput)
+      ).json();
+      await expectStatus(
+        200,
+        `${providers}/${otherProvider.id}`,
+        ownerCookie,
+        'PATCH',
+        { userId: null, specialization: 'Testing' },
+      );
+      assert.equal(
+        (
+          await (
+            await expectStatus(
+              200,
+              `${providers}?sortBy=displayName`,
+              receptionistCookie,
+            )
+          ).json()
+        ).total,
+        2,
+      );
+      const assignments = `${providers}/${provider.id}/assignments`;
+      const assignmentPath = `${assignments}/${branch.id}/${service.id}`;
+      await expectStatus(
+        404,
+        `${assignments}/${foreignBranch.id}/${foreignService.id}`,
+        ownerCookie,
+        'PUT',
+        active,
+      );
+      await expectStatus(200, assignmentPath, ownerCookie, 'PUT', active);
+      await expectStatus(403, assignmentPath, providerCookie, 'PUT', inactive);
+      const ownAssignments = await (
+        await expectStatus(200, assignments, providerCookie)
+      ).json();
+      assert.equal(ownAssignments.items[0].serviceId, service.id);
+      await expectStatus(
+        404,
+        `${providers}/${otherProvider.id}/assignments`,
+        providerCookie,
+      );
+      await expectStatus(200, assignmentPath, ownerCookie, 'PUT', inactive);
+      await expectStatus(200, branchServicePath, ownerCookie, 'PUT', inactive);
+      assert.equal(
+        (
+          await (
+            await expectStatus(
+              200,
+              `${assignments}?status=INACTIVE`,
+              ownerCookie,
+            )
+          ).json()
+        ).total,
+        1,
+      );
+    },
   );
 
   const swagger = await send('docs-json');
