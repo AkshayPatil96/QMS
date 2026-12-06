@@ -1,6 +1,6 @@
 # Database design
 
-PostgreSQL stores Phase 1 records in one schema. Prisma uses camelCase field names and maps them to snake_case tables and columns. Primary keys are database-generated UUIDs. Timestamps use PostgreSQL `timestamptz`, which stores time instants independently of the time zone used for display. Branch and organization time zones are stored separately.
+PostgreSQL stores QMS records in one schema. Prisma uses camelCase field names and maps them to snake_case tables and columns. Primary keys are database-generated UUIDs. Timestamps use PostgreSQL `timestamptz`, which stores time instants independently of the time zone used for display. Branch and organization time zones are stored separately.
 
 | Models                                  | Relationship                                                                                                                                                                                       |
 | --------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -18,6 +18,12 @@ Tenant-linked foreign keys include `organizationId` so PostgreSQL can reject cro
 
 Staff emails must be lowercased and whitespace-free before insertion, and the database rejects values that violate this rule. Sign-in requires an active account with a verified password hash. Pending owners start inactive and set a password when they claim their setup code. Service duration must be positive. The shared Prisma client omits password, session token, and setup code hashes from query results by default. Authentication code may explicitly select a hash for verification and must return only public fields.
 
+## Queue records
+
+`Queue` configures one branch-service offering. `QueueSession` snapshots its policy and stores the branch-local service date, daily ordinal, revision, and next token number. `Token` stores a walk-in’s assigned number and lifecycle state. `TokenEvent` records changes with their session revision and staff actor.
+
+Composite foreign keys tie each token to its session’s offering, including when assigning a provider. Partial unique indexes allow only one open or paused session per queue and one called or in-service token per provider across the organization. A token number and issuance key are each unique within a session.
+
 ## Database verification
 
 Run `pnpm db:migrate` to apply the migration to your local development database after starting Docker Compose. For automated checks, use a disposable local database named `qms_test` and a disposable local Redis instance. Set `DATABASE_URL` to the test database when applying migrations, then set `QMS_TEST_DATABASE_URL` and `QMS_TEST_REDIS_URL` when running `pnpm db:test`. Constraint tests roll back their fixtures, and HTTP tests clean up the PostgreSQL rows they create. Redis test counters expire. GitHub CI provides both services.
@@ -26,4 +32,4 @@ Run `pnpm db:migrate` to apply the migration to your local development database 
 
 ## Later models
 
-`Queue` will configure a queue and `QueueSession` will represent a running instance. `Token` will represent a position in a session. `Customer` and `Appointment` will support customer details and scheduled reservations. `Notification` will track outbound messages, and `Subscription` will track billing. Each will be added with the feature that uses it.
+`Customer` and `Appointment` will support customer details and scheduled reservations. `Notification` will track outbound messages, and `Subscription` will track billing. Each will be added with the feature that uses it.

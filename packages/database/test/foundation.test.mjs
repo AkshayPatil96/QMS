@@ -201,6 +201,135 @@ test('the migration enforces tenant relationships, uniqueness, and stored-value 
           { code: 'P2003' },
         );
 
+        const queueData = { ...booking, name: 'Walk-ins', tokenPrefix: 'A' };
+        const queue = await tx.queue.create({ data: queueData });
+        await rejectWrite(tx, () => tx.queue.create({ data: queueData }), {
+          code: 'P2002',
+        });
+        await rejectWrite(
+          tx,
+          () =>
+            tx.queue.create({
+              data: { ...queueData, organizationId: otherOrg.id },
+            }),
+          { code: 'P2003' },
+        );
+        const sessionData = {
+          ...booking,
+          queueId: queue.id,
+          serviceDate: new Date('2026-12-07'),
+          ordinal: 1,
+          timezone: branch.timezone,
+          tokenPrefix: queue.tokenPrefix,
+          requiresCheckIn: false,
+        };
+        const queueSession = await tx.queueSession.create({
+          data: sessionData,
+        });
+        await rejectWrite(
+          tx,
+          () =>
+            tx.queueSession.create({
+              data: { ...sessionData, ordinal: 2, status: 'PAUSED' },
+            }),
+          { code: 'P2002' },
+        );
+        const ticket = {
+          ...booking,
+          sessionId: queueSession.id,
+          customerName: 'Example Customer',
+          number: 1,
+          displayLabel: 'A1-001',
+          issuanceKey: randomUUID(),
+          issuanceFingerprint: 'test-fingerprint',
+        };
+        const token = await tx.token.create({ data: ticket });
+        await rejectWrite(
+          tx,
+          () => tx.token.create({ data: { ...ticket, number: 2 } }),
+          { code: 'P2002' },
+        );
+        await rejectWrite(
+          tx,
+          () =>
+            tx.token.create({ data: { ...ticket, issuanceKey: randomUUID() } }),
+          { code: 'P2002' },
+        );
+        await rejectWrite(
+          tx,
+          () =>
+            tx.token.update({
+              where: { id: token.id },
+              data: { providerId: otherProvider.id },
+            }),
+          { code: 'P2003' },
+        );
+        await tx.token.update({
+          where: { id: token.id },
+          data: { status: 'CALLED', providerId: provider.id },
+        });
+        const anotherOffering = { ...booking, serviceId: unavailable.id };
+        await tx.branchService.create({ data: anotherOffering });
+        await tx.providerAssignment.create({
+          data: { ...anotherOffering, providerId: provider.id },
+        });
+        const anotherQueue = await tx.queue.create({
+          data: { ...queueData, ...anotherOffering },
+        });
+        const anotherSession = await tx.queueSession.create({
+          data: {
+            ...sessionData,
+            ...anotherOffering,
+            queueId: anotherQueue.id,
+          },
+        });
+        await rejectWrite(
+          tx,
+          () =>
+            tx.token.create({
+              data: {
+                ...ticket,
+                ...anotherOffering,
+                sessionId: anotherSession.id,
+                status: 'IN_SERVICE',
+                providerId: provider.id,
+              },
+            }),
+          { code: 'P2002' },
+        );
+        await rejectWrite(
+          tx,
+          () =>
+            tx.token.create({
+              data: {
+                ...ticket,
+                serviceId: unavailable.id,
+                number: 2,
+                issuanceKey: randomUUID(),
+              },
+            }),
+          { code: 'P2003' },
+        );
+        const event = {
+          organizationId: org.id,
+          tokenId: token.id,
+          actorUserId: user.id,
+          action: 'ISSUED',
+          nextStatus: 'WAITING',
+          revision: 1,
+        };
+        await tx.tokenEvent.create({ data: event });
+        await rejectWrite(
+          tx,
+          () =>
+            tx.tokenEvent.create({
+              data: { ...event, organizationId: otherOrg.id },
+            }),
+          {
+            code: 'P2003',
+          },
+        );
+
         await tx.businessSettings.create({ data: { organizationId: org.id } });
         await rejectWrite(
           tx,

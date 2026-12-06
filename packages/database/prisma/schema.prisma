@@ -98,6 +98,7 @@ model Membership {
   user         User              @relation(fields: [userId], references: [id], onDelete: Restrict)
   organization Organization      @relation(fields: [organizationId], references: [id], onDelete: Restrict)
   providers    ServiceProvider[]
+  tokenEvents  TokenEvent[]
 
   @@unique([organizationId, userId])
   @@index([userId])
@@ -158,6 +159,7 @@ model BranchService {
   branch      Branch               @relation(fields: [organizationId, branchId], references: [organizationId, id], onDelete: Restrict)
   service     Service              @relation(fields: [organizationId, serviceId], references: [organizationId, id], onDelete: Restrict)
   assignments ProviderAssignment[]
+  queue       Queue?
 
   @@unique([organizationId, branchId, serviceId])
   @@index([organizationId, serviceId])
@@ -197,6 +199,7 @@ model ProviderAssignment {
 
   provider      ServiceProvider @relation(fields: [organizationId, providerId], references: [organizationId, id], onDelete: Restrict)
   branchService BranchService   @relation(fields: [organizationId, branchId, serviceId], references: [organizationId, branchId, serviceId], onDelete: Restrict)
+  tokens        Token[]
 
   @@unique([organizationId, providerId, branchId, serviceId])
   @@index([organizationId, branchId, serviceId])
@@ -259,4 +262,148 @@ model AuditLog {
   @@index([organizationId, createdAt])
   @@index([actorUserId, createdAt])
   @@map("audit_logs")
+}
+
+enum QueueSessionStatus {
+  OPEN
+  PAUSED
+  CLOSED
+
+  @@map("queue_session_status")
+}
+
+enum TokenStatus {
+  WAITING
+  CALLED
+  IN_SERVICE
+  SKIPPED
+  COMPLETED
+  CANCELLED
+  NO_SHOW
+
+  @@map("token_status")
+}
+
+enum TokenSource {
+  WALK_IN
+
+  @@map("token_source")
+}
+
+enum TokenEventAction {
+  ISSUED
+  CHECKED_IN
+  ASSIGNED
+  CALLED
+  RECALLED
+  STARTED
+  COMPLETED
+  SKIPPED
+  REQUEUED
+  CANCELLED
+  NO_SHOW
+
+  @@map("token_event_action")
+}
+
+model Queue {
+  id              String       @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  organizationId  String       @map("organization_id") @db.Uuid
+  branchId        String       @map("branch_id") @db.Uuid
+  serviceId       String       @map("service_id") @db.Uuid
+  name            String
+  tokenPrefix     String       @map("token_prefix")
+  maxTokens       Int?         @map("max_tokens")
+  requiresCheckIn Boolean      @default(false) @map("requires_check_in")
+  status          RecordStatus @default(ACTIVE)
+  createdAt       DateTime     @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt       DateTime     @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  branchService BranchService  @relation(fields: [organizationId, branchId, serviceId], references: [organizationId, branchId, serviceId], onDelete: Restrict)
+  sessions      QueueSession[]
+
+  @@unique([organizationId, branchId, serviceId])
+  @@unique([organizationId, id, branchId, serviceId])
+  @@map("queues")
+}
+
+model QueueSession {
+  id              String             @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  organizationId  String             @map("organization_id") @db.Uuid
+  queueId         String             @map("queue_id") @db.Uuid
+  branchId        String             @map("branch_id") @db.Uuid
+  serviceId       String             @map("service_id") @db.Uuid
+  serviceDate     DateTime           @map("service_date") @db.Date
+  ordinal         Int
+  status          QueueSessionStatus @default(OPEN)
+  timezone        String
+  tokenPrefix     String             @map("token_prefix")
+  maxTokens       Int?               @map("max_tokens")
+  requiresCheckIn Boolean            @map("requires_check_in")
+  nextTokenNumber Int                @default(1) @map("next_token_number")
+  revision        Int                @default(0)
+  openedAt        DateTime           @default(now()) @map("opened_at") @db.Timestamptz(3)
+  closedAt        DateTime?          @map("closed_at") @db.Timestamptz(3)
+
+  queue  Queue   @relation(fields: [organizationId, queueId, branchId, serviceId], references: [organizationId, id, branchId, serviceId], onDelete: Restrict)
+  tokens Token[]
+
+  @@unique([organizationId, queueId, serviceDate, ordinal], map: "queue_sessions_service_date_ordinal_key")
+  @@unique([organizationId, id, branchId, serviceId], map: "queue_sessions_offering_key")
+  @@map("queue_sessions")
+}
+
+model Token {
+  id                  String      @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  organizationId      String      @map("organization_id") @db.Uuid
+  sessionId           String      @map("session_id") @db.Uuid
+  branchId            String      @map("branch_id") @db.Uuid
+  serviceId           String      @map("service_id") @db.Uuid
+  providerId          String?     @map("provider_id") @db.Uuid
+  number              Int
+  displayLabel        String      @map("display_label")
+  source              TokenSource @default(WALK_IN)
+  customerName        String      @map("customer_name")
+  customerPhone       String?     @map("customer_phone")
+  status              TokenStatus @default(WAITING)
+  checkedInAt         DateTime?   @map("checked_in_at") @db.Timestamptz(3)
+  waitingSince        DateTime    @default(now()) @map("waiting_since") @db.Timestamptz(3)
+  calledAt            DateTime?   @map("called_at") @db.Timestamptz(3)
+  startedAt           DateTime?   @map("started_at") @db.Timestamptz(3)
+  resolvedAt          DateTime?   @map("resolved_at") @db.Timestamptz(3)
+  issuanceKey         String      @map("issuance_key") @db.Uuid
+  issuanceFingerprint String      @map("issuance_fingerprint")
+  createdAt           DateTime    @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt           DateTime    @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  session            QueueSession        @relation(fields: [organizationId, sessionId, branchId, serviceId], references: [organizationId, id, branchId, serviceId], onDelete: Restrict)
+  providerAssignment ProviderAssignment? @relation(fields: [organizationId, providerId, branchId, serviceId], references: [organizationId, providerId, branchId, serviceId], onDelete: Restrict)
+  events             TokenEvent[]
+
+  @@unique([organizationId, id])
+  @@unique([organizationId, sessionId, number])
+  @@unique([organizationId, sessionId, issuanceKey])
+  @@index([organizationId, sessionId, status, waitingSince, number], map: "tokens_session_status_waiting_idx")
+  @@index([organizationId, providerId, branchId, serviceId])
+  @@map("tokens")
+}
+
+model TokenEvent {
+  id             String           @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  organizationId String           @map("organization_id") @db.Uuid
+  tokenId        String           @map("token_id") @db.Uuid
+  actorUserId    String           @map("actor_user_id") @db.Uuid
+  action         TokenEventAction
+  previousStatus TokenStatus?     @map("previous_status")
+  nextStatus     TokenStatus?     @map("next_status")
+  reason         String?
+  revision       Int
+  createdAt      DateTime         @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  token Token      @relation(fields: [organizationId, tokenId], references: [organizationId, id], onDelete: Restrict)
+  actor Membership @relation(fields: [organizationId, actorUserId], references: [organizationId, userId], onDelete: Restrict)
+
+  @@unique([organizationId, tokenId, revision])
+  @@index([organizationId, actorUserId])
+  @@map("token_events")
 }
