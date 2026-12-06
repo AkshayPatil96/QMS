@@ -4,6 +4,8 @@ node_modules/
 .next/
 dist/
 coverage/
+test-results/
+playwright-report/
 *.tsbuildinfo
 apps/web/next-env.d.ts
 packages/database/src/generated/

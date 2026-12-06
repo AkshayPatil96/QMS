@@ -16,11 +16,13 @@ PostgreSQL stores Phase 1 records in one schema. Prisma uses camelCase field nam
 
 Tenant-linked foreign keys include `organizationId` so PostgreSQL can reject cross-organization links even if a caller supplies a valid ID from another tenant. A provider assignment references the branch-service link itself, so a service must be offered at that branch before a provider can be assigned. Foreign-key checks enforce relationships. Application authorization must still verify active memberships, roles, and record status before reading or changing data.
 
-Staff emails must be lowercased and whitespace-free before insertion, and the database rejects values that violate this rule. An active account must have a password hash. Pending owners start inactive and set a password when they claim their setup code. Service duration must be positive. The shared Prisma client omits password, session token, and setup code hashes from query results by default. Authentication code may explicitly select a hash for verification and must return only public fields.
+Staff emails must be lowercased and whitespace-free before insertion, and the database rejects values that violate this rule. Sign-in requires an active account with a verified password hash. Pending owners start inactive and set a password when they claim their setup code. Service duration must be positive. The shared Prisma client omits password, session token, and setup code hashes from query results by default. Authentication code may explicitly select a hash for verification and must return only public fields.
 
 ## Database verification
 
 Run `pnpm db:migrate` to apply the migration to your local development database after starting Docker Compose. For automated checks, use a disposable local database named `qms_test` and a disposable local Redis instance. Set `DATABASE_URL` to the test database when applying migrations, then set `QMS_TEST_DATABASE_URL` and `QMS_TEST_REDIS_URL` when running `pnpm db:test`. Constraint tests roll back their fixtures, and HTTP tests clean up the PostgreSQL rows they create. Redis test counters expire. GitHub CI provides both services.
+
+`pnpm db:seed` creates the fictional clinic, salon and staff fixtures in a separate transaction. Stable IDs keep repeat runs from duplicating fixture records, and the seed preserves existing credentials and configuration. See [demo setup](local-development.md#choose-a-sign-in-path) for the inputs.
 
 ## Later models
 

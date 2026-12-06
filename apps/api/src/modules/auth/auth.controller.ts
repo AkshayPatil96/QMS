@@ -10,6 +10,12 @@ import {
 } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { ApiProperty, ApiTags } from '@nestjs/swagger';
+import {
+  ownerSetupCodeLength,
+  ownerSetupCodePattern,
+  staffEmailMaxLength,
+  staffPasswordLimits,
+} from '@qms/validation';
 import { Transform } from 'class-transformer';
 import { IsEmail, IsString, Length, Matches, MaxLength } from 'class-validator';
 import type { CookieOptions, Request, Response } from 'express';
@@ -26,17 +32,21 @@ import { AuthService, type AuthenticatedUser } from './auth.service.js';
 import { StaffCredentialSetupService } from './staff-credential-setup.service.js';
 
 class LoginDto {
-  @ApiProperty({ format: 'email', maxLength: 254 })
+  @ApiProperty({ format: 'email', maxLength: staffEmailMaxLength })
   @Transform(({ value }: { value: unknown }) =>
     typeof value === 'string' ? value.trim().toLowerCase() : value,
   )
   @IsEmail()
-  @MaxLength(254)
+  @MaxLength(staffEmailMaxLength)
   email!: string;
 
-  @ApiProperty({ format: 'password', minLength: 1, maxLength: 128 })
+  @ApiProperty({
+    format: 'password',
+    minLength: 1,
+    maxLength: staffPasswordLimits.maximum,
+  })
   @IsString()
-  @Length(1, 128)
+  @Length(1, staffPasswordLimits.maximum)
   password!: string;
 }
 
@@ -44,21 +54,21 @@ class OwnerSetupDto {
   @ApiProperty({
     writeOnly: true,
     description: 'Single-use owner setup code',
-    minLength: 43,
-    maxLength: 43,
+    minLength: ownerSetupCodeLength,
+    maxLength: ownerSetupCodeLength,
   })
   @IsString()
-  @Matches(/^[A-Za-z0-9_-]{43}$/)
+  @Matches(ownerSetupCodePattern)
   code!: string;
 
   @ApiProperty({
     format: 'password',
     writeOnly: true,
-    minLength: 8,
-    maxLength: 128,
+    minLength: staffPasswordLimits.minimum,
+    maxLength: staffPasswordLimits.maximum,
   })
   @IsString()
-  @Length(8, 128)
+  @Length(staffPasswordLimits.minimum, staffPasswordLimits.maximum)
   password!: string;
 }
 

@@ -11,6 +11,7 @@
     "lint": "turbo run lint",
     "typecheck": "turbo run typecheck",
     "test": "turbo run test",
+    "test:e2e": "playwright test",
     "format": "prettier --write .",
     "format:check": "prettier --check .",
     "infra:up": "docker compose up -d --wait",
@@ -24,6 +25,7 @@
     "auth:bootstrap-admin": "turbo run build --filter @qms/api && pnpm --filter @qms/api auth:bootstrap-admin"
   },
   "devDependencies": {
+    "@playwright/test": "1.65.2",
     "prettier": "3.10.2",
     "turbo": "2.11.13"
   }

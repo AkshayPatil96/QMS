@@ -7,7 +7,11 @@ import { useRouter } from 'next/navigation';
 import { useEffect, useId, useState } from 'react';
 import { useForm, useWatch, type UseFormRegisterReturn } from 'react-hook-form';
 import { useQueryClient } from '@tanstack/react-query';
-import { loginSchema, ownerSetupSchema } from '@qms/validation';
+import {
+  loginSchema,
+  ownerSetupCodePattern,
+  ownerSetupSchema,
+} from '@qms/validation';
 import { api, ApiError, changeSession } from '@/lib/api';
 import { Avatar, ErrorNotice, ErrorState, LoadingState } from '@/components/ui';
 import { defaultWorkspace, sessionOptions, useSession } from './session';
@@ -156,7 +160,7 @@ export function OwnerSetupScreen() {
     defaultValues: { code: '', password: '', confirmPassword: '' },
   });
   const code = useWatch({ control, name: 'code' });
-  const fromLink = !dirtyFields.code && /^[A-Za-z0-9_-]{43}$/.test(code);
+  const fromLink = !dirtyFields.code && ownerSetupCodePattern.test(code);
 
   useEffect(() => {
     const token = new URLSearchParams(window.location.hash.slice(1)).get(

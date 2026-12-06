@@ -1,0 +1,43 @@
+# Phase 1 implementation report
+
+## Delivered
+
+| Area         | Implementation                                                                                                                                 |
+| ------------ | ---------------------------------------------------------------------------------------------------------------------------------------------- |
+| Workspace    | pnpm and Turborepo, shared TypeScript and lint configuration, Docker Compose, tested Next.js and NestJS startup                                |
+| Persistence  | Prisma schema and migrations with tenant-scoped foreign keys, plus repeatable clinic and salon demo data                                       |
+| Identity     | Operator bootstrap, staff sign-in, HttpOnly cookies, refresh rotation, session revocation, Redis rate limits and one-time owner password setup |
+| Platform     | Organization creation, list, detail, profile edits and status changes                                                                          |
+| Organization | Settings, branches, services, providers, branch offerings, assignments and staff membership management                                         |
+| Web          | Route groups, protected layouts, organization picker, role-aware navigation, forms and live API data                                           |
+| Verification | Unit tests, PostgreSQL and Redis integration tests, two Playwright smoke tests, and GitHub CI                                                  |
+
+The [repository structure](monorepo-structure.md) shows the apps, shared packages and test harness. The [API reference](api-conventions.md) lists the implemented endpoints and the [local setup](local-development.md) explains the environment and demo accounts.
+
+## Data model and decisions
+
+`User`, `Organization` and `Membership` represent staff and organization access. `Branch` and `Service` belong to an organization. `BranchService` links a branch to an offered service. `ServiceProvider` can link to a staff membership, and `ProviderAssignment` attaches that provider to an existing branch-service pair. `BusinessSettings`, `RefreshSession`, `StaffCredentialSetup` and `AuditLog` hold terminology, session records, pending credentials and administrative events. See [database design](database-design.md) for the keys and relationships.
+
+- Use one PostgreSQL schema with both request-level tenant checks and database constraints. A separate role matrix governs the platform and each organization.
+- Keep the original account when attaching an existing owner or staff member. For a new owner, the superadmin shares a single-use link, the owner sets a password, and the browser returns to sign-in.
+- Use industry-neutral resource names and apply each organization's labels in branch and catalog screens. Shared auth validation lengths and setup code format keep the API and web form aligned.
+- Generate separate demo password hashes and preserve seed records and credentials across reruns. Startup and seed inputs come from the environment, and the seed checks production mode before connecting.
+
+See [architecture](architecture.md), [multi-tenancy](multi-tenancy.md) and [authentication and permissions](authentication-authorization.md) for the security boundaries.
+
+## Verification results
+
+| Check                                | Result                                                                                                                                                                                                                                        |
+| ------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Docker Compose and root `pnpm dev`   | Verified that PostgreSQL and Redis became healthy and that the login page, API liveness, readiness and Swagger responded with HTTP 200.                                                                                                       |
+| `pnpm db:migrate` and `pnpm db:seed` | Verified the migrations and seeded a disposable database twice. The original admin and staff credentials still worked after the rerun used different passwords. Verified that production mode refuses the seed.                               |
+| `pnpm db:test`                       | Passed the schema constraints suite and six API integration cases and subtests, including role, refresh, revocation, onboarding, and cross-tenant denials.                                                                                    |
+| `pnpm test:e2e`                      | Passed both browser tests. The first creates an organization, sets up and signs in its owner, and assigns a provider to a service at a branch. The second switches between the clinic and salon as seeded staff and checks their terminology. |
+
+Workspace formatting, linting, type checking, unit tests and production builds passed. For the full command list and test database setup, see the [testing strategy](testing-strategy.md).
+
+## Known limits and Phase 2
+
+Owners receive a link shared by the superadmin, and staff management adds existing active QMS accounts. Email delivery and first-time staff registration are deferred. The automated browser suite uses Chromium. The [Phase 1 scope](phase-1-scope.md) lists the features scheduled for later milestones.
+
+Start Phase 2 with queue configuration and sessions scoped to an organization and its branch-service offerings. Define the token lifecycle and concurrency rules for token issuance and calling the next customer, then test receptionist workflows and tenant boundaries before adding customer-facing booking.
