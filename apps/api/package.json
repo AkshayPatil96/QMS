@@ -23,6 +23,7 @@
     "@node-rs/argon2": "2.2.2",
     "@qms/database": "workspace:*",
     "@qms/types": "workspace:*",
+    "@qms/validation": "workspace:*",
     "class-transformer": "^0.5.1",
     "class-validator": "^0.15.0",
     "cookie-parser": "^1.4.7",

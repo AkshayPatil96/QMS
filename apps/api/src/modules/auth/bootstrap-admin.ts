@@ -1,6 +1,7 @@
 import { existsSync } from 'node:fs';
 import { env, loadEnvFile } from 'node:process';
 import { createPrismaClient } from '@qms/database';
+import { emailSchema, staffPasswordLimits } from '@qms/validation';
 import { z } from 'zod';
 import { rootEnvFile } from '../../config/environment.js';
 import type { DatabaseClient } from '../../infrastructure/infrastructure.module.js';
@@ -67,18 +68,16 @@ async function main() {
   const inputs = z
     .object({
       DATABASE_URL: z.url({ protocol: /^postgres(ql)?$/ }),
-      BOOTSTRAP_ADMIN_EMAIL: z
+      BOOTSTRAP_ADMIN_EMAIL: emailSchema,
+      BOOTSTRAP_ADMIN_PASSWORD: z
         .string()
-        .trim()
-        .toLowerCase()
-        .max(254)
-        .pipe(z.email()),
-      BOOTSTRAP_ADMIN_PASSWORD: z.string().min(8).max(128),
+        .min(staffPasswordLimits.minimum)
+        .max(staffPasswordLimits.maximum),
     })
     .safeParse(env);
   if (!inputs.success)
     throw new BootstrapConflict(
-      'Set DATABASE_URL, BOOTSTRAP_ADMIN_EMAIL, and a BOOTSTRAP_ADMIN_PASSWORD of 8–128 characters',
+      `Set DATABASE_URL, BOOTSTRAP_ADMIN_EMAIL, and a BOOTSTRAP_ADMIN_PASSWORD of ${staffPasswordLimits.minimum}–${staffPasswordLimits.maximum} characters`,
     );
 
   const prisma = createPrismaClient(inputs.data.DATABASE_URL);

@@ -6,6 +6,7 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import type { OrganizationRole, Prisma, RecordStatus } from '@qms/database';
+import type { SessionMembership } from '@qms/types';
 import type { TenantContext } from '../../common/access.js';
 import { hasOrganizationPermission } from '../../common/permissions.js';
 import { hasPrismaCode } from '../../common/prisma-error.js';
@@ -65,7 +66,7 @@ export class MembershipsService {
     });
   }
 
-  listActive(userId: string) {
+  listActive(userId: string): Promise<SessionMembership[]> {
     return this.prisma.membership.findMany({
       where: {
         userId,

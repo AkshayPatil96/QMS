@@ -8,6 +8,7 @@ export {
 } from './generated/prisma/enums';
 export type { Prisma } from './generated/prisma/client';
 export type { PlatformRole } from './generated/prisma/enums';
+export { hashPassword } from './password';
 
 export function createPrismaClient(connectionString: string) {
   return new PrismaClient({

@@ -29,6 +29,7 @@ import { api, listOptions } from '@/lib/api';
 import { canManage } from '@/lib/presentation';
 import { useToast } from '@/providers/query-provider';
 import { statusField } from './fields';
+import { useBusinessSettings } from './business-settings';
 
 function useOptions<T>(path: string, enabled = true) {
   return useQuery({
@@ -48,8 +49,8 @@ function useSetAssignment() {
   };
 }
 
-const offeringsColumns: Column<BranchService>[] = [
-  { label: 'Service', cell: ({ service }) => <strong>{service.name}</strong> },
+const offeringsColumns = (label: string): Column<BranchService>[] => [
+  { label, cell: ({ service }) => <strong>{service.name}</strong> },
   {
     label: 'Default duration',
     cell: ({ service }) => `${service.defaultDurationMinutes} min`,
@@ -64,6 +65,7 @@ export function BranchOfferingsScreen({ branchId }: { branchId: string }) {
   const { organization, role } = useWorkspace().membership;
   const base = `/organizations/${organization.id}`;
   const branchPath = `${base}/branches/${branchId}`;
+  const { terminology } = useBusinessSettings(base);
   const path = `${branchPath}/services`;
   const writable = canManage(role);
   const [editing, setEditing] = useState<BranchService | null | undefined>();
@@ -85,7 +87,7 @@ export function BranchOfferingsScreen({ branchId }: { branchId: string }) {
 
   const serviceField: Field = {
     name: 'serviceId',
-    label: 'Service',
+    label: terminology.serviceLabel,
     required: true,
     options: (services.data ?? []).map((service) => ({
       value: service.id,
@@ -117,7 +119,7 @@ export function BranchOfferingsScreen({ branchId }: { branchId: string }) {
       <RecordTable
         path={path}
         label="Assigned services"
-        columns={offeringsColumns}
+        columns={offeringsColumns(terminology.serviceLabel)}
         action={
           writable
             ? (record) => (
@@ -270,6 +272,7 @@ export function ProviderAssignmentsScreen({
   const { organization, role } = useWorkspace().membership;
   const base = `/organizations/${organization.id}`;
   const providerPath = `${base}/providers/${providerId}`;
+  const { terminology } = useBusinessSettings(base);
   const path = `${providerPath}/assignments`;
   const writable = canManage(role);
   const [editing, setEditing] = useState<
@@ -292,7 +295,7 @@ export function ProviderAssignmentsScreen({
         '—',
     },
     {
-      label: 'Service',
+      label: terminology.serviceLabel,
       cell: (item) =>
         services.data?.find((service) => service.id === item.serviceId)?.name ??
         '—',
@@ -315,7 +318,7 @@ export function ProviderAssignmentsScreen({
   return (
     <>
       <PageHeading
-        title="Provider assignments"
+        title={`${terminology.providerLabel} assignments`}
         description={provider.data.displayName}
         back={{
           href: `/dashboard/${organization.id}/providers`,

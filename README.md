@@ -1,6 +1,6 @@
 # QMS
 
-QMS is a queue management system for service businesses. The foundation includes staff authentication, platform onboarding, and tenant management APIs with Next.js workspaces for platform and organization staff.
+QMS is a queue management system for service businesses. The Phase 1 foundation includes staff authentication, platform onboarding and tenant management through Next.js workspaces.
 
 ## Local development
 
@@ -24,6 +24,8 @@ Use Node.js 24 LTS (`.nvmrc`), pnpm 11.28.8 (`packageManager`), and Docker with 
 
 To create the first local superadmin and onboard a tenant through the API, follow the [staff authentication and onboarding guide](docs/authentication-authorization.md).
 
+To explore a fictional clinic and salon, set the seed credentials in `.env` or your shell and run `pnpm db:seed` after migrating. See the [environment variables and demo accounts](docs/local-development.md#choose-a-sign-in-path).
+
 For endpoints that manage organizations, settings, branches, services, providers, and staff, see the [organization management API](docs/management-api.md).
 
 The frontend uses `http://localhost:4000/api/v1` by default. If your API runs elsewhere, set `NEXT_PUBLIC_API_URL` to the API's full base URL including `/api/v1`, for example in `apps/web/.env.local`. Include the web origin in the API's `CORS_ORIGINS` and use the same hostname for both local apps.
@@ -36,7 +38,8 @@ Readiness probes PostgreSQL through Prisma and Redis through ioredis. `pnpm infr
 
 - `pnpm build`, `pnpm lint`, `pnpm typecheck`, `pnpm test`, and `pnpm format:check` verify the workspace. The API tests use isolated configuration and do not need Docker.
 - `pnpm format` formats tracked source and configuration. `pnpm db:generate` generates the Prisma client and also runs as a prerequisite of builds that need it.
-- `pnpm db:migrate` applies checked-in migrations. `pnpm db:seed` invokes the seed entry point. Demo records are planned for section 16. `pnpm db:studio` opens Prisma Studio.
+- `pnpm db:migrate` applies checked-in migrations. `pnpm db:seed` creates demo fixtures. `pnpm db:studio` opens Prisma Studio.
 - `pnpm db:test` verifies database constraints, staff sessions, rate limits, and tenant authorization against disposable PostgreSQL and Redis instances. See the [database verification steps](docs/database-design.md#database-verification).
+- `pnpm test:e2e` runs browser smoke tests against a dedicated `qms_e2e` database. See the [test setup](docs/testing-strategy.md).
 
-See [Backend architecture](docs/architecture.md) for module boundaries, [Database design](docs/database-design.md) for the schema, and [Multi-tenancy](docs/multi-tenancy.md) for how to scope tenant routes and queries.
+See the [project overview](docs/project-overview.md), [API reference](docs/api-conventions.md) and [Phase 1 implementation report](docs/implementation-status.md).

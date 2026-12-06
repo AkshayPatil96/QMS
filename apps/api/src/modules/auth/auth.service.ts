@@ -8,6 +8,7 @@ import {
 import { ConfigService } from '@nestjs/config';
 import { JwtService } from '@nestjs/jwt';
 import type { PlatformRole } from '@qms/database';
+import type { StaffUser } from '@qms/types';
 import { z } from 'zod';
 import type { Environment } from '../../config/environment.js';
 import {
@@ -123,7 +124,7 @@ export class AuthService implements OnModuleInit {
     return session?.user ?? null;
   }
 
-  async me(userId: string) {
+  async me(userId: string): Promise<StaffUser> {
     const user = await this.prisma.user.findUnique({
       where: { id: userId, status: 'ACTIVE' },
       select: {

@@ -39,9 +39,10 @@ import {
   StatusBadge,
 } from '@/components/ui';
 import { useWorkspace } from '@/features/auth/workspace';
-import { api, ApiError, listOptions } from '@/lib/api';
+import { api, listOptions } from '@/lib/api';
 import { canManage, categoryLabels, roleLabels } from '@/lib/presentation';
 import { useToast } from '@/providers/query-provider';
+import { useBusinessSettings } from './business-settings';
 import {
   branchFields,
   branchPayload,
@@ -285,12 +286,13 @@ const branchColumns: Column<Branch>[] = [
 
 export function BranchesScreen() {
   const { apiPath, href, writable } = useTenantPath();
+  const { terminology } = useBusinessSettings(apiPath);
   return (
     <Catalog<Branch>
       path={`${apiPath}/branches`}
       title="Branches"
       singular="branch"
-      description="Manage the locations where your organization serves customers."
+      description={`Manage the locations your organization uses for ${terminology.customerLabel.toLowerCase()} visits.`}
       writable={writable}
       columns={branchColumns}
       fields={(record) =>
@@ -306,8 +308,8 @@ export function BranchesScreen() {
   );
 }
 
-const serviceFields: Field[] = [
-  { name: 'name', label: 'Service name', required: true },
+const serviceFields = (label: string): Field[] => [
+  { name: 'name', label: `${label} name`, required: true },
   {
     name: 'defaultDurationMinutes',
     label: 'Default duration in minutes',
@@ -323,9 +325,9 @@ const serviceFields: Field[] = [
   },
   { name: 'description', label: 'Description', type: 'textarea', full: true },
 ];
-const serviceColumns: Column<Service>[] = [
+const serviceColumns = (label: string): Column<Service>[] => [
   {
-    label: 'Service',
+    label,
     cell: (service) => (
       <>
         <strong>{service.name}</strong>
@@ -345,17 +347,18 @@ const serviceColumns: Column<Service>[] = [
 
 export function ServicesScreen() {
   const { apiPath, writable } = useTenantPath();
+  const { terminology } = useBusinessSettings(apiPath);
+  const { serviceLabel } = terminology;
+  const fields = serviceFields(serviceLabel);
   return (
     <Catalog<Service>
       path={`${apiPath}/services`}
       title="Services"
-      singular="service"
+      singular={serviceLabel.toLowerCase()}
       description="Define the services your branches can offer."
       writable={writable}
-      columns={serviceColumns}
-      fields={(record) =>
-        record ? [...serviceFields, statusField] : serviceFields
-      }
+      columns={serviceColumns(serviceLabel)}
+      fields={(record) => (record ? [...fields, statusField] : fields)}
       payload={({ defaultDurationMinutes, description, ...values }) => ({
         ...values,
         defaultDurationMinutes: Number(defaultDurationMinutes),
@@ -371,9 +374,9 @@ const providerFields: Field[] = [
   { name: 'displayName', label: 'Display name', required: true },
   { name: 'specialization', label: 'Specialization' },
 ];
-const providerColumns: Column<Provider>[] = [
+const providerColumns = (label: string): Column<Provider>[] => [
   {
-    label: 'Provider',
+    label,
     cell: (provider) => (
       <>
         <strong>{provider.displayName}</strong>
@@ -393,6 +396,7 @@ const providerColumns: Column<Provider>[] = [
 
 export function ProvidersScreen() {
   const { apiPath, href, role, writable } = useTenantPath();
+  const { terminology } = useBusinessSettings(apiPath);
   const { userId } = useWorkspace();
   const staff = useQuery({
     queryKey: ['data', `${apiPath}/memberships`, 'options'],
@@ -404,10 +408,10 @@ export function ProvidersScreen() {
     <Catalog<Provider>
       path={`${apiPath}/providers`}
       title="Providers"
-      singular="provider"
+      singular={terminology.providerLabel.toLowerCase()}
       description="Manage the people who deliver your services and where they work."
       writable={writable}
-      columns={providerColumns}
+      columns={providerColumns(terminology.providerLabel)}
       fields={(record) => {
         const options = (staff.data ?? []).map(({ user }) => ({
           value: user.id,
@@ -530,13 +534,6 @@ export function StaffScreen() {
   );
 }
 
-const defaultSettings: BusinessSettings = {
-  customerLabel: 'Customer',
-  providerLabel: 'Provider',
-  serviceLabel: 'Service',
-  defaultLocale: 'en-IN',
-};
-
 export function SettingsScreen() {
   const { apiPath, writable } = useTenantPath();
   const client = useQueryClient();
@@ -545,18 +542,7 @@ export function SettingsScreen() {
     queryKey: ['data', apiPath],
     queryFn: ({ signal }) => api<Organization>(apiPath, { signal }),
   });
-  const settings = useQuery({
-    queryKey: ['data', `${apiPath}/settings`],
-    queryFn: async ({ signal }) => {
-      try {
-        return await api<BusinessSettings>(`${apiPath}/settings`, { signal });
-      } catch (error) {
-        if (error instanceof ApiError && error.status === 404)
-          return defaultSettings;
-        throw error;
-      }
-    },
-  });
+  const { query: settings } = useBusinessSettings(apiPath);
   return (
     <>
       <PageHeading

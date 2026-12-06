@@ -11,10 +11,11 @@
     "db:generate": "prisma generate",
     "db:migrate": "prisma migrate deploy",
     "db:test": "node --test test/*.test.mjs",
-    "db:seed": "prisma db seed",
+    "db:seed": "pnpm db:generate && pnpm build && prisma db seed",
     "db:studio": "prisma studio"
   },
   "dependencies": {
+    "@node-rs/argon2": "2.2.2",
     "@prisma/adapter-pg": "7.10.1",
     "@prisma/client": "7.10.1"
   },
