@@ -54,11 +54,11 @@ class OwnerSetupDto {
   @ApiProperty({
     format: 'password',
     writeOnly: true,
-    minLength: 12,
+    minLength: 8,
     maxLength: 128,
   })
   @IsString()
-  @Length(12, 128)
+  @Length(8, 128)
   password!: string;
 }
 

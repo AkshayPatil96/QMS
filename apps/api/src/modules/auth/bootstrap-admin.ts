@@ -73,12 +73,12 @@ async function main() {
         .toLowerCase()
         .max(254)
         .pipe(z.email()),
-      BOOTSTRAP_ADMIN_PASSWORD: z.string().min(12).max(128),
+      BOOTSTRAP_ADMIN_PASSWORD: z.string().min(8).max(128),
     })
     .safeParse(env);
   if (!inputs.success)
     throw new BootstrapConflict(
-      'Set DATABASE_URL, BOOTSTRAP_ADMIN_EMAIL, and a BOOTSTRAP_ADMIN_PASSWORD of 12–128 characters',
+      'Set DATABASE_URL, BOOTSTRAP_ADMIN_EMAIL, and a BOOTSTRAP_ADMIN_PASSWORD of 8–128 characters',
     );
 
   const prisma = createPrismaClient(inputs.data.DATABASE_URL);
