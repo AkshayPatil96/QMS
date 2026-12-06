@@ -94,11 +94,14 @@ test('platform onboarding through provider assignment', async ({
     const navigation = owner.getByRole('navigation', {
       name: 'Organization navigation',
     });
+    const pageHeading = owner.locator('header').filter({
+      has: owner.getByRole('heading', { level: 1 }),
+    });
 
     await navigation
       .getByRole('link', { name: 'Branches', exact: true })
       .click();
-    await owner
+    await pageHeading
       .getByRole('button', { name: 'Add branch', exact: true })
       .click();
     const dialog = owner.getByRole('dialog');
@@ -117,7 +120,7 @@ test('platform onboarding through provider assignment', async ({
     await navigation
       .getByRole('link', { name: 'Services', exact: true })
       .click();
-    await owner
+    await pageHeading
       .getByRole('button', { name: 'Add service', exact: true })
       .click();
     await fill(dialog, {
@@ -153,7 +156,7 @@ test('platform onboarding through provider assignment', async ({
     await navigation
       .getByRole('link', { name: 'Providers', exact: true })
       .click();
-    await owner
+    await pageHeading
       .getByRole('button', { name: 'Add provider', exact: true })
       .click();
     await fill(dialog, {
