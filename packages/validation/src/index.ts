@@ -8,6 +8,8 @@ export const ownerSetupCodePattern = /^[A-Za-z0-9_-]{43}$/;
 export const queueTokenPrefixPattern = /^[A-Z0-9]{1,8}$/;
 export const queueMaxTokenCapacity = 2_147_483_646;
 export const queueServiceDatePattern = /^\d{4}-\d{2}-\d{2}$/;
+export const queueCustomerNameMaxLength = 120;
+export const queueCustomerPhonePattern = /^\+?[0-9]{7,15}$/;
 
 export const emailSchema = z
   .string()

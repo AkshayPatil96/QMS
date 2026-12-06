@@ -1,0 +1,412 @@
+import { createHash } from 'node:crypto';
+import {
+  BadRequestException,
+  ConflictException,
+  Inject,
+  Injectable,
+  NotFoundException,
+} from '@nestjs/common';
+import type { Prisma, RecordStatus } from '@qms/database';
+import type { QueueCallNextResult, QueueTokenDetail } from '@qms/types';
+import { queueMaxTokenCapacity } from '@qms/validation';
+import type { TenantContext } from '../../common/access.js';
+import { hasPrismaCode } from '../../common/prisma-error.js';
+import {
+  type DatabaseClient,
+  PRISMA,
+} from '../../infrastructure/infrastructure.module.js';
+import {
+  activeTokenStatuses,
+  lockSession,
+  requireActiveOffering,
+} from './queue-session.js';
+import type {
+  CallNextDto,
+  IssueWalkInDto,
+  ListQueueTokensDto,
+  QueueTokenActionDto,
+} from './token.dto.js';
+import {
+  nextWaitingTime,
+  requireEligibleProvider,
+  tokenSelect,
+  tokenTransitions,
+  tokenView,
+} from './token-lifecycle.js';
+
+@Injectable()
+export class TokensService {
+  constructor(@Inject(PRISMA) private readonly prisma: DatabaseClient) {}
+
+  async list(
+    { organizationId }: TenantContext,
+    sessionId: string,
+    query: ListQueueTokensDto,
+  ) {
+    const { page, limit, status, providerId } = query;
+    const sortOrder =
+      query.sortOrder ?? (status === 'WAITING' ? 'asc' : 'desc');
+    const where = { organizationId, sessionId, status, providerId };
+    const orderBy: Prisma.TokenOrderByWithRelationInput[] =
+      status === 'WAITING'
+        ? [{ waitingSince: sortOrder }, { number: sortOrder }]
+        : [{ number: sortOrder }];
+    const [session, tokens, total] = await this.prisma.$transaction(
+      [
+        this.prisma.queueSession.findUnique({
+          where: { organizationId, id: sessionId },
+          select: { id: true },
+        }),
+        this.prisma.token.findMany({
+          where,
+          orderBy,
+          skip: (page - 1) * limit,
+          take: limit,
+          select: tokenSelect,
+        }),
+        this.prisma.token.count({ where }),
+      ],
+      { isolationLevel: 'RepeatableRead' },
+    );
+    if (!session) throw new NotFoundException('Queue session not found');
+    return { items: tokens.map(tokenView), total, page, limit };
+  }
+
+  async detail(
+    { organizationId }: TenantContext,
+    sessionId: string,
+    id: string,
+  ): Promise<QueueTokenDetail> {
+    return this.prisma.$transaction(
+      async (tx) => {
+        const token = await tx.token.findUnique({
+          where: { organizationId, sessionId, id },
+          select: tokenSelect,
+        });
+        if (!token)
+          throw new NotFoundException('Token not found in this session');
+        const events = await tx.tokenEvent.findMany({
+          where: { organizationId, tokenId: id },
+          orderBy: { revision: 'asc' },
+          select: {
+            id: true,
+            actorUserId: true,
+            action: true,
+            previousStatus: true,
+            nextStatus: true,
+            reason: true,
+            revision: true,
+            createdAt: true,
+          },
+        });
+        return {
+          ...tokenView(token),
+          events: events.map(({ createdAt, ...event }) => ({
+            ...event,
+            createdAt: createdAt.toISOString(),
+          })),
+        };
+      },
+      { isolationLevel: 'RepeatableRead' },
+    );
+  }
+
+  issue(
+    actorUserId: string,
+    { organizationId }: TenantContext,
+    sessionId: string,
+    issuanceKey: string,
+    input: IssueWalkInDto,
+  ) {
+    const { customerName, customerPhone = null, checkIn = false } = input;
+    const providerId = input.providerId?.toLowerCase() ?? null;
+    const issuanceFingerprint = createHash('sha256')
+      .update(
+        JSON.stringify([customerName, customerPhone, checkIn, providerId]),
+      )
+      .digest('hex');
+    return this.prisma.$transaction(async (tx) => {
+      const { session, queueStatus } = await this.lockIntakeSession(
+        tx,
+        organizationId,
+        sessionId,
+      );
+      const prior = await tx.token.findUnique({
+        where: {
+          organizationId_sessionId_issuanceKey: {
+            organizationId,
+            sessionId,
+            issuanceKey,
+          },
+        },
+        select: { ...tokenSelect, issuanceFingerprint: true },
+      });
+      if (prior) {
+        if (prior.issuanceFingerprint !== issuanceFingerprint)
+          throw new ConflictException(
+            'Issuance key was already used with different inputs',
+          );
+        return tokenView(prior);
+      }
+      const number = session.nextTokenNumber;
+      if (number > (session.maxTokens ?? queueMaxTokenCapacity))
+        throw new ConflictException('Session token capacity has been reached');
+      await this.requireIntake(tx, session, queueStatus);
+      if (providerId) await requireEligibleProvider(tx, session, providerId);
+
+      const waitingSince = await nextWaitingTime(tx, organizationId, sessionId);
+      const now = new Date();
+      const token = await tx.token.create({
+        data: {
+          organizationId,
+          sessionId,
+          branchId: session.branchId,
+          serviceId: session.serviceId,
+          customerName,
+          customerPhone,
+          providerId,
+          checkedInAt: checkIn ? now : null,
+          number,
+          waitingSince,
+          displayLabel: `${session.tokenPrefix}${session.ordinal}-${String(number).padStart(3, '0')}`,
+          issuanceKey,
+          issuanceFingerprint,
+          createdAt: now,
+        },
+        select: tokenSelect,
+      });
+      const { revision } = await tx.queueSession.update({
+        where: { organizationId, id: sessionId },
+        data: {
+          nextTokenNumber: { increment: 1 },
+          revision: { increment: checkIn ? 2 : 1 },
+        },
+        select: { revision: true },
+      });
+      const event = {
+        organizationId,
+        actorUserId,
+        tokenId: token.id,
+        createdAt: now,
+        nextStatus: 'WAITING',
+      } as const;
+      await tx.tokenEvent.create({
+        data: {
+          ...event,
+          action: 'ISSUED',
+          revision: checkIn ? revision - 1 : revision,
+        },
+      });
+      if (checkIn)
+        await tx.tokenEvent.create({
+          data: {
+            ...event,
+            action: 'CHECKED_IN',
+            previousStatus: 'WAITING',
+            revision,
+          },
+        });
+      return tokenView(token);
+    });
+  }
+
+  async callNext(
+    actorUserId: string,
+    { organizationId }: TenantContext,
+    sessionId: string,
+    input: CallNextDto,
+  ): Promise<QueueCallNextResult> {
+    const providerId = input.providerId.toLowerCase();
+    try {
+      return await this.prisma.$transaction(async (tx) => {
+        const { session, queueStatus } = await this.lockIntakeSession(
+          tx,
+          organizationId,
+          sessionId,
+        );
+        if (input.revision !== session.revision)
+          throw new ConflictException(
+            'Session changed. Refresh the queue before calling next',
+          );
+        await this.requireIntake(tx, session, queueStatus);
+        await requireEligibleProvider(tx, session, providerId);
+        const serving = await tx.token.findFirst({
+          where: {
+            organizationId,
+            providerId,
+            status: { in: [...activeTokenStatuses] },
+          },
+          select: { id: true },
+        });
+        if (serving)
+          throw new ConflictException('Provider already has an active token');
+        const next = await tx.token.findFirst({
+          where: {
+            organizationId,
+            sessionId,
+            status: 'WAITING',
+            OR: [{ providerId }, { providerId: null }],
+            ...(session.requiresCheckIn ? { checkedInAt: { not: null } } : {}),
+          },
+          orderBy: [{ waitingSince: 'asc' }, { number: 'asc' }],
+          select: { id: true },
+        });
+        if (!next) return { token: null, revision: session.revision };
+        const now = new Date();
+        const token = await tx.token.update({
+          where: { organizationId, sessionId, id: next.id },
+          data: { status: 'CALLED', providerId, calledAt: now },
+          select: tokenSelect,
+        });
+        const { revision } = await tx.queueSession.update({
+          where: { organizationId, id: sessionId },
+          data: { revision: { increment: 1 } },
+          select: { revision: true },
+        });
+        await tx.tokenEvent.create({
+          data: {
+            organizationId,
+            actorUserId,
+            tokenId: token.id,
+            action: 'CALLED',
+            previousStatus: 'WAITING',
+            nextStatus: 'CALLED',
+            revision,
+            createdAt: now,
+          },
+        });
+        return { token: tokenView(token), revision };
+      });
+    } catch (error) {
+      if (hasPrismaCode(error, 'P2002'))
+        throw new ConflictException('Provider already has an active token');
+      throw error;
+    }
+  }
+
+  change(
+    actorUserId: string,
+    { organizationId }: TenantContext,
+    sessionId: string,
+    id: string,
+    input: QueueTokenActionDto,
+  ) {
+    const { action, reason } = input;
+    if ((action === 'ASSIGN') !== (input.providerId !== undefined)) {
+      throw new BadRequestException(
+        'Provide providerId only for ASSIGN, or null to clear it',
+      );
+    }
+    if (
+      (action === 'CANCEL' || action === 'NO_SHOW') !==
+      (reason !== undefined)
+    ) {
+      throw new BadRequestException('Provide a reason for CANCEL or NO_SHOW');
+    }
+    const providerId = input.providerId?.toLowerCase() ?? null;
+    return this.prisma.$transaction(async (tx) => {
+      const session = await lockSession(tx, organizationId, sessionId);
+      const key = { organizationId, sessionId, id };
+      const prior = await tx.token.findUnique({
+        where: key,
+        select: tokenSelect,
+      });
+      if (!prior)
+        throw new NotFoundException('Token not found in this session');
+      const transition = tokenTransitions[action];
+      if (
+        session.status === 'CLOSED' ||
+        !transition.from.includes(prior.status)
+      ) {
+        throw new ConflictException(
+          'Action is unavailable in the current token or session state',
+        );
+      }
+      if (action === 'CHECK_IN' && prior.checkedInAt) return tokenView(prior);
+
+      const now = new Date();
+      const data: Prisma.TokenUncheckedUpdateInput = { status: transition.to };
+      switch (action) {
+        case 'CHECK_IN':
+          data.checkedInAt = now;
+          break;
+        case 'ASSIGN':
+          if (providerId) {
+            await requireActiveOffering(tx, session);
+            await requireEligibleProvider(tx, session, providerId);
+          }
+          if (prior.providerId === providerId) return tokenView(prior);
+          data.providerId = providerId;
+          break;
+        case 'START':
+          data.startedAt = now;
+          break;
+        case 'REQUEUE':
+          data.waitingSince = await nextWaitingTime(
+            tx,
+            organizationId,
+            sessionId,
+          );
+          data.calledAt = null;
+          break;
+        case 'COMPLETE':
+        case 'CANCEL':
+        case 'NO_SHOW':
+          data.resolvedAt = now;
+          break;
+      }
+      const token = await tx.token.update({
+        where: key,
+        data,
+        select: tokenSelect,
+      });
+      const { revision } = await tx.queueSession.update({
+        where: { organizationId, id: sessionId },
+        data: { revision: { increment: 1 } },
+        select: { revision: true },
+      });
+      await tx.tokenEvent.create({
+        data: {
+          organizationId,
+          actorUserId,
+          tokenId: id,
+          action: transition.event,
+          previousStatus: prior.status,
+          nextStatus: token.status,
+          reason,
+          revision,
+          createdAt: now,
+        },
+      });
+      return tokenView(token);
+    });
+  }
+
+  private async lockIntakeSession(
+    tx: Prisma.TransactionClient,
+    organizationId: string,
+    sessionId: string,
+  ) {
+    const [queue] = await tx.$queryRaw<{ status: RecordStatus }[]>`
+      SELECT q.status FROM queue_sessions s
+      JOIN queues q ON q.organization_id = s.organization_id AND q.id = s.queue_id
+      WHERE s.organization_id = ${organizationId}::uuid AND s.id = ${sessionId}::uuid
+      FOR SHARE OF q
+    `;
+    if (!queue) throw new NotFoundException('Queue session not found');
+    const session = await lockSession(tx, organizationId, sessionId);
+    return { session, queueStatus: queue.status };
+  }
+
+  private async requireIntake(
+    tx: Prisma.TransactionClient,
+    session: Awaited<ReturnType<typeof lockSession>>,
+    queueStatus: RecordStatus,
+  ) {
+    if (session.status !== 'OPEN')
+      throw new ConflictException('Queue session is not open');
+    if (queueStatus !== 'ACTIVE')
+      throw new ConflictException('Queue is inactive');
+    await requireActiveOffering(tx, session);
+  }
+}

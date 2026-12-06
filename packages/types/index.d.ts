@@ -150,18 +150,74 @@ export type QueueTokenStatus =
   | 'COMPLETED'
   | 'CANCELLED'
   | 'NO_SHOW';
+export type QueueTokenAction =
+  | 'CHECK_IN'
+  | 'ASSIGN'
+  | 'RECALL'
+  | 'START'
+  | 'COMPLETE'
+  | 'SKIP'
+  | 'REQUEUE'
+  | 'CANCEL'
+  | 'NO_SHOW';
+export type QueueTokenResolutionReason =
+  'CUSTOMER_REQUEST' | 'DUPLICATE' | 'LEFT' | 'NO_RESPONSE' | 'OTHER';
+export type QueueToken = {
+  id: string;
+  sessionId: string;
+  number: number;
+  displayLabel: string;
+  source: 'WALK_IN';
+  customerName: string;
+  maskedPhone: string | null;
+  providerId: string | null;
+  status: QueueTokenStatus;
+  checkedInAt: string | null;
+  waitingSince: string;
+  calledAt: string | null;
+  startedAt: string | null;
+  resolvedAt: string | null;
+  createdAt: string;
+};
+export type QueueTokenEvent = {
+  id: string;
+  actorUserId: string;
+  action:
+    | 'ISSUED'
+    | 'CHECKED_IN'
+    | 'ASSIGNED'
+    | 'CALLED'
+    | 'RECALLED'
+    | 'STARTED'
+    | 'COMPLETED'
+    | 'SKIPPED'
+    | 'REQUEUED'
+    | 'CANCELLED'
+    | 'NO_SHOW';
+  previousStatus: QueueTokenStatus | null;
+  nextStatus: QueueTokenStatus | null;
+  reason: string | null;
+  revision: number;
+  createdAt: string;
+};
+export type QueueTokenDetail = QueueToken & { events: QueueTokenEvent[] };
+export type QueueCallNextResult = {
+  token: QueueToken | null;
+  revision: number;
+};
 export type QueueSessionSnapshot = QueueSession & {
   eligibleProviders: Pick<Provider, 'id' | 'displayName'>[];
   counts: Record<QueueTokenStatus, number>;
-  currentTokens: {
-    id: string;
-    number: number;
-    displayLabel: string;
-    customerName: string;
-    providerId: string | null;
-    status: QueueTokenStatus;
-    checkedInAt: string | null;
-    calledAt: string | null;
-    startedAt: string | null;
-  }[];
+  currentTokens: Pick<
+    QueueToken,
+    | 'id'
+    | 'number'
+    | 'displayLabel'
+    | 'customerName'
+    | 'providerId'
+    | 'status'
+    | 'checkedInAt'
+    | 'calledAt'
+    | 'startedAt'
+  >[];
 };

@@ -69,6 +69,18 @@ test('the API serves liveness and OpenAPI with safe errors and restricted CORS',
   const { paths } = await docs.json();
   assert.ok(paths['/api/v1/health/ready']);
   assert.ok(paths['/api/v1/auth/login']);
+  const queueSession =
+    '/api/v1/organizations/{organizationId}/queue-sessions/{sessionId}';
+  const issuance = paths[`${queueSession}/tokens`].post;
+  assert.ok(
+    issuance.parameters.some(
+      (parameter) =>
+        parameter.name === 'Idempotency-Key' &&
+        parameter.in === 'header' &&
+        parameter.required,
+    ),
+  );
+  assert.ok(paths[`${queueSession}/call-next`].post.responses['409']);
 
   const ready = await fetch(`${base}/health/ready`);
   assert.equal(ready.status, 503);
