@@ -32,7 +32,7 @@ To try queue configuration, walk-in issuance, call-next, and token history, foll
 
 The frontend uses `http://localhost:4000/api/v1` by default. If your API runs elsewhere, set `NEXT_PUBLIC_API_URL` to the API's full base URL including `/api/v1`, for example in `apps/web/.env.local`. Include the web origin in the API's `CORS_ORIGINS` and use the same hostname for both local apps.
 
-After creating an organization in the platform dashboard, copy the owner setup link and share it privately with the owner. The owner picks a password and returns to sign-in. Organization staff can switch between workspaces from the sidebar. The Staff screen adds existing active QMS accounts by email.
+After creating an organization in the platform dashboard, copy the owner setup link and share it privately with the owner. The owner picks a password and returns to sign-in. For receptionists and other staff, open **Staff → Invite staff member**. [Staff invitation setup](docs/staff-invitations.md)
 
 Readiness probes PostgreSQL through Prisma and Redis through ioredis. `pnpm infra:logs` tails both services. `pnpm infra:down` stops them and preserves their volumes. Both infrastructure ports bind to localhost. Production infrastructure will be configured separately.
 

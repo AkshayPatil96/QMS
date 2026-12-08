@@ -33,6 +33,11 @@ import { StaffCredentialSetupService } from './staff-credential-setup.service.js
   ],
   controllers: [AuthController],
   providers: [AuthService, AuthRateLimitService, StaffCredentialSetupService],
-  exports: [AuthService, JwtModule, StaffCredentialSetupService],
+  exports: [
+    AuthService,
+    JwtModule,
+    StaffCredentialSetupService,
+    AuthRateLimitService,
+  ],
 })
 export class AuthModule {}

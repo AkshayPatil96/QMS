@@ -27,7 +27,7 @@ import { api } from '@/lib/api';
 import { categoryLabels } from '@/lib/presentation';
 import { useToast } from '@/providers/query-provider';
 import { categoryTerms } from '@/features/sample/data';
-import { SetupLink } from './organizations';
+import { SetupLink } from '@/features/auth/setup-link';
 
 type Created = {
   organization: Organization;

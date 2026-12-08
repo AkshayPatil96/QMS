@@ -37,6 +37,7 @@ test('tenant management applies permissions and scopes records to the active org
       await prisma.$transaction([
         prisma.auditLog.deleteMany({ where: { organizationId } }),
         prisma.refreshSession.deleteMany({ where: { userId } }),
+        prisma.staffInvitation.deleteMany({ where: { organizationId } }),
         prisma.tokenEvent.deleteMany({ where: { organizationId } }),
         prisma.token.deleteMany({ where: { organizationId } }),
         prisma.queueSession.deleteMany({ where: { organizationId } }),
@@ -841,6 +842,116 @@ test('tenant management applies permissions and scopes records to the active org
       if (close.status === 200) assert.equal(issuedDuringClose.status, 409);
       else
         assert.deepEqual([issuedDuringClose.status, close.status], [201, 409]);
+    },
+  );
+
+  await t.test(
+    'staff invitations grant access once and require the intended account',
+    async () => {
+      const invites = `${tenantPath}/staff-invitations`;
+      const publicInvite = 'auth/staff-invitation';
+      const email = `invite-${key}@example.test`;
+      const input = { email, role: 'RECEPTIONIST' };
+      await expectStatus(403, invites, receptionistCookie, 'POST', input);
+      await expectStatus(400, invites, ownerCookie, 'POST', {
+        ...input,
+        role: 'OWNER',
+      });
+      const created = await (
+        await expectStatus(201, invites, ownerCookie, 'POST', input)
+      ).json();
+      assert.equal(created.delivery, 'copy');
+      assert.equal(typeof created.code, 'string');
+      await expectStatus(409, invites, ownerCookie, 'POST', input);
+      const list = await (await expectStatus(200, invites, ownerCookie)).json();
+      assert.equal(list.items[0].email, email);
+      assert.equal('code' in list.items[0], false);
+      assert.equal('tokenHash' in list.items[0], false);
+      const replacement = await (
+        await expectStatus(
+          200,
+          `${invites}/${created.id}/resend`,
+          ownerCookie,
+          'POST',
+        )
+      ).json();
+      await expectStatus(404, `${publicInvite}/preview`, undefined, 'POST', {
+        code: created.code,
+      });
+      const preview = await (
+        await expectStatus(200, `${publicInvite}/preview`, undefined, 'POST', {
+          code: replacement.code,
+        })
+      ).json();
+      assert.equal(preview.account, 'new');
+      assert.equal(preview.email, email);
+      assert.equal(await prisma.user.count({ where: { email } }), 0);
+      const setup = {
+        code: replacement.code,
+        firstName: 'Invite',
+        lastName: 'Test',
+        password,
+      };
+      const claims = await Promise.all([
+        send(`${publicInvite}/setup`, undefined, 'POST', setup),
+        send(`${publicInvite}/setup`, undefined, 'POST', setup),
+      ]);
+      const createdAccount = await prisma.user.findUniqueOrThrow({
+        where: { email },
+        select: { id: true },
+      });
+      userId.in.push(createdAccount.id);
+      assert.deepEqual(claims.map(({ status }) => status).sort(), [204, 404]);
+      const newCookie = await login({ email });
+      await expectStatus(200, `${tenantPath}/queues`, newCookie);
+      await expectStatus(403, `${tenantPath}/memberships`, newCookie);
+
+      const existing = await makeUser('existing-invite');
+      const existingInvite = await (
+        await expectStatus(201, invites, ownerCookie, 'POST', {
+          email: existing.email,
+          role: 'RECEPTIONIST',
+        })
+      ).json();
+      const existingPreview = await (
+        await expectStatus(200, `${publicInvite}/preview`, undefined, 'POST', {
+          code: existingInvite.code,
+        })
+      ).json();
+      assert.equal(existingPreview.account, 'existing');
+      await expectStatus(409, `${publicInvite}/setup`, undefined, 'POST', {
+        ...setup,
+        code: existingInvite.code,
+      });
+      await expectStatus(
+        403,
+        `${publicInvite}/accept`,
+        receptionistCookie,
+        'POST',
+        { code: existingInvite.code },
+      );
+      await expectStatus(
+        200,
+        `${publicInvite}/accept`,
+        await login(existing),
+        'POST',
+        { code: existingInvite.code },
+      );
+      const revoked = await (
+        await expectStatus(201, invites, ownerCookie, 'POST', {
+          email: `revoke-${key}@example.test`,
+          role: 'SERVICE_PROVIDER',
+        })
+      ).json();
+      await expectStatus(
+        204,
+        `${invites}/${revoked.id}`,
+        ownerCookie,
+        'DELETE',
+      );
+      await expectStatus(404, `${publicInvite}/preview`, undefined, 'POST', {
+        code: revoked.code,
+      });
     },
   );
 

@@ -4,6 +4,8 @@ import { z } from 'zod';
 const origin = z
   .url({ protocol: /^https?$/ })
   .transform((value) => new URL(value).origin);
+const optional = <T extends z.ZodType>(value: T) =>
+  z.preprocess((input) => (input === '' ? undefined : input), value.optional());
 
 const schema = z.object({
   NODE_ENV: z
@@ -12,6 +14,11 @@ const schema = z.object({
   API_PORT: z.coerce.number().int().min(1).max(65535).default(4000),
   DATABASE_URL: z.url({ protocol: /^postgres(ql)?$/ }),
   REDIS_URL: z.url({ protocol: /^rediss?$/ }),
+  RESEND_API_KEY: optional(z.string().trim().min(1)),
+  STAFF_INVITE_FROM_EMAIL: optional(z.email()),
+  APP_WEB_URL: optional(
+    z.url({ protocol: /^https$/ }).transform((value) => new URL(value).origin),
+  ),
   JWT_ACCESS_SECRET: z
     .string()
     .min(32)

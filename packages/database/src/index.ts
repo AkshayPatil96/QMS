@@ -23,6 +23,7 @@ export function createPrismaClient(connectionString: string) {
       user: { passwordHash: true },
       refreshSession: { tokenHash: true },
       staffCredentialSetup: { tokenHash: true },
+      staffInvitation: { tokenHash: true },
     },
   });
 }
