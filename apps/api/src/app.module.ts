@@ -12,6 +12,7 @@ import { OrganizationsModule } from './modules/organizations/organizations.modul
 import { ProvidersModule } from './modules/providers/providers.module.js';
 import { QueuesModule } from './modules/queues/queues.module.js';
 import { ServicesModule } from './modules/services/services.module.js';
+import { StaffInvitationsModule } from './modules/staff-invitations/staff-invitations.module.js';
 import { UsersModule } from './modules/users/users.module.js';
 
 @Module({
@@ -25,6 +26,7 @@ import { UsersModule } from './modules/users/users.module.js';
     UsersModule,
     OrganizationsModule,
     MembershipsModule,
+    StaffInvitationsModule,
     BranchesModule,
     ServicesModule,
     ProvidersModule,

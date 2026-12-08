@@ -14,6 +14,7 @@ import type {
   Organization,
   Provider,
   Service,
+  StaffInvitationResult,
 } from '@qms/types';
 import { z } from 'zod';
 import { Dialog } from '@/components/dialog';
@@ -49,6 +50,7 @@ import {
   roleLabels,
 } from '@/lib/presentation';
 import { useToast } from '@/providers/query-provider';
+import { StaffInvitations } from './staff-invitations';
 import {
   branchFields,
   branchPayload,
@@ -108,6 +110,7 @@ type CatalogProps<T> = {
   mayEdit?: (record: T) => boolean;
   links?: (record: T) => ReactNode;
   createLabel?: string;
+  onCreate?: (values: FormValues) => Promise<void>;
   emptyDescription?: string;
   after?: ReactNode;
 };
@@ -124,6 +127,7 @@ function Catalog<T extends { id: string }>({
   mayEdit,
   links,
   createLabel = `Add ${singular}`,
+  onCreate,
   emptyDescription,
   after,
 }: CatalogProps<T>) {
@@ -185,17 +189,20 @@ function Catalog<T extends { id: string }>({
             submitLabel={record ? 'Save changes' : createLabel}
             onCancel={() => setRecord(undefined)}
             onSave={async (values) => {
-              await api(record ? `${path}/${record.id}` : path, {
-                method: record ? 'PATCH' : 'POST',
-                body: payload(values, record),
-              });
+              if (!record && onCreate) await onCreate(values);
+              else
+                await api(record ? `${path}/${record.id}` : path, {
+                  method: record ? 'PATCH' : 'POST',
+                  body: payload(values, record),
+                });
               setRecord(undefined);
               void client.invalidateQueries({ queryKey: ['data'] });
-              toast(
-                record
-                  ? 'Changes saved'
-                  : `${singular.charAt(0).toUpperCase()}${singular.slice(1)} added`,
-              );
+              if (record || !onCreate)
+                toast(
+                  record
+                    ? 'Changes saved'
+                    : `${singular.charAt(0).toUpperCase()}${singular.slice(1)} added`,
+                );
             }}
           />
         </Dialog>
@@ -441,6 +448,7 @@ const memberColumns: Column<Membership>[] = [
 
 export function StaffScreen() {
   const { apiPath, role, writable } = useTenantPath();
+  const [invitation, setInvitation] = useState<StaffInvitationResult>();
   if (!writable)
     return (
       <>
@@ -470,9 +478,28 @@ export function StaffScreen() {
       path={`${apiPath}/memberships`}
       title="Staff"
       singular="staff member"
-      description="Add existing QMS accounts and manage their access to this organization."
-      emptyDescription="Add a staff member by the email they use to sign in to QMS."
-      after={<RoleGuide />}
+      description="Invite staff and manage their access to this organization."
+      emptyDescription="Invite a staff member by email to give them access to this workspace."
+      createLabel="Invite staff member"
+      onCreate={async (values) =>
+        setInvitation(
+          await api<StaffInvitationResult>(`${apiPath}/staff-invitations`, {
+            method: 'POST',
+            body: values,
+          }),
+        )
+      }
+      after={
+        <>
+          <StaffInvitations
+            path={`${apiPath}/staff-invitations`}
+            manager={role}
+            result={invitation}
+            onResult={setInvitation}
+          />
+          <RoleGuide />
+        </>
+      }
       writable
       columns={memberColumns}
       fields={(member) =>
@@ -481,12 +508,15 @@ export function StaffScreen() {
           : [
               {
                 name: 'email',
-                label: 'QMS account email',
+                label: 'Email address',
                 type: 'email',
                 required: true,
                 validation: emailSchema,
               },
-              roleField,
+              {
+                ...roleField,
+                options: options.filter(({ value }) => value !== 'OWNER'),
+              },
             ]
       }
       payload={(values) => values}

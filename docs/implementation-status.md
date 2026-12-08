@@ -38,6 +38,6 @@ Workspace formatting, linting, type checking, unit tests and production builds p
 
 ## Known limits and Phase 2
 
-Owners receive a link shared by the superadmin, and staff management adds existing active QMS accounts. Email delivery and first-time staff registration are deferred. The automated browser suite uses Chromium. The [Phase 1 scope](phase-1-scope.md) lists the features scheduled for later milestones.
+Owners receive a setup link shared by the superadmin. Tenant managers can invite staff by email. Production delivery uses Resend, and local development shows a copyable invitation link. The automated browser suite uses Chromium. [Staff invitations](staff-invitations.md)
 
 Phase 2 connects the staff workspace to tenant-scoped queue configuration, daily sessions, walk-in issuance, call-next, token actions, and history. The clinic and salon browser tests cover the receptionist workflow. Phase 3 adds customer booking, public token tracking, and real display updates. [Local queue walkthrough](local-development.md#try-a-walk-in-queue) · [Queue API](queue-api.md)

@@ -17,7 +17,7 @@ import { Avatar, ErrorNotice, ErrorState, LoadingState } from '@/components/ui';
 import { defaultWorkspace, sessionOptions, useSession } from './session';
 import { categoryLabels, roleLabels } from '@/lib/presentation';
 
-function PasswordField({
+export function PasswordField({
   label,
   binding,
   autoComplete,

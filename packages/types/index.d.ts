@@ -104,6 +104,20 @@ export type Page<T> = {
   limit: number;
 };
 export type OwnerSetup = { code: string; expiresAt: string };
+export type StaffInviteRole = Exclude<OrganizationRole, 'OWNER'>;
+export type StaffInvitation = {
+  id: string;
+  email: string;
+  role: StaffInviteRole;
+  expiresAt: string;
+};
+export type StaffInvitationResult = StaffInvitation &
+  ({ delivery: 'copy'; code: string } | { delivery: 'sent' | 'failed' });
+export type StaffInvitationPreview = {
+  email: string;
+  organizationName: string;
+  account: 'new' | 'existing';
+};
 export type OrganizationDetail = Organization & {
   branches: Branch[];
   settings: BusinessSettings | null;

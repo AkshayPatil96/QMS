@@ -34,7 +34,7 @@ const memberSelect = {
   },
 } as const;
 
-function requireRoleManagement(
+export function requireRoleManagement(
   actor: OrganizationRole,
   ...roles: OrganizationRole[]
 ) {
@@ -232,7 +232,7 @@ export class MembershipsService {
     );
   }
 
-  private async lockManager(
+  async lockManager(
     tx: Prisma.TransactionClient,
     organizationId: string,
     actorId: string,

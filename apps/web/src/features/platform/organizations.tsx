@@ -2,9 +2,9 @@
 
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import type { Organization, OrganizationDetail, OwnerSetup } from '@qms/types';
-import { Building2, Check, CircleOff, Copy, Lock, Plus } from 'lucide-react';
+import { Building2, Check, CircleOff, Lock, Plus } from 'lucide-react';
 import Link from 'next/link';
-import { useId, useRef, useState } from 'react';
+import { useState } from 'react';
 import { Dialog } from '@/components/dialog';
 import { RecordForm, type FormValues } from '@/components/record-form';
 import { RecordTable, useCount, type Column } from '@/components/record-table';
@@ -27,6 +27,8 @@ import {
   profileFields,
   profilePayload,
 } from '@/features/management/fields';
+
+import { SetupLink } from '@/features/auth/setup-link';
 
 import { OrganizationUsage, PlatformInsights } from './admin-pages';
 
@@ -116,55 +118,6 @@ export function PlatformOrganizations() {
       />
       <RecordTable path={endpoint} label="Organizations" columns={columns} />
     </>
-  );
-}
-
-export function SetupLink({ setup }: { setup: OwnerSetup }) {
-  const id = useId();
-  const input = useRef<HTMLInputElement>(null);
-  const toast = useToast();
-  const [manual, setManual] = useState(false);
-  const link = new URL('/owner-setup', window.location.origin);
-  link.hash = new URLSearchParams({ token: setup.code }).toString();
-  return (
-    <div className="stack-small">
-      <p>
-        Share this single-use link privately with the owner. It expires{' '}
-        {new Date(setup.expiresAt).toLocaleString()}.
-      </p>
-      <div className="field">
-        <label htmlFor={id}>Owner setup link</label>
-        <input
-          className="input mono"
-          id={id}
-          value={link.toString()}
-          ref={input}
-          readOnly
-        />
-      </div>
-      <button
-        type="button"
-        className="btn"
-        onClick={async () => {
-          try {
-            await navigator.clipboard.writeText(link.toString());
-            setManual(false);
-            toast('Setup link copied');
-          } catch {
-            input.current?.select();
-            setManual(true);
-          }
-        }}
-      >
-        <Copy />
-        Copy setup link
-      </button>
-      {manual && (
-        <p className="field-hint" role="status">
-          The link is selected. Copy it using your device’s copy command.
-        </p>
-      )}
-    </div>
   );
 }
 

@@ -5,6 +5,12 @@ export const staffEmailMaxLength = 254;
 export const staffPasswordLimits = { minimum: 8, maximum: 128 } as const;
 export const ownerSetupCodeLength = 43;
 export const ownerSetupCodePattern = /^[A-Za-z0-9_-]{43}$/;
+export const staffInviteRoles = [
+  'ADMIN',
+  'RECEPTIONIST',
+  'SERVICE_PROVIDER',
+] as const;
+export const staffNameMaxLength = 100;
 export const queueTokenPrefixPattern = /^[A-Z0-9]{1,8}$/;
 export const queueMaxTokenCapacity = 2_147_483_646;
 export const queueServiceDatePattern = /^\d{4}-\d{2}-\d{2}$/;
@@ -74,6 +80,32 @@ export const ownerSetupSchema = z
         ownerSetupCodePattern,
         'Enter the setup code from your invitation',
       ),
+    password: z
+      .string()
+      .min(
+        staffPasswordLimits.minimum,
+        `Use at least ${staffPasswordLimits.minimum} characters`,
+      )
+      .max(staffPasswordLimits.maximum),
+    confirmPassword: z.string(),
+  })
+  .refine(({ password, confirmPassword }) => password === confirmPassword, {
+    path: ['confirmPassword'],
+    message: 'Passwords must match',
+  });
+
+export const staffSetupSchema = z
+  .object({
+    firstName: z
+      .string()
+      .trim()
+      .min(1, 'Enter your first name')
+      .max(staffNameMaxLength),
+    lastName: z
+      .string()
+      .trim()
+      .min(1, 'Enter your last name')
+      .max(staffNameMaxLength),
     password: z
       .string()
       .min(
