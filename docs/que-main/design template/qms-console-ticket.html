@@ -1,0 +1,611 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>QMS Platform Console</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Schibsted+Grotesk:wght@400;500;600;700;800&family=IBM+Plex+Mono:wght@500&display=swap" rel="stylesheet">
+<style>
+:root {
+  --paper:#f4f6f9; --card:#fff; --ink:#17213b; --slate:#5a6378; --line:#dfe4ec; --line-2:#c9d0dc;
+  --amber:#f2a900; --amber-soft:#fff4d6; --green:#1e7f55; --green-soft:#e3f3ea; --rust:#b5473a; --rust-soft:#f8e6e3;
+  --sans:"Schibsted Grotesk",system-ui,sans-serif; --mono:"IBM Plex Mono",ui-monospace,monospace;
+  --r-sm:6px; --r-md:10px; --r-lg:16px;
+  color-scheme:light; font:15px/1.5 var(--sans); color:var(--ink); background:var(--paper);
+}
+* { box-sizing:border-box }
+body { margin:0 }
+h1,h2,h3,p { margin:0 }
+a { color:inherit }
+button,input,select { font:inherit; color:inherit }
+:focus-visible { outline:3px solid var(--amber); outline-offset:2px }
+.mono { font-family:var(--mono); font-size:.86em; letter-spacing:.01em }
+.muted { color:var(--slate) }
+.skip { position:fixed; left:10px; top:10px; z-index:50; transform:translateY(-200%) }
+.skip:focus { transform:none }
+
+/* top bar */
+.bar { position:sticky; top:0; z-index:10; background:var(--ink); color:#fff }
+.bar-in { max-width:1240px; margin:auto; padding:0 28px; height:60px; display:flex; align-items:center; gap:28px }
+.logo { display:flex; align-items:center; gap:10px; font-weight:800; letter-spacing:-.02em; text-decoration:none; font-size:1.05rem }
+.logo-mark { width:30px; height:22px; background:var(--amber); border-radius:4px; position:relative;
+  -webkit-mask:radial-gradient(circle 4px at 0 50%,#0000 98%,#000) left/51% 100% no-repeat,radial-gradient(circle 4px at 100% 50%,#0000 98%,#000) right/51% 100% no-repeat;
+          mask:radial-gradient(circle 4px at 0 50%,#0000 98%,#000) left/51% 100% no-repeat,radial-gradient(circle 4px at 100% 50%,#0000 98%,#000) right/51% 100% no-repeat }
+.logo small { font-weight:500; color:#aeb6c8; margin-left:2px }
+.bar nav { display:flex; gap:4px; height:100% }
+.bar nav a { display:flex; align-items:center; padding:0 12px; text-decoration:none; color:#c9cfdc; font-weight:600; border-bottom:3px solid transparent; padding-top:3px }
+.bar nav a:hover { color:#fff }
+.bar nav a[aria-current="page"] { color:#fff; border-bottom-color:var(--amber) }
+.me { margin-left:auto; display:flex; align-items:center; gap:12px; font-size:.88rem }
+.me span { color:#aeb6c8 }
+.me a { color:#fff; font-weight:600 }
+
+main { max-width:1240px; margin:auto; padding:36px 28px 64px }
+
+/* buttons */
+.btn { display:inline-flex; align-items:center; justify-content:center; gap:8px; min-height:42px; padding:0 16px; border-radius:var(--r-sm);
+  border:1px solid var(--line-2); background:var(--card); font-weight:650; text-decoration:none; cursor:pointer; white-space:nowrap }
+.btn:hover { border-color:var(--ink) }
+.btn-ink { background:var(--ink); border-color:var(--ink); color:#fff }
+.btn-ink:hover { background:#25304f }
+.btn-danger { color:var(--rust); border-color:#e3bcb6 }
+.btn-danger:hover { border-color:var(--rust) }
+.btn-ghost { border-color:transparent; background:none }
+.btn-ghost:hover { border-color:var(--line-2) }
+
+/* status badges: shape + text, not colour alone */
+.badge { display:inline-flex; align-items:center; gap:6px; font-size:.78rem; font-weight:700; padding:2px 9px 2px 7px; border-radius:99px; white-space:nowrap }
+.badge::before { content:""; width:7px; height:7px; border-radius:50% }
+.badge.active { background:var(--green-soft); color:var(--green) } .badge.active::before { background:var(--green) }
+.badge.inactive { background:var(--rust-soft); color:var(--rust) } .badge.inactive::before { background:none; border:2px solid var(--rust); width:5px; height:5px }
+.badge.pending { background:var(--amber-soft); color:#7a5600 } .badge.pending::before { background:none; border:2px dashed #b07c00; width:4px; height:4px }
+
+/* overview */
+.lede { font-size:clamp(1.9rem,3.6vw,2.9rem); line-height:1.15; letter-spacing:-.035em; font-weight:700; max-width:22ch }
+.lede .n { font-variant-numeric:tabular-nums; background:linear-gradient(transparent 62%,var(--amber-soft) 62%) }
+.lede-sub { margin-top:14px; color:var(--slate); max-width:56ch }
+.lede-row { display:flex; justify-content:space-between; align-items:flex-end; gap:24px; margin-bottom:36px; flex-wrap:wrap }
+.mix { margin-bottom:36px }
+.mix h2, .col h2 { font-size:1rem; margin-bottom:12px }
+.mix-bar { display:flex; height:14px; border-radius:99px; overflow:hidden; gap:2px }
+.mix-bar span { background:var(--c) }
+.mix-key { display:flex; flex-wrap:wrap; gap:6px 18px; margin:12px 0 0; padding:0; list-style:none; font-size:.86rem; color:var(--slate) }
+.mix-key li::before { content:""; display:inline-block; width:10px; height:10px; border-radius:3px; background:var(--c); margin-right:7px; vertical-align:-1px }
+.mix-key b { color:var(--ink); font-weight:650 }
+.cols { display:grid; grid-template-columns:1.2fr 1fr; gap:28px }
+.list { background:var(--card); border:1px solid var(--line); border-radius:var(--r-md); list-style:none; margin:0; padding:0 }
+.list li + li { border-top:1px solid var(--line) }
+.list a { display:grid; grid-template-columns:1fr auto; gap:2px 12px; padding:14px 16px; text-decoration:none }
+.list a:hover { background:#f8f9fb }
+.list strong { font-weight:650 }
+.list small { color:var(--slate); grid-column:1 }
+.list .badge, .list time { grid-row:1/3; grid-column:2; align-self:center }
+.list time { color:var(--slate); font-size:.86rem }
+.empty { padding:22px 16px; color:var(--slate) }
+
+/* organizations */
+.head { display:flex; justify-content:space-between; align-items:flex-end; gap:20px; margin-bottom:22px; flex-wrap:wrap }
+.head h1 { font-size:2rem; letter-spacing:-.03em; line-height:1.15 }
+.head p { color:var(--slate); margin-top:4px }
+.filters { display:flex; gap:10px; flex-wrap:wrap; margin-bottom:14px; align-items:center }
+.filters input, .filters select, .field input, .field select { min-height:42px; padding:8px 12px; border:1px solid var(--line-2); border-radius:var(--r-sm); background:var(--card); min-width:0 }
+.filters input { width:min(320px,100%) }
+.seg { display:inline-flex; border:1px solid var(--line-2); border-radius:var(--r-sm); background:var(--card); padding:3px }
+.seg button { border:0; background:none; padding:6px 12px; border-radius:4px; font-weight:600; color:var(--slate); cursor:pointer; min-height:34px }
+.seg button[aria-pressed="true"] { background:var(--ink); color:#fff }
+.count { margin-left:auto; color:var(--slate); font-size:.88rem }
+.table { background:var(--card); border:1px solid var(--line); border-radius:var(--r-md); overflow:auto }
+table { width:100%; border-collapse:collapse }
+th { text-align:left; font-size:.8rem; font-weight:650; color:var(--slate); padding:11px 16px; border-bottom:1px solid var(--line); white-space:nowrap }
+td { padding:13px 16px; border-bottom:1px solid var(--line); white-space:nowrap; font-size:.92rem; vertical-align:middle }
+tbody tr:last-child td { border-bottom:0 }
+tbody tr { cursor:pointer }
+tbody tr:hover { background:#f8f9fb }
+tbody tr[aria-selected="true"] { background:var(--amber-soft); box-shadow:inset 3px 0 var(--amber) }
+td .name { font-weight:650; text-decoration:none; display:block }
+td .name:hover { text-decoration:underline }
+td small { color:var(--slate); display:block }
+
+/* drawer */
+.scrim { position:fixed; inset:0; background:#17213b55; z-index:20 }
+.drawer { position:fixed; top:0; right:0; bottom:0; width:min(480px,100%); background:var(--paper); z-index:21; overflow:auto;
+  box-shadow:-20px 0 50px #17213b30; display:flex; flex-direction:column; animation:slide .22s ease-out }
+@keyframes slide { from { transform:translateX(40px); opacity:0 } }
+.drawer-top { display:flex; justify-content:space-between; align-items:center; padding:16px 22px; border-bottom:1px solid var(--line); background:var(--card) }
+.drawer-body { padding:22px; display:grid; gap:22px }
+.section h3 { font-size:.95rem; margin-bottom:10px }
+dl { display:grid; grid-template-columns:120px 1fr; gap:8px 14px; margin:0; font-size:.92rem }
+dt { color:var(--slate) } dd { margin:0; overflow-wrap:anywhere }
+.actions { display:flex; gap:10px; flex-wrap:wrap }
+.callout { background:var(--amber-soft); border:1px solid #f1d58a; border-radius:var(--r-md); padding:14px 16px; display:grid; gap:10px; font-size:.92rem }
+
+/* the ticket */
+.ticket { --hole:var(--paper); position:relative; display:grid; grid-template-columns:1fr auto; background:var(--amber); color:var(--ink); border-radius:var(--r-lg); overflow:hidden; min-height:150px }
+.ticket::before, .ticket::after { content:""; position:absolute; width:22px; height:22px; border-radius:50%; background:var(--hole); right:calc(118px - 11px) }
+.ticket::before { top:-11px } .ticket::after { bottom:-11px }
+.t-main { padding:18px 20px; display:grid; align-content:space-between; gap:14px; min-width:0 }
+.t-name { font-size:1.45rem; font-weight:800; letter-spacing:-.03em; line-height:1.1; overflow-wrap:anywhere }
+.t-meta { font-size:.88rem; font-weight:500; opacity:.82 }
+.t-stub { width:118px; border-left:2px dashed #17213b55; padding:18px 14px; display:grid; align-content:space-between; text-align:center }
+.t-stub b { font-family:var(--mono); font-size:.72rem; font-weight:500; opacity:.75 }
+.t-code { font-family:var(--mono); font-size:.82rem; font-weight:500; overflow-wrap:anywhere; line-height:1.3 }
+.ticket.off { background:#d9dde5; color:#4b5468 }
+.ticket.off .t-name { text-decoration:line-through; text-decoration-thickness:2px }
+
+/* create */
+.create { display:grid; grid-template-columns:minmax(0,1fr) 380px; gap:40px; align-items:start }
+form fieldset { border:0; margin:0 0 30px; padding:0 0 30px; border-bottom:1px solid var(--line) }
+legend { display:flex; gap:12px; align-items:baseline; font-size:1.2rem; font-weight:700; letter-spacing:-.02em; padding:0; margin-bottom:4px }
+legend .step { font-family:var(--mono); font-size:.8rem; font-weight:500; color:var(--slate) }
+.fs-help { color:var(--slate); margin-bottom:18px; font-size:.92rem }
+.grid2 { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:16px }
+.full { grid-column:1/-1 }
+.field { display:grid; gap:6px; font-size:.88rem; font-weight:600; align-content:start }
+.field small { font-weight:400; color:var(--slate) }
+.field input:user-invalid { border-color:var(--rust); background:#fffafa }
+.slug-wrap { display:flex; align-items:stretch }
+.slug-wrap span { display:flex; align-items:center; padding:0 10px; border:1px solid var(--line-2); border-right:0; border-radius:var(--r-sm) 0 0 var(--r-sm); background:#eef1f5; color:var(--slate); font-family:var(--mono); font-size:.8rem }
+.slug-wrap input { flex:1; border-radius:0 var(--r-sm) var(--r-sm) 0; font-family:var(--mono); font-size:.88rem }
+.owner-hit { display:none; background:var(--green-soft); border:1px solid #bfe0cc; color:#14563a; border-radius:var(--r-sm); padding:10px 12px; font-size:.88rem }
+.owner-known .owner-hit { display:block } .owner-known .new-only { display:none }
+.form-end { display:flex; gap:12px; justify-content:flex-end; align-items:center }
+.form-end p { margin-right:auto; color:var(--slate); font-size:.88rem; max-width:44ch }
+.aside { position:sticky; top:92px; display:grid; gap:18px }
+.aside h2 { font-size:.95rem }
+.terms { background:var(--card); border:1px solid var(--line); border-radius:var(--r-md); padding:16px }
+.terms p { font-size:.86rem; color:var(--slate); margin:4px 0 12px }
+.terms dl { grid-template-columns:110px 1fr }
+.terms dd { font-weight:650 }
+
+/* login */
+.login { min-height:100vh; display:grid; grid-template-columns:1.1fr 1fr; max-width:none; padding:0 }
+.login-art { background:var(--ink); color:#fff; padding:clamp(28px,5vw,64px); display:grid; align-content:space-between; gap:40px; overflow:hidden }
+.login-art h1 { font-size:clamp(2rem,4vw,3.3rem); letter-spacing:-.04em; line-height:1.05; max-width:13ch }
+.login-art p { color:#aeb6c8; margin-top:16px; max-width:40ch }
+.stack { display:grid; gap:12px; max-width:420px; --hole:var(--ink) }
+.stack .ticket { --hole:var(--ink); min-height:110px }
+.stack .ticket:nth-child(2) { margin-left:28px; transform:rotate(-1.5deg) }
+.stack .t-name { font-size:1.15rem }
+.login-form { display:grid; place-items:center; padding:28px }
+.login-form form { width:min(380px,100%); display:grid; gap:16px }
+.login-form h2 { font-size:1.8rem; letter-spacing:-.03em }
+.login-form .btn { width:100% }
+
+/* dialog + toast */
+dialog { border:0; border-radius:var(--r-lg); padding:26px; width:min(440px,calc(100% - 28px)); box-shadow:0 30px 80px #17213b40; color:var(--ink) }
+dialog::backdrop { background:#17213b80 }
+dialog h2 { font-size:1.25rem; letter-spacing:-.02em; margin-bottom:8px }
+dialog p { color:var(--slate); margin-bottom:16px; font-size:.94rem }
+dialog .field { margin-bottom:18px }
+.code { font-family:var(--mono); font-size:1.6rem; text-align:center; letter-spacing:.12em; background:var(--amber-soft); border:2px dashed #e3c26a; border-radius:var(--r-md); padding:16px; margin-bottom:16px; user-select:all }
+.toast { position:fixed; bottom:22px; left:50%; transform:translateX(-50%); background:var(--ink); color:#fff; padding:12px 18px; border-radius:var(--r-md); font-weight:600; z-index:60; box-shadow:0 14px 40px #17213b50; max-width:calc(100% - 28px) }
+.toast:empty { display:none }
+
+@media (max-width:960px) {
+  .create { grid-template-columns:1fr } .aside { position:static; order:-1 }
+  .cols { grid-template-columns:1fr }
+}
+@media (max-width:760px) {
+  .bar-in { padding:0 16px; gap:14px } .me span { display:none } .logo small { display:none }
+  main { padding:24px 16px 48px }
+  .login { grid-template-columns:1fr } .stack { display:none }
+  .grid2 { grid-template-columns:1fr }
+  /* table becomes a list */
+  table, tbody, tr, td { display:block } thead { display:none }
+  tbody tr { display:grid; grid-template-columns:1fr auto; padding:12px 14px; border-bottom:1px solid var(--line) }
+  td { border:0; padding:2px 0; white-space:normal }
+  td.c-cat, td.c-city, td.c-date { display:none }
+  td.c-status { grid-column:2; grid-row:1 }
+  .count { width:100%; margin:0 }
+  .form-end { flex-wrap:wrap } .form-end p { width:100% }
+}
+@media (prefers-reduced-motion:reduce) { * { animation:none!important; transition:none!important } }
+</style>
+</head>
+<body>
+<a href="#main" class="skip btn">Skip to content</a>
+<div id="app"></div>
+<p class="toast" role="status" aria-live="polite" id="toast"></p>
+
+<dialog id="dlg-status">
+  <form method="dialog" id="status-form">
+    <h2 id="status-title"></h2>
+    <p id="status-text"></p>
+    <label class="field" id="confirm-field">Type the organization slug to confirm
+      <input id="confirm-input" autocomplete="off" spellcheck="false" class="mono">
+    </label>
+    <div class="actions" style="justify-content:flex-end">
+      <button class="btn btn-ghost" value="cancel" formnovalidate>Cancel</button>
+      <button class="btn" id="status-go" value="confirm"></button>
+    </div>
+  </form>
+</dialog>
+
+<dialog id="dlg-code">
+  <form method="dialog">
+    <h2>Owner setup code</h2>
+    <p id="code-text"></p>
+    <div class="code" id="code-value"></div>
+    <p style="font-size:.86rem">This code is shown once and expires in 72 hours. Any earlier code for this owner stops working.</p>
+    <div class="actions" style="justify-content:flex-end">
+      <button class="btn" type="button" id="copy-code">Copy code</button>
+      <button class="btn btn-ink" value="done">Done</button>
+    </div>
+  </form>
+</dialog>
+
+<script>
+"use strict";
+const CATS = {
+  "Healthcare":        { c:"#17213b", customer:"Patient",  provider:"Doctor",     service:"Consultation" },
+  "Beauty & wellness": { c:"#c46f9a", customer:"Client",   provider:"Stylist",    service:"Treatment" },
+  "Diagnostics":       { c:"#3e74c4", customer:"Patient",  provider:"Technician", service:"Test" },
+  "Automotive":        { c:"#5a6378", customer:"Customer", provider:"Technician", service:"Service job" },
+  "Restaurant":        { c:"#d98a2b", customer:"Guest",    provider:"Host",       service:"Table" },
+  "Retail":            { c:"#2f9b8a", customer:"Customer", provider:"Associate",  service:"Service" },
+  "Other":             { c:"#a3abbb", customer:"Customer", provider:"Provider",   service:"Service" },
+};
+// ponytail: fixed demo list, use Intl.supportedValuesOf("timeZone") in production
+const ZONES = ["Asia/Kolkata","Asia/Dubai","Asia/Singapore","Europe/London","America/New_York","UTC"];
+const TODAY = "2026-12-06";
+
+const orgs = [
+  ["northline-clinic","Northline Clinic","Healthcare","active","2026-12-05","Ananya Rao","active","Pune"],
+  ["meridian-diagnostics","Meridian Diagnostics","Diagnostics","active","2026-12-04","Kabir Mehta","pending","Mumbai"],
+  ["fieldhouse-wellness","Fieldhouse Wellness","Beauty & wellness","active","2026-12-02","Rhea Kapoor","active","Bengaluru"],
+  ["junction-auto","Junction Auto","Automotive","inactive","2026-11-24","Vikram Joshi","active","Pune"],
+  ["juniper-kitchen","Juniper Kitchen","Restaurant","active","2026-11-20","Sana Qureshi","pending","Hyderabad"],
+  ["form-and-finch","Form & Finch","Retail","active","2026-11-12","Arjun Nair","active","Mumbai"],
+  ["lakeside-diagnostics","Lakeside Diagnostics","Diagnostics","active","2026-10-26","Kabir Mehta","active","Pune"],
+  ["parkview-clinic","Parkview Clinic","Healthcare","inactive","2026-10-11","Meera Iyer","active","Chennai"],
+  ["greenway-wellness","Greenway Wellness","Beauty & wellness","active","2026-09-17","Tara Singh","active","Pune"],
+  ["maple-motors","Maple Motors","Automotive","active","2026-08-21","Dev Malhotra","active","Bengaluru"],
+  ["harbour-retail","Harbour Retail","Retail","active","2026-08-03","Isha Bose","active","Mumbai"],
+  ["ridgeline-clinic","Ridgeline Clinic","Healthcare","active","2026-07-14","Neel Shah","active","Chennai"],
+].map(([slug,name,category,status,created,ownerName,ownerState,city]) => ({
+  slug,name,category,status,created,ownerName,ownerState,city,
+  ownerEmail: ownerName.split(" ")[0].toLowerCase() + "@" + slug + ".example",
+  email: "hello@" + slug + ".example", phone:"+91 20 4000 1200", timezone:"Asia/Kolkata",
+  branch:"Main branch", address:"14 Station Road", state:"Maharashtra", postal:"411001", country:"India",
+}));
+// Kabir owns two orgs: shows one user, many memberships
+orgs[6].ownerEmail = orgs[1].ownerEmail;
+
+const app = document.getElementById("app");
+const ui = { q:"", status:"all", setup:"all", draft:{}, toastTimer:0 };
+
+const ENT = {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"};
+const esc = v => String(v ?? "").replace(/[&<>"']/g, c => ENT[c]);
+const slugify = v => v.toLowerCase().replace(/[^a-z0-9]+/g,"-").replace(/^-+|-+$/g,"").slice(0,60);
+const fmtDate = d => new Intl.DateTimeFormat("en-GB",{day:"numeric",month:"short",year:"numeric",timeZone:"UTC"}).format(new Date(d));
+const plural = (n,one,many) => n + " " + (n === 1 ? one : many);
+const statusBadge = o => `<span class="badge ${o.status}">${o.status === "active" ? "Active" : "Inactive"}</span>`;
+const ownerBadge = o => o.ownerState === "pending" ? `<span class="badge pending">Setup pending</span>` : "";
+const find = slug => orgs.find(o => o.slug === slug);
+
+function toast(msg) {
+  const t = document.getElementById("toast");
+  t.textContent = msg; clearTimeout(ui.toastTimer);
+  ui.toastTimer = setTimeout(() => t.textContent = "", 4200);
+}
+
+function ticket(o) {
+  return `<div class="ticket ${o.status === "inactive" ? "off" : ""}" aria-label="${esc(o.name || "New organization")}">
+    <div class="t-main"><div class="t-name">${esc(o.name || "Organization name")}</div>
+      <div class="t-meta">${esc(o.category || "Category")}<br>${esc(o.city || "City")}${o.timezone ? ", " + esc(o.timezone) : ""}</div></div>
+    <div class="t-stub"><b>slug</b><span class="t-code">${esc(o.slug || "your-slug")}</span><b>${o.created ? fmtDate(o.created) : "Today"}</b></div>
+  </div>`;
+}
+
+function shell(page, body) {
+  const nav = (h,label,key) => `<a href="#${h}" ${page === key ? 'aria-current="page"' : ""}>${label}</a>`;
+  return `<header class="bar"><div class="bar-in">
+    <a class="logo" href="#overview"><span class="logo-mark" aria-hidden="true"></span>QMS<small>Platform</small></a>
+    <nav aria-label="Platform">${nav("overview","Overview","overview")}${nav("orgs","Organizations","orgs")}</nav>
+    <div class="me"><span>Signed in as platform admin</span><a href="#login">Sign out</a></div>
+  </div></header><main id="main" tabindex="-1">${body}</main>`;
+}
+
+/* ---------- overview ---------- */
+function overview() {
+  const active = orgs.filter(o => o.status === "active").length;
+  const pending = orgs.filter(o => o.ownerState === "pending");
+  const inactive = orgs.filter(o => o.status === "inactive");
+  const mix = Object.keys(CATS).map(c => [c, orgs.filter(o => o.category === c).length]).filter(([,n]) => n);
+  const attention = [
+    ...pending.map(o => `<li><a href="#orgs/${o.slug}"><strong>${esc(o.ownerName)} hasn't set a password</strong><small>Owner of ${esc(o.name)}</small><span class="badge pending">Setup pending</span></a></li>`),
+    ...inactive.map(o => `<li><a href="#orgs/${o.slug}"><strong>${esc(o.name)} is switched off</strong><small>Staff can't sign in to this organization</small>${statusBadge(o)}</a></li>`),
+  ];
+  const recent = [...orgs].sort((a,b) => b.created.localeCompare(a.created)).slice(0,5);
+  return `<div class="lede-row"><div>
+      <h1 class="lede" tabindex="-1"><span class="n">${orgs.length}</span> organizations, <span class="n">${active}</span> with access.</h1>
+      <p class="lede-sub">${pending.length ? plural(pending.length,"owner is","owners are") + " still waiting to set a password. " : "Every owner has finished setup. "}Queue activity will appear here once the queue engine ships.</p>
+    </div><a class="btn btn-ink" href="#new">Onboard an organization</a></div>
+    <section class="mix" aria-labelledby="mix-h"><h2 id="mix-h">Organizations by business category</h2>
+      <div class="mix-bar" aria-hidden="true">${mix.map(([c,n]) => `<span style="--c:${CATS[c].c};flex:${n}"></span>`).join("")}</div>
+      <ul class="mix-key">${mix.map(([c,n]) => `<li style="--c:${CATS[c].c}">${esc(c)} <b>${n}</b></li>`).join("")}</ul>
+    </section>
+    <div class="cols">
+      <section class="col" aria-labelledby="att-h"><h2 id="att-h">Needs your attention</h2>
+        <ul class="list">${attention.join("") || `<li class="empty">Nothing needs attention. All owners are set up and every organization is on.</li>`}</ul></section>
+      <section class="col" aria-labelledby="rec-h"><h2 id="rec-h">Recently onboarded</h2>
+        <ul class="list">${recent.map(o => `<li><a href="#orgs/${o.slug}"><strong>${esc(o.name)}</strong><small>${esc(o.category)}, ${esc(o.city)}</small><time datetime="${o.created}">${fmtDate(o.created)}</time></a></li>`).join("")}</ul></section>
+    </div>`;
+}
+
+/* ---------- organizations ---------- */
+function matches() {
+  const q = ui.q.trim().toLowerCase();
+  return orgs.filter(o => (!q || o.name.toLowerCase().includes(q) || o.slug.includes(q) || o.ownerEmail.includes(q))
+    && (ui.status === "all" || o.status === ui.status)
+    && (ui.setup === "all" || o.ownerState === ui.setup));
+}
+function rows(sel) {
+  const list = matches();
+  if (!list.length) return `<tr><td colspan="6" class="empty">No organizations match. Clear the search or filters to see all ${orgs.length}.</td></tr>`;
+  return list.map(o => `<tr data-slug="${o.slug}" aria-selected="${o.slug === sel}">
+    <td><a class="name" href="#orgs/${o.slug}">${esc(o.name)}</a><small class="mono">${esc(o.slug)}</small></td>
+    <td class="c-cat">${esc(o.category)}</td>
+    <td>${esc(o.ownerName)} ${ownerBadge(o)}<small>${esc(o.ownerEmail)}</small></td>
+    <td class="c-city">${esc(o.city)}</td>
+    <td class="c-status">${statusBadge(o)}</td>
+    <td class="c-date">${fmtDate(o.created)}</td></tr>`).join("");
+}
+function orgsPage(sel) {
+  const seg = (key,val,label) => `<button type="button" data-seg="${key}" data-val="${val}" aria-pressed="${ui[key] === val}">${label}</button>`;
+  return `<div class="head"><div><h1 tabindex="-1">Organizations</h1><p>Every business on QMS, its owner, and whether staff can sign in.</p></div>
+      <a class="btn btn-ink" href="#new">Onboard an organization</a></div>
+    <div class="filters">
+      <input type="search" id="q" value="${esc(ui.q)}" placeholder="Search name, slug or owner email" aria-label="Search organizations">
+      <div class="seg" role="group" aria-label="Access">${seg("status","all","All")}${seg("status","active","Active")}${seg("status","inactive","Inactive")}</div>
+      <select id="setup" aria-label="Owner setup">
+        <option value="all">Any owner setup</option><option value="pending" ${ui.setup === "pending" ? "selected" : ""}>Setup pending</option><option value="active" ${ui.setup === "active" ? "selected" : ""}>Setup complete</option>
+      </select>
+      <span class="count" id="count">${plural(matches().length,"organization","organizations")}</span>
+    </div>
+    <div class="table" role="region" aria-label="Organizations" tabindex="0"><table>
+      <thead><tr><th>Organization</th><th class="c-cat">Category</th><th>Owner</th><th class="c-city">Branch city</th><th class="c-status">Access</th><th class="c-date">Onboarded</th></tr></thead>
+      <tbody id="rows">${rows(sel)}</tbody></table></div>
+    ${sel ? drawer(find(sel)) : ""}`;
+}
+function drawer(o) {
+  if (!o) return "";
+  const t = CATS[o.category];
+  const others = orgs.filter(x => x !== o && x.ownerEmail === o.ownerEmail);
+  return `<div class="scrim" data-close></div>
+  <aside class="drawer" role="dialog" aria-modal="true" aria-labelledby="dr-h">
+    <div class="drawer-top"><h2 id="dr-h" style="font-size:1.05rem">${esc(o.name)}</h2><a class="btn btn-ghost" href="#orgs" aria-label="Close details">Close</a></div>
+    <div class="drawer-body">
+      ${ticket(o)}
+      ${o.ownerState === "pending" ? `<div class="callout"><strong>${esc(o.ownerName)} hasn't finished owner setup.</strong>
+        <span>If their code was lost or expired, issue a new one and share it privately.</span>
+        <div><button class="btn" data-act="code">Issue new setup code</button></div></div>` : ""}
+      <section class="section"><h3>Access</h3>
+        <p class="muted" style="margin-bottom:12px;font-size:.92rem">${o.status === "active" ? "Staff can sign in and manage branches, services and providers." : "Staff are signed out and can't sign in. Data is kept."}</p>
+        <div class="actions">${o.status === "active"
+          ? `<button class="btn btn-danger" data-act="off">Switch off access</button>`
+          : `<button class="btn btn-ink" data-act="on">Restore access</button>`}</div></section>
+      <section class="section"><h3>Owner</h3><dl>
+        <dt>Name</dt><dd>${esc(o.ownerName)}</dd><dt>Email</dt><dd>${esc(o.ownerEmail)}</dd>
+        <dt>Setup</dt><dd>${o.ownerState === "pending" ? "Waiting for password" : "Complete"}</dd>
+        ${others.length ? `<dt>Also owns</dt><dd>${others.map(x => `<a href="#orgs/${x.slug}">${esc(x.name)}</a>`).join(", ")}</dd>` : ""}
+      </dl></section>
+      <section class="section"><h3>Organization</h3><dl>
+        <dt>Contact</dt><dd>${esc(o.email)}</dd><dt>Phone</dt><dd>${esc(o.phone)}</dd><dt>Timezone</dt><dd>${esc(o.timezone)}</dd>
+        <dt>Staff labels</dt><dd>${t.customer}s, ${t.provider.toLowerCase()}s, ${t.service.toLowerCase()}s</dd>
+      </dl></section>
+      <section class="section"><h3>First branch</h3><dl>
+        <dt>Name</dt><dd>${esc(o.branch)}</dd><dt>Address</dt><dd>${esc([o.address,o.city,o.state,o.postal].filter(Boolean).join(", "))}</dd><dt>Country</dt><dd>${esc(o.country)}</dd>
+      </dl></section>
+    </div></aside>`;
+}
+
+/* ---------- create ---------- */
+function f(label, name, attrs = "", help = "", cls = "") {
+  return `<label class="field ${cls}">${label}<input name="${name}" value="${esc(ui.draft[name] ?? "")}" ${attrs}>${help ? `<small>${help}</small>` : ""}</label>`;
+}
+function sel(label, name, opts, cls = "", ph = "") {
+  return `<label class="field ${cls}">${label}<select name="${name}" required>${ph ? `<option value="">${ph}</option>` : ""}${opts.map(v => `<option ${ui.draft[name] === v ? "selected" : ""}>${esc(v)}</option>`).join("")}</select></label>`;
+}
+function createPage() {
+  const d = ui.draft;
+  d.timezone ??= "Asia/Kolkata"; d.country ??= "India"; d.branch ??= "Main branch";
+  return `<div class="head"><div><h1 tabindex="-1">Onboard an organization</h1><p>Creates the organization, its owner and its first branch together. If any part fails, nothing is saved.</p></div></div>
+  <div class="create">
+    <form id="create" novalidate>
+      <fieldset><legend><span class="step">1 of 3</span>Business</legend><p class="fs-help">How the business appears to its staff. The category sets the words staff see.</p>
+        <div class="grid2">
+          ${f("Business name","name","required maxlength=120 autocomplete=off","","full")}
+          <label class="field full">Slug<div class="slug-wrap"><span>qms.app/</span><input name="slug" value="${esc(d.slug ?? "")}" required maxlength=60 pattern="[a-z0-9]+(-[a-z0-9]+)*" autocomplete=off spellcheck=false></div><small>Lowercase letters, numbers and single hyphens. Can't be changed later.</small></label>
+          ${sel("Business category","category",Object.keys(CATS),"","Choose a category")}
+          ${sel("Timezone","timezone",ZONES)}
+          ${f("Contact email","email","type=email required")}
+          ${f("Contact phone","phone","type=tel required")}
+        </div></fieldset>
+      <fieldset id="owner-fs"><legend><span class="step">2 of 3</span>Owner</legend><p class="fs-help">The person with full control. If they already use QMS, their password and other organizations stay as they are.</p>
+        <div class="grid2">
+          ${f("Owner email","ownerEmail","type=email required autocomplete=off","","full")}
+          <p class="owner-hit full" id="owner-hit"></p>
+          ${f("First name","firstName","maxlength=100","","new-only")}
+          ${f("Last name","lastName","maxlength=100","","new-only")}
+        </div></fieldset>
+      <fieldset><legend><span class="step">3 of 3</span>First branch</legend><p class="fs-help">The first physical location. More branches can be added by the owner.</p>
+        <div class="grid2">
+          ${f("Branch name","branch","required maxlength=120")}
+          ${f("City","city","required maxlength=100")}
+          ${f("Address","address","required maxlength=200","","full")}
+          ${f("State","state","required maxlength=100")}
+          ${f("Postal code","postal","required maxlength=20 inputmode=numeric")}
+          ${f("Country","country","required maxlength=100")}
+        </div></fieldset>
+      <div class="form-end"><p id="form-msg">New owners get a one-time setup code to choose their own password. You'll see it once.</p>
+        <a class="btn btn-ghost" href="#orgs">Cancel</a><button class="btn btn-ink">Create organization</button></div>
+    </form>
+    <aside class="aside" aria-label="Preview"><h2>Preview</h2><div id="pv-ticket">${ticket(d)}</div><div id="pv-terms">${terms(d.category)}</div></aside>
+  </div>`;
+}
+function terms(cat) {
+  const t = CATS[cat];
+  if (!t) return `<div class="terms"><h2>Staff labels</h2><p>Choose a business category to see the words staff will use.</p></div>`;
+  return `<div class="terms"><h2>Staff labels for ${esc(cat.toLowerCase())}</h2><p>The owner can rename these later in settings.</p>
+    <dl><dt>Customer</dt><dd>${t.customer}</dd><dt>Provider</dt><dd>${t.provider}</dd><dt>Service</dt><dd>${t.service}</dd></dl></div>`;
+}
+function ownerLookup(form) {
+  const email = form.ownerEmail.value.trim().toLowerCase();
+  const hit = email && orgs.find(o => o.ownerEmail === email);
+  form.querySelector("#owner-fs").classList.toggle("owner-known", !!hit);
+  form.firstName.required = form.lastName.required = !hit;
+  if (hit) form.querySelector("#owner-hit").textContent = `${hit.ownerName} already has a QMS account. They'll be added as owner and keep their current password.`;
+  return hit;
+}
+
+/* ---------- login ---------- */
+function login() {
+  return `<main id="main" class="login">
+    <section class="login-art"><a class="logo" href="#overview"><span class="logo-mark" aria-hidden="true"></span>QMS</a>
+      <div><h1>Every queue starts with an organization.</h1><p>Onboard businesses, hand owners the keys, and switch access on or off.</p></div>
+      <div class="stack" aria-hidden="true">${ticket(orgs[0])}${ticket(orgs[2])}</div></section>
+    <section class="login-form"><form id="login">
+      <h2>Platform sign in</h2><p class="muted">For QMS staff only. Business owners sign in from their own link.</p>
+      <label class="field">Work email<input type="email" name="email" required value="admin@qms.example" autocomplete="username"></label>
+      <label class="field">Password<input type="password" name="password" required value="preview-only" autocomplete="current-password"></label>
+      <button class="btn btn-ink">Sign in</button>
+      <small class="muted">Design preview. Any details will sign you in.</small>
+    </form></section></main>`;
+}
+
+/* ---------- router ---------- */
+function render(focus) {
+  const h = location.hash.slice(1) || "overview";
+  const [page, arg] = h.split("/");
+  if (page === "login") app.innerHTML = login();
+  else if (page === "new") app.innerHTML = shell("orgs", createPage());
+  else if (page === "orgs") app.innerHTML = shell("orgs", orgsPage(arg && find(arg) ? arg : null));
+  else app.innerHTML = shell("overview", overview());
+  document.title = (page === "orgs" && find(arg) ? find(arg).name + " | " : "") + "QMS Platform Console";
+  if (!focus) return;
+  if (page === "orgs" && arg) return document.querySelector(".drawer-top .btn")?.focus();
+  scrollTo(0,0); document.querySelector("h1, h2")?.focus({preventScroll:true});
+}
+let lastPage = "";
+addEventListener("hashchange", () => {
+  const page = location.hash.slice(1).split("/")[0];
+  if (page !== "new") ui.draft = {};
+  const sameList = page === "orgs" && lastPage === "orgs";
+  lastPage = page;
+  render(true);
+  if (sameList && !location.hash.includes("/")) document.querySelector(`tr[aria-selected]`)?.focus();
+});
+
+/* ---------- events ---------- */
+app.addEventListener("input", e => {
+  const el = e.target;
+  if (el.id === "q") { ui.q = el.value; refreshRows(); return; }
+  const form = el.form;
+  if (form?.id !== "create") return;
+  ui.draft[el.name] = el.value;
+  if (el.name === "name" && !ui.draft.slugTouched) { form.slug.value = ui.draft.slug = slugify(el.value); }
+  if (el.name === "slug") { ui.draft.slugTouched = true; el.setCustomValidity(find(el.value) ? "Another organization already uses this slug." : ""); }
+  if (el.name === "ownerEmail") ownerLookup(form);
+  document.getElementById("pv-ticket").innerHTML = ticket(ui.draft);
+});
+app.addEventListener("change", e => {
+  const el = e.target;
+  if (el.id === "setup") { ui.setup = el.value; refreshRows(); }
+  if (el.form?.id === "create") {
+    ui.draft[el.name] = el.value;
+    document.getElementById("pv-ticket").innerHTML = ticket(ui.draft);
+    if (el.name === "category") document.getElementById("pv-terms").innerHTML = terms(el.value);
+  }
+});
+function refreshRows() {
+  const sel = location.hash.split("/")[1];
+  document.getElementById("rows").innerHTML = rows(sel);
+  document.getElementById("count").textContent = plural(matches().length,"organization","organizations");
+}
+
+app.addEventListener("click", e => {
+  const seg = e.target.closest("[data-seg]");
+  if (seg) { ui[seg.dataset.seg] = seg.dataset.val; seg.parentElement.querySelectorAll("button").forEach(b => b.setAttribute("aria-pressed", b === seg)); refreshRows(); return; }
+  if (e.target.closest("[data-close]")) { location.hash = "orgs"; return; }
+  const row = e.target.closest("tr[data-slug]");
+  if (row && !e.target.closest("a")) { location.hash = "orgs/" + row.dataset.slug; return; }
+  const act = e.target.closest("[data-act]")?.dataset.act;
+  const o = find(location.hash.split("/")[1]);
+  if (!act || !o) return;
+  if (act === "code") return showCode(o, `Share this with ${o.ownerName} privately. They'll use it to choose a password for ${o.name}.`);
+  openStatus(o, act === "off");
+});
+
+app.addEventListener("submit", e => {
+  e.preventDefault();
+  const form = e.target;
+  if (form.id === "login") { location.hash = "overview"; return; }
+  const existing = ownerLookup(form);
+  if (!form.checkValidity()) {
+    const bad = form.querySelector(":invalid");
+    document.getElementById("form-msg").innerHTML = `<strong style="color:var(--rust)">${esc(bad.validationMessage)}</strong> Check “${esc(bad.closest("label").firstChild.textContent.trim())}”.`;
+    bad.focus(); return;
+  }
+  const d = Object.fromEntries(new FormData(form));
+  const o = { ...d, status:"active", created:TODAY,
+    ownerName: existing ? existing.ownerName : `${d.firstName} ${d.lastName}`.trim(),
+    ownerEmail: d.ownerEmail.trim().toLowerCase(), ownerState: existing ? existing.ownerState : "pending" };
+  orgs.unshift(o); ui.draft = {};
+  location.hash = "orgs/" + o.slug;
+  if (existing) toast(`${o.name} created. ${o.ownerName} was added as owner.`);
+  else setTimeout(() => showCode(o, `${o.name} is ready. Share this code with ${o.ownerName} so they can choose a password.`), 60);
+});
+
+/* ---------- dialogs ---------- */
+const dlgStatus = document.getElementById("dlg-status");
+const confirmInput = document.getElementById("confirm-input");
+let statusOrg = null;
+function openStatus(o, off) {
+  statusOrg = o;
+  document.getElementById("status-title").textContent = off ? `Switch off ${o.name}?` : `Restore access to ${o.name}?`;
+  document.getElementById("status-text").textContent = off
+    ? "All staff will be signed out and can't sign in until access is restored. Branches, services and staff records are kept."
+    : "Staff with active memberships will be able to sign in again.";
+  document.getElementById("confirm-field").hidden = !off;
+  confirmInput.value = ""; confirmInput.placeholder = o.slug;
+  const go = document.getElementById("status-go");
+  go.textContent = off ? "Switch off access" : "Restore access";
+  go.className = "btn " + (off ? "btn-danger" : "btn-ink");
+  go.disabled = off;
+  dlgStatus.returnValue = ""; dlgStatus.showModal();
+  (off ? confirmInput : go).focus();
+}
+confirmInput.addEventListener("input", () => document.getElementById("status-go").disabled = confirmInput.value.trim() !== statusOrg.slug);
+dlgStatus.addEventListener("close", () => {
+  if (dlgStatus.returnValue !== "confirm" || !statusOrg) return;
+  statusOrg.status = statusOrg.status === "active" ? "inactive" : "active";
+  render(); toast(statusOrg.status === "active" ? `Access restored for ${statusOrg.name}.` : `${statusOrg.name} switched off. Staff are signed out.`);
+  document.querySelector("[data-act]")?.focus();
+});
+
+const dlgCode = document.getElementById("dlg-code");
+function showCode(o, text) {
+  const raw = Array.from(crypto.getRandomValues(new Uint8Array(8)), b => "ABCDEFGHJKMNPQRSTUVWXYZ23456789"[b % 31]).join("");
+  document.getElementById("code-text").textContent = text;
+  document.getElementById("code-value").textContent = raw.slice(0,4) + "-" + raw.slice(4);
+  document.getElementById("copy-code").textContent = "Copy code";
+  dlgCode.showModal();
+}
+document.getElementById("copy-code").addEventListener("click", async e => {
+  try { await navigator.clipboard.writeText(document.getElementById("code-value").textContent); e.target.textContent = "Copied"; }
+  catch { e.target.textContent = "Select the code to copy"; }
+});
+dlgCode.addEventListener("close", () => { if (dlgCode.returnValue === "done") toast("Setup code issued. Earlier codes no longer work."); });
+
+addEventListener("keydown", e => {
+  if (e.key === "Escape" && document.querySelector(".drawer") && !document.querySelector("dialog[open]")) location.hash = "orgs";
+});
+
+lastPage = (location.hash.slice(1) || "overview").split("/")[0];
+render();
+</script>
+</body>
+</html>

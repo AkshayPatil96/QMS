@@ -1,0 +1,844 @@
+<!DOCTYPE html><html lang="en"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Live Queue Management — QMS</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config">/** @type {import('tailwindcss').Config} */
+globalThis.tailwind = globalThis.tailwind || {};
+globalThis.tailwind.config = {
+  darkMode: 'class',
+  theme: {
+    extend: {
+      colors: {
+        'success': '#16A34A',
+        'on-success': '#272727',
+        'success-container': '#DCFCE7',
+        'on-success-container': '#14532D',
+        'warning': '#D97706',
+        'on-warning': '#2A2A2A',
+        'warning-container': '#FEF3C7',
+        'on-warning-container': '#78350F',
+        'info': '#2563EB',
+        'on-info': '#FFFFFF',
+        'info-container': '#DBEAFE',
+        'on-info-container': '#1E3A8A',
+        'in-service': '#7C3AED',
+        'on-in-service': '#FFFFFF',
+        'in-service-container': '#EDE9FE',
+        'on-in-service-container': '#4C1D95',
+        'no-show': '#EA580C',
+        'on-no-show': '#212121',
+        'no-show-container': '#FFEDD5',
+        'on-no-show-container': '#7C2D12',
+        'light-primary': '#3525CD',
+        'light-on-primary': '#FFFFFF',
+        'light-primary-container': '#E2DFFF',
+        'light-on-primary-container': '#1D00A5',
+        'light-secondary': '#58579B',
+        'light-on-secondary': '#FFFFFF',
+        'light-secondary-container': '#F2EFFF',
+        'light-on-secondary-container': '#140F54',
+        'light-error': '#BA1A1A',
+        'light-on-error': '#FFFFFF',
+        'light-error-container': '#FFDAD6',
+        'light-on-error-container': '#93000A',
+        'light-background': '#F8FAFC',
+        'light-on-background': '#0F172A',
+        'light-surface': '#FFFFFF',
+        'light-surface-dim': '#F1F5F9',
+        'light-surface-bright': '#FFFFFF',
+        'light-surface-container-lowest': '#FFFFFF',
+        'light-surface-container-low': '#F8FAFC',
+        'light-surface-container': '#F1F5F9',
+        'light-surface-container-high': '#E2E8F0',
+        'light-surface-container-highest': '#CBD5E1',
+        'light-on-surface': '#0F172A',
+        'light-surface-variant': '#F1F5F9',
+        'light-on-surface-variant': '#475569',
+        'light-outline': '#64748B',
+        'light-outline-variant': '#E2E8F0',
+        'light-inverse-surface': '#0F172A',
+        'light-inverse-on-surface': '#F8FAFC',
+        'light-inverse-primary': '#C3C0FF',
+        'dark-primary': '#C3C0FF',
+        'dark-on-primary': '#1D00A5',
+        'dark-primary-container': '#4F46E5',
+        'dark-on-primary-container': '#E2DFFF',
+        'dark-secondary': '#C3C0FF',
+        'dark-on-secondary': '#2A276A',
+        'dark-secondary-container': '#413F82',
+        'dark-on-secondary-container': '#E2DFFF',
+        'dark-error': '#FFB4AB',
+        'dark-on-error': '#690005',
+        'dark-error-container': '#93000A',
+        'dark-on-error-container': '#FFDAD6',
+        'dark-background': '#0F1117',
+        'dark-on-background': '#F1F5F9',
+        'dark-surface': '#161922',
+        'dark-surface-dim': '#0F1117',
+        'dark-surface-bright': '#262B38',
+        'dark-surface-container-lowest': '#0B0D13',
+        'dark-surface-container-low': '#161922',
+        'dark-surface-container': '#1E222E',
+        'dark-surface-container-high': '#282D3D',
+        'dark-surface-container-highest': '#33394D',
+        'dark-on-surface': '#F1F5F9',
+        'dark-surface-variant': '#1E222E',
+        'dark-on-surface-variant': '#94A3B8',
+        'dark-outline': '#64748B',
+        'dark-outline-variant': '#282D3D',
+        'dark-inverse-surface': '#F1F5F9',
+        'dark-inverse-on-surface': '#0F172A',
+        'dark-inverse-primary': '#4F46E5',
+      },
+      borderRadius: {
+        'sm': '4px',
+        'DEFAULT': '6px',
+        'md': '8px',
+        'lg': '12px',
+        'xl': '16px',
+        'full': '9999px',
+      },
+      spacing: {
+        'xs': '4px',
+        'sm': '8px',
+        'md': '16px',
+        'lg': '24px',
+        'xl': '32px',
+        '2xl': '48px',
+        'page-margin': '24px',
+      },
+      fontFamily: {
+        'display': ['"Inter"', 'sans-serif'],
+        'token': ['"Geist Mono"', 'sans-serif'],
+        'headline': ['"Inter"', 'sans-serif'],
+        'title': ['"Inter"', 'sans-serif'],
+        'body': ['"Inter"', 'sans-serif'],
+        'label': ['"Inter"', 'sans-serif'],
+        'mono': ['"Geist Mono"', 'monospace'],
+      },
+      fontSize: {
+        'display-lg': ['48px', { lineHeight: '56px', letterSpacing: '-0.75px', fontWeight: '700' }],
+        'display-lg-mobile': ['32px', { lineHeight: '38px', letterSpacing: '-0.5px', fontWeight: '700' }],
+        'token-lg': ['44px', { lineHeight: '48px', letterSpacing: '-0.5px', fontWeight: '700' }],
+        'token-lg-mobile': ['32px', { lineHeight: '36px', letterSpacing: '-0.25px', fontWeight: '700' }],
+        'headline-lg': ['36px', { lineHeight: '42px', letterSpacing: '-0.5px', fontWeight: '600' }],
+        'headline-lg-mobile': ['28px', { lineHeight: '34px', letterSpacing: '-0.25px', fontWeight: '600' }],
+        'headline-md': ['24px', { lineHeight: '32px', letterSpacing: '-0.25px', fontWeight: '600' }],
+        'title-lg': ['18px', { lineHeight: '26px', letterSpacing: '-0.1px', fontWeight: '600' }],
+        'title-md': ['15px', { lineHeight: '22px', letterSpacing: '0px', fontWeight: '600' }],
+        'body-md': ['14px', { lineHeight: '20px', letterSpacing: '0px', fontWeight: '400' }],
+        'body-sm': ['13px', { lineHeight: '18px', letterSpacing: '0px', fontWeight: '400' }],
+        'label-lg': ['14px', { lineHeight: '20px', letterSpacing: '0px', fontWeight: '500' }],
+        'label-md': ['12px', { lineHeight: '16px', letterSpacing: '0.1px', fontWeight: '500' }],
+        'label-sm': ['11px', { lineHeight: '16px', letterSpacing: '0.2px', fontWeight: '500' }],
+        'mono-md': ['14px', { lineHeight: '20px', letterSpacing: '0px', fontWeight: '600' }],
+        'mono-sm': ['12px', { lineHeight: '16px', letterSpacing: '0px', fontWeight: '500' }],
+      },
+      transitionDuration: {
+        'state-change': '100ms',
+        'surface-enter': '200ms',
+        'surface-exit': '150ms',
+      },
+      transitionDelay: {
+        'state-change': '0ms',
+        'surface-enter': '0ms',
+        'surface-exit': '0ms',
+      },
+      transitionTimingFunction: {
+        'state-change': 'ease-out',
+        'surface-enter': 'cubic-bezier(0.2, 0, 0, 1)',
+        'surface-exit': 'cubic-bezier(0.3, 0, 1, 1)',
+      },
+    },
+  },
+};
+if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
+</script>
+  <link href="https://fonts.googleapis.com/css2?family=Geist+Mono:wght@500;600;700&amp;family=Inter:wght@400;500;600;700&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=block" rel="stylesheet">
+  <style>
+    .material-symbols-outlined {
+      display: inline-block;
+      width: 1em;
+      height: 1em;
+      line-height: 1 !important;
+      box-sizing: content-box;
+      overflow: hidden;
+      white-space: nowrap;
+      direction: ltr;
+      vertical-align: middle;
+    }
+  </style>
+</head>
+<body class="bg-light-background dark:bg-dark-background text-light-on-background dark:text-dark-on-background font-body text-body-md antialiased">
+  <div class="min-h-[1024px] flex flex-col lg:flex-row" data-stitch-vh="min-h-[1024px]===min-h-screen">
+
+    <!-- Mobile Sidebar Backdrop -->
+    <div id="sidebar-backdrop" class="fixed inset-0 bg-light-inverse-surface/40 z-30 hidden lg:hidden" onclick="toggleSidebar(false)"></div>
+
+    <!-- Desktop & Mobile Sidebar -->
+    <aside id="app-sidebar" class="fixed inset-y-0 left-0 z-40 w-[248px] -translate-x-full lg:translate-x-0 lg:static lg:shrink-0 min-h-[1024px] bg-light-surface dark:bg-dark-surface border-r border-light-outline-variant dark:border-dark-outline-variant flex flex-col transition-transform duration-surface-enter ease-surface-enter" data-stitch-vh="min-h-[1024px]===min-h-screen">
+      <!-- Brand Header -->
+      <div class="px-md py-md border-b border-light-outline-variant dark:border-dark-outline-variant flex items-center justify-between gap-sm">
+        <div class="flex items-center gap-sm">
+          <div class="w-8 h-8 rounded bg-light-primary dark:bg-dark-primary text-light-on-primary dark:text-dark-on-primary flex items-center justify-center font-headline text-title-md">
+            <span data-design-text-token="title-md">Q</span>
+          </div>
+          <span class="font-headline text-title-lg text-light-on-surface dark:text-dark-on-surface" data-design-text-token="title-lg">QMS</span>
+        </div>
+        <button type="button" class="lg:hidden p-xs rounded text-light-on-surface-variant dark:text-dark-on-surface-variant hover:bg-light-surface-container dark:hover:bg-dark-surface-container" aria-label="Close navigation" onclick="toggleSidebar(false)">
+          <span class="material-symbols-outlined text-[20px]" aria-hidden="true">close</span>
+        </button>
+      </div>
+
+      <!-- Organization & Branch Switchers -->
+      <div class="p-md border-b border-light-outline-variant dark:border-dark-outline-variant flex flex-col gap-sm">
+        <div class="flex flex-col gap-xs">
+          <span class="font-label text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant" data-design-text-token="label-sm">Organization</span>
+          <button type="button" class="w-full px-sm py-xs rounded bg-light-surface-container-low dark:bg-dark-surface-container-low border border-light-outline-variant dark:border-dark-outline-variant flex items-center justify-between gap-sm text-left hover:bg-light-surface-container dark:hover:bg-dark-surface-container">
+            <span class="font-label text-label-md text-light-on-surface dark:text-dark-on-surface truncate" data-design-text-token="label-md">City Care Clinic</span>
+            <span class="material-symbols-outlined text-[16px] text-light-on-surface-variant dark:text-dark-on-surface-variant shrink-0" aria-hidden="true">unfold_more</span>
+          </button>
+        </div>
+        <div class="flex flex-col gap-xs">
+          <span class="font-label text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant" data-design-text-token="label-sm">Branch</span>
+          <button type="button" class="w-full px-sm py-xs rounded bg-light-surface-container-low dark:bg-dark-surface-container-low border border-light-outline-variant dark:border-dark-outline-variant flex items-center justify-between gap-sm text-left hover:bg-light-surface-container dark:hover:bg-dark-surface-container">
+            <span class="font-label text-label-md text-light-on-surface dark:text-dark-on-surface truncate" data-design-text-token="label-md">Main Branch</span>
+            <span class="material-symbols-outlined text-[16px] text-light-on-surface-variant dark:text-dark-on-surface-variant shrink-0" aria-hidden="true">expand_more</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- Primary Navigation -->
+      <nav aria-label="Main navigation" class="flex-1 p-sm flex flex-col gap-xs overflow-y-auto">
+        <a href="#overview" class="flex items-center gap-sm px-sm py-sm rounded text-light-on-surface-variant dark:text-dark-on-surface-variant hover:bg-light-surface-container dark:hover:bg-dark-surface-container hover:text-light-on-surface dark:hover:text-dark-on-surface font-label text-label-lg">
+          <span class="material-symbols-outlined text-[18px]" aria-hidden="true">dashboard</span>
+          <span data-design-text-token="label-lg">Overview</span>
+        </a>
+        <a href="#live-queue" aria-current="page" class="flex items-center justify-between gap-sm px-sm py-sm rounded bg-light-primary-container dark:bg-dark-primary-container text-light-on-primary-container dark:text-dark-on-primary-container font-label text-label-lg">
+          <span class="flex items-center gap-sm">
+            <span class="material-symbols-outlined text-[18px]" aria-hidden="true">queue</span>
+            <span data-design-text-token="label-lg">Live Queue</span>
+          </span>
+          <span class="px-xs py-xs rounded-sm bg-light-primary dark:bg-dark-primary text-light-on-primary dark:text-dark-on-primary font-mono text-mono-sm tabular-nums" data-design-text-token="mono-sm">8</span>
+        </a>
+        <a href="#tokens" class="flex items-center gap-sm px-sm py-sm rounded text-light-on-surface-variant dark:text-dark-on-surface-variant hover:bg-light-surface-container dark:hover:bg-dark-surface-container hover:text-light-on-surface dark:hover:text-dark-on-surface font-label text-label-lg">
+          <span class="material-symbols-outlined text-[18px]" aria-hidden="true">confirmation_number</span>
+          <span data-design-text-token="label-lg">Tokens</span>
+        </a>
+        <a href="#services" class="flex items-center gap-sm px-sm py-sm rounded text-light-on-surface-variant dark:text-dark-on-surface-variant hover:bg-light-surface-container dark:hover:bg-dark-surface-container hover:text-light-on-surface dark:hover:text-dark-on-surface font-label text-label-lg">
+          <span class="material-symbols-outlined text-[18px]" aria-hidden="true">category</span>
+          <span data-design-text-token="label-lg">Services</span>
+        </a>
+        <a href="#providers" class="flex items-center gap-sm px-sm py-sm rounded text-light-on-surface-variant dark:text-dark-on-surface-variant hover:bg-light-surface-container dark:hover:bg-dark-surface-container hover:text-light-on-surface dark:hover:text-dark-on-surface font-label text-label-lg">
+          <span class="material-symbols-outlined text-[18px]" aria-hidden="true">stethoscope</span>
+          <span data-design-text-token="label-lg">Doctors</span>
+        </a>
+        <a href="#branches" class="flex items-center gap-sm px-sm py-sm rounded text-light-on-surface-variant dark:text-dark-on-surface-variant hover:bg-light-surface-container dark:hover:bg-dark-surface-container hover:text-light-on-surface dark:hover:text-dark-on-surface font-label text-label-lg">
+          <span class="material-symbols-outlined text-[18px]" aria-hidden="true">storefront</span>
+          <span data-design-text-token="label-lg">Branches</span>
+        </a>
+        <a href="#staff" class="flex items-center gap-sm px-sm py-sm rounded text-light-on-surface-variant dark:text-dark-on-surface-variant hover:bg-light-surface-container dark:hover:bg-dark-surface-container hover:text-light-on-surface dark:hover:text-dark-on-surface font-label text-label-lg">
+          <span class="material-symbols-outlined text-[18px]" aria-hidden="true">badge</span>
+          <span data-design-text-token="label-lg">Staff</span>
+        </a>
+        <a href="#notifications" class="flex items-center gap-sm px-sm py-sm rounded text-light-on-surface-variant dark:text-dark-on-surface-variant hover:bg-light-surface-container dark:hover:bg-dark-surface-container hover:text-light-on-surface dark:hover:text-dark-on-surface font-label text-label-lg">
+          <span class="material-symbols-outlined text-[18px]" aria-hidden="true">chat</span>
+          <span data-design-text-token="label-lg">Notifications</span>
+        </a>
+        <a href="#displays" class="flex items-center gap-sm px-sm py-sm rounded text-light-on-surface-variant dark:text-dark-on-surface-variant hover:bg-light-surface-container dark:hover:bg-dark-surface-container hover:text-light-on-surface dark:hover:text-dark-on-surface font-label text-label-lg">
+          <span class="material-symbols-outlined text-[18px]" aria-hidden="true">tv</span>
+          <span data-design-text-token="label-lg">Display Screens</span>
+        </a>
+        <a href="#analytics" class="flex items-center gap-sm px-sm py-sm rounded text-light-on-surface-variant dark:text-dark-on-surface-variant hover:bg-light-surface-container dark:hover:bg-dark-surface-container hover:text-light-on-surface dark:hover:text-dark-on-surface font-label text-label-lg">
+          <span class="material-symbols-outlined text-[18px]" aria-hidden="true">bar_chart</span>
+          <span data-design-text-token="label-lg">Analytics</span>
+        </a>
+        <a href="#settings" class="flex items-center gap-sm px-sm py-sm rounded text-light-on-surface-variant dark:text-dark-on-surface-variant hover:bg-light-surface-container dark:hover:bg-dark-surface-container hover:text-light-on-surface dark:hover:text-dark-on-surface font-label text-label-lg">
+          <span class="material-symbols-outlined text-[18px]" aria-hidden="true">settings</span>
+          <span data-design-text-token="label-lg">Settings</span>
+        </a>
+
+        <!-- Future / Optional Modules -->
+        <div class="mt-md pt-md border-t border-light-outline-variant dark:border-dark-outline-variant flex flex-col gap-xs">
+          <span class="px-sm font-label text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant" data-design-text-token="label-sm">Upcoming</span>
+          <a href="#appointments" class="flex items-center justify-between gap-sm px-sm py-xs rounded text-light-on-surface-variant dark:text-dark-on-surface-variant hover:bg-light-surface-container dark:hover:bg-dark-surface-container font-label text-label-md">
+            <span class="flex items-center gap-sm">
+              <span class="material-symbols-outlined text-[16px]" aria-hidden="true">calendar_month</span>
+              <span data-design-text-token="label-md">Appointments</span>
+            </span>
+            <span class="font-label text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant" data-design-text-token="label-sm">Soon</span>
+          </a>
+          <a href="#billing" class="flex items-center justify-between gap-sm px-sm py-xs rounded text-light-on-surface-variant dark:text-dark-on-surface-variant hover:bg-light-surface-container dark:hover:bg-dark-surface-container font-label text-label-md">
+            <span class="flex items-center gap-sm">
+              <span class="material-symbols-outlined text-[16px]" aria-hidden="true">credit_card</span>
+              <span data-design-text-token="label-md">Billing</span>
+            </span>
+            <span class="font-label text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant" data-design-text-token="label-sm">Soon</span>
+          </a>
+        </div>
+      </nav>
+    </aside>
+
+    <!-- Main Content Shell -->
+    <div class="flex-1 flex flex-col min-w-0">
+
+      <!-- Top Navigation Bar -->
+      <header class="bg-light-surface dark:bg-dark-surface border-b border-light-outline-variant dark:border-dark-outline-variant px-md lg:px-lg py-sm flex items-center justify-between gap-md sticky top-0 z-20">
+        <div class="flex items-center gap-sm min-w-0">
+          <button type="button" class="lg:hidden p-xs rounded border border-light-outline-variant dark:border-dark-outline-variant text-light-on-surface dark:text-dark-on-surface" aria-label="Open navigation" onclick="toggleSidebar(true)">
+            <span class="material-symbols-outlined text-[20px]" aria-hidden="true">menu</span>
+          </button>
+          <nav aria-label="Breadcrumb" class="flex items-center gap-xs text-light-on-surface-variant dark:text-dark-on-surface-variant truncate">
+            <span class="hidden sm:inline font-body text-body-sm" data-design-text-token="body-sm">City Care Clinic</span>
+            <span class="hidden sm:inline font-body text-body-sm" aria-hidden="true">/</span>
+            <span class="hidden md:inline font-body text-body-sm" data-design-text-token="body-sm">Main Branch</span>
+            <span class="hidden md:inline font-body text-body-sm" aria-hidden="true">/</span>
+            <span class="font-label text-label-lg text-light-on-surface dark:text-dark-on-surface" data-design-text-token="label-lg">Live Queue</span>
+          </nav>
+        </div>
+
+        <div class="flex items-center gap-sm shrink-0">
+          <span class="hidden md:inline font-body text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant tabular-nums" data-design-text-token="body-sm">Sat, 05 Dec · 10:46 AM</span>
+          <span class="inline-flex items-center gap-xs px-sm py-xs rounded bg-success-container text-on-success-container font-label text-label-md" data-component-id="badge-queue-open" data-component-type="badge" data-component-variant="success" role="status">
+            <span class="w-2 h-2 rounded-full bg-success" aria-hidden="true"></span>
+            <span data-design-text-token="label-md">Queue open</span>
+          </span>
+          <button type="button" onclick="toggleTheme()" aria-label="Toggle dark mode" class="inline-flex items-center justify-center w-9 h-9 rounded bg-light-surface dark:bg-dark-surface text-light-on-surface-variant dark:text-dark-on-surface-variant border border-light-outline-variant dark:border-dark-outline-variant hover:bg-light-surface-container dark:hover:bg-dark-surface-container cursor-pointer">
+            <span id="theme-icon" class="material-symbols-outlined text-[18px]" aria-hidden="true">dark_mode</span>
+          </button>
+          <button type="button" aria-label="Notifications" class="inline-flex items-center justify-center w-9 h-9 rounded bg-light-surface dark:bg-dark-surface text-light-on-surface-variant dark:text-dark-on-surface-variant border border-light-outline-variant dark:border-dark-outline-variant hover:bg-light-surface-container dark:hover:bg-dark-surface-container cursor-pointer relative">
+            <span class="material-symbols-outlined text-[18px]" aria-hidden="true">notifications</span>
+            <span class="absolute top-1.5 right-1.5 w-2 h-2 rounded-full bg-light-primary dark:bg-dark-primary" aria-hidden="true"></span>
+          </button>
+          <button type="button" class="flex items-center gap-sm pl-xs pr-sm py-xs rounded border border-light-outline-variant dark:border-dark-outline-variant bg-light-surface dark:bg-dark-surface hover:bg-light-surface-container dark:hover:bg-dark-surface-container cursor-pointer">
+            <span class="w-7 h-7 rounded bg-light-primary-container dark:bg-dark-primary-container text-light-on-primary-container dark:text-dark-on-primary-container flex items-center justify-center font-label text-label-md" data-design-text-token="label-md">MS</span>
+            <span class="hidden sm:inline font-label text-label-md text-light-on-surface dark:text-dark-on-surface" data-design-text-token="label-md">Meera S.</span>
+          </button>
+        </div>
+      </header>
+
+      <!-- Workspace Content -->
+      <main class="flex-1 p-md lg:p-lg max-w-[1440px] w-full mx-auto flex flex-col gap-lg">
+
+        <!-- Queue Header & Controls -->
+        <section class="flex flex-col xl:flex-row xl:items-center justify-between gap-md">
+          <div class="flex flex-col gap-xs">
+            <div class="flex flex-wrap items-center gap-sm">
+              <h1 class="font-headline text-headline-md text-light-on-surface dark:text-dark-on-surface" data-design-text-token="headline-md">General &amp; Dental OPD Queue</h1>
+              <span class="px-sm py-xs rounded bg-light-surface-container dark:bg-dark-surface-container text-light-on-surface-variant dark:text-dark-on-surface-variant font-mono text-mono-sm" data-design-text-token="mono-sm">Morning Session · 09:00–13:30</span>
+            </div>
+            <div class="flex flex-wrap items-center gap-sm pt-xs">
+              <select aria-label="Filter by service" class="px-sm py-xs rounded border border-light-outline-variant dark:border-dark-outline-variant bg-light-surface dark:bg-dark-surface text-light-on-surface dark:text-dark-on-surface font-label text-label-md focus:border-light-primary focus:ring-1 focus:ring-light-primary">
+                <option>All services (3)</option>
+                <option>General Consultation</option>
+                <option>Dental Consultation</option>
+                <option>Follow-up Consultation</option>
+              </select>
+              <select aria-label="Filter by provider" class="px-sm py-xs rounded border border-light-outline-variant dark:border-dark-outline-variant bg-light-surface dark:bg-dark-surface text-light-on-surface dark:text-dark-on-surface font-label text-label-md focus:border-light-primary focus:ring-1 focus:ring-light-primary">
+                <option>Dr. Amit Sharma — General Physician</option>
+                <option>Dr. Neha Patil — Dentist</option>
+                <option>Dr. Rohan Mehta — Consultant</option>
+                <option>All doctors</option>
+              </select>
+            </div>
+          </div>
+
+          <!-- Operational Toolbar -->
+          <div class="flex flex-wrap items-center gap-sm">
+            <button data-component-id="button-with-icon" data-component-type="button" data-component-variant="with-icon" type="button" onclick="openWalkInDrawer()" class="inline-flex items-center justify-center gap-sm px-md py-sm rounded bg-light-primary dark:bg-dark-primary text-light-on-primary dark:text-dark-on-primary font-label text-label-lg hover:opacity-95 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-light-primary cursor-pointer">
+              <span class="material-symbols-outlined text-[18px]" aria-hidden="true">person_add</span>
+              <span data-design-text-token="label-lg">Add walk-in</span>
+            </button>
+            <button data-component-id="button-secondary" data-component-type="button" data-component-variant="secondary" type="button" class="inline-flex items-center justify-center gap-sm px-md py-sm rounded bg-light-surface dark:bg-dark-surface text-light-on-surface dark:text-dark-on-surface border border-light-outline-variant dark:border-dark-outline-variant font-label text-label-lg hover:bg-light-surface-container dark:hover:bg-dark-surface-container cursor-pointer">
+              <span class="material-symbols-outlined text-[18px]" aria-hidden="true">pause_circle</span>
+              <span data-design-text-token="label-lg">Pause queue</span>
+            </button>
+            <button data-component-id="button-with-icon-secondary" data-component-type="button" data-component-variant="secondary" type="button" class="inline-flex items-center justify-center gap-sm px-md py-sm rounded bg-light-surface dark:bg-dark-surface text-light-on-surface dark:text-dark-on-surface border border-light-outline-variant dark:border-dark-outline-variant font-label text-label-lg hover:bg-light-surface-container dark:hover:bg-dark-surface-container cursor-pointer">
+              <span class="material-symbols-outlined text-[18px]" aria-hidden="true">tv</span>
+              <span data-design-text-token="label-lg">TV display</span>
+            </button>
+            <button data-component-id="button-icon" data-component-type="button" data-component-variant="icon" type="button" aria-label="Queue settings" class="inline-flex items-center justify-center w-9 h-9 rounded bg-light-surface dark:bg-dark-surface text-light-on-surface-variant dark:text-dark-on-surface-variant border border-light-outline-variant dark:border-dark-outline-variant hover:bg-light-surface-container dark:hover:bg-dark-surface-container cursor-pointer">
+              <span class="material-symbols-outlined text-[18px]" aria-hidden="true">tune</span>
+            </button>
+          </div>
+        </section>
+
+        <!-- Primary Operational Split: Currently Serving + Next Up / Summary -->
+        <section class="grid grid-cols-1 lg:grid-cols-12 gap-md items-stretch">
+
+          <!-- Currently Serving Panel (7 cols) -->
+          <article data-component-id="card-action" data-component-type="card" data-component-variant="action" class="lg:col-span-7 bg-light-surface dark:bg-dark-surface border border-light-outline-variant dark:border-dark-outline-variant rounded-md p-lg flex flex-col justify-between gap-md">
+            <div class="flex flex-col sm:flex-row sm:items-start justify-between gap-md">
+              <div class="flex items-start gap-lg">
+                <div class="flex flex-col gap-xs">
+                  <span class="font-label text-label-md text-light-on-surface-variant dark:text-dark-on-surface-variant" data-design-text-token="label-md">Currently serving</span>
+                  <div class="font-token text-token-lg text-light-on-surface dark:text-dark-on-surface tabular-nums" data-design-text-token="token-lg">A-019</div>
+                </div>
+                <div class="flex flex-col gap-xs pt-xs">
+                  <div class="flex items-center gap-sm flex-wrap">
+                    <h2 class="font-title text-title-lg text-light-on-surface dark:text-dark-on-surface" data-design-text-token="title-lg">Priya Deshmukh</h2>
+                    <span class="inline-flex items-center gap-xs px-sm py-xs rounded bg-success-container text-on-success-container font-label text-label-md" data-design-text-token="label-md">
+                      <span class="material-symbols-outlined text-[14px]" aria-hidden="true">verified</span>
+                      Checked in
+                    </span>
+                  </div>
+                  <p class="font-body text-body-md text-light-on-surface-variant dark:text-dark-on-surface-variant" data-design-text-token="body-md">General Consultation · Dr. Amit Sharma</p>
+                  <p class="font-mono text-mono-sm text-light-on-surface-variant dark:text-dark-on-surface-variant tabular-nums" data-design-text-token="mono-sm">Started 10:42 AM · 04:18 elapsed</p>
+                </div>
+              </div>
+              <span data-component-id="badge-status-in-service" data-component-type="badge" data-component-variant="status" role="status" class="inline-flex items-center gap-xs px-sm py-xs rounded bg-in-service-container text-on-in-service-container font-label text-label-md self-start shrink-0">
+                <span class="material-symbols-outlined text-[14px]" aria-hidden="true">play_circle</span>
+                <span data-design-text-token="label-md">In service</span>
+              </span>
+            </div>
+
+            <!-- 1-Click Receptionist Actions -->
+            <footer class="pt-md border-t border-light-outline-variant dark:border-dark-outline-variant flex flex-wrap items-center gap-sm">
+              <button data-component-id="button-primary" data-component-type="button" data-component-variant="primary" type="button" class="inline-flex items-center justify-center gap-sm px-md py-sm rounded bg-light-primary dark:bg-dark-primary text-light-on-primary dark:text-dark-on-primary font-label text-label-lg hover:opacity-95 cursor-pointer">
+                <span class="material-symbols-outlined text-[18px]" aria-hidden="true">campaign</span>
+                <span data-design-text-token="label-lg">Call next (A-020)</span>
+              </button>
+              <button type="button" class="inline-flex items-center justify-center gap-sm px-md py-sm rounded bg-success text-on-success font-label text-label-lg hover:opacity-95 cursor-pointer">
+                <span class="material-symbols-outlined text-[18px]" aria-hidden="true">check_circle</span>
+                <span data-design-text-token="label-lg">Complete service</span>
+              </button>
+              <button type="button" class="inline-flex items-center justify-center gap-sm px-md py-sm rounded bg-light-surface dark:bg-dark-surface text-light-on-surface dark:text-dark-on-surface border border-light-outline-variant dark:border-dark-outline-variant font-label text-label-lg hover:bg-light-surface-container dark:hover:bg-dark-surface-container cursor-pointer">
+                <span class="material-symbols-outlined text-[18px]" aria-hidden="true">replay</span>
+                <span data-design-text-token="label-lg">Recall</span>
+              </button>
+              <button type="button" class="inline-flex items-center justify-center gap-sm px-md py-sm rounded bg-light-surface dark:bg-dark-surface text-light-on-surface-variant dark:text-dark-on-surface-variant border border-light-outline-variant dark:border-dark-outline-variant font-label text-label-lg hover:bg-light-surface-container dark:hover:bg-dark-surface-container cursor-pointer">
+                <span class="material-symbols-outlined text-[18px]" aria-hidden="true">skip_next</span>
+                <span data-design-text-token="label-lg">Skip</span>
+              </button>
+            </footer>
+          </article>
+
+          <!-- Next Up & Quick Queue Stats (5 cols) -->
+          <div class="lg:col-span-5 grid grid-cols-1 sm:grid-cols-2 gap-md">
+            <article data-component-id="card-elevated" data-component-type="card" data-component-variant="elevated" class="sm:col-span-2 bg-light-surface dark:bg-dark-surface border border-light-outline-variant dark:border-dark-outline-variant rounded-md p-md flex items-center justify-between gap-md">
+              <div class="flex flex-col gap-xs">
+                <span class="font-label text-label-md text-light-on-surface-variant dark:text-dark-on-surface-variant" data-design-text-token="label-md">Next in queue</span>
+                <div class="flex items-baseline gap-sm">
+                  <span class="font-mono text-headline-md text-light-primary dark:text-dark-primary tabular-nums" data-design-text-token="headline-md">A-020</span>
+                  <span class="font-title text-title-md text-light-on-surface dark:text-dark-on-surface" data-design-text-token="title-md">Ananya Iyer</span>
+                </div>
+                <span class="font-body text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant" data-design-text-token="body-sm">General Consultation · Checked in · QR booking</span>
+              </div>
+              <button type="button" class="inline-flex items-center gap-xs px-sm py-xs rounded bg-light-primary-container dark:bg-dark-primary-container text-light-on-primary-container dark:text-dark-on-primary-container font-label text-label-md cursor-pointer shrink-0">
+                <span class="material-symbols-outlined text-[16px]" aria-hidden="true">play_arrow</span>
+                <span data-design-text-token="label-md">Start</span>
+              </button>
+            </article>
+
+            <article data-component-id="card-elevated-waiting" data-component-type="card" data-component-variant="elevated" class="bg-light-surface dark:bg-dark-surface border border-light-outline-variant dark:border-dark-outline-variant rounded-md p-md flex flex-col justify-between gap-xs">
+              <span class="font-label text-label-md text-light-on-surface-variant dark:text-dark-on-surface-variant" data-design-text-token="label-md">Waiting</span>
+              <div class="flex items-baseline justify-between gap-sm">
+                <span class="font-headline text-headline-md text-light-on-surface dark:text-dark-on-surface tabular-nums" data-design-text-token="headline-md">8</span>
+                <span class="font-body text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant tabular-nums" data-design-text-token="body-sm">~25–35 min</span>
+              </div>
+            </article>
+
+            <article data-component-id="card-elevated-served" data-component-type="card" data-component-variant="elevated" class="bg-light-surface dark:bg-dark-surface border border-light-outline-variant dark:border-dark-outline-variant rounded-md p-md flex flex-col justify-between gap-xs">
+              <span class="font-label text-label-md text-light-on-surface-variant dark:text-dark-on-surface-variant" data-design-text-token="label-md">Served today</span>
+              <div class="flex items-baseline justify-between gap-sm">
+                <span class="font-headline text-headline-md text-light-on-surface dark:text-dark-on-surface tabular-nums" data-design-text-token="headline-md">18</span>
+                <span class="font-body text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant tabular-nums" data-design-text-token="body-sm">Avg 9 min</span>
+              </div>
+            </article>
+          </div>
+        </section>
+
+        <!-- Waiting Queue Table & Filters -->
+        <section class="bg-light-surface dark:bg-dark-surface border border-light-outline-variant dark:border-dark-outline-variant rounded-md flex flex-col">
+
+          <!-- Filter Tabs & Search Toolbar -->
+          <div class="p-md border-b border-light-outline-variant dark:border-dark-outline-variant flex flex-col lg:flex-row lg:items-center justify-between gap-md">
+            <div role="tablist" aria-label="Queue status filters" class="flex flex-wrap items-center gap-xs">
+              <button type="button" onclick="filterQueue(&#39;all&#39;, this)" class="queue-tab px-sm py-xs rounded bg-light-primary-container dark:bg-dark-primary-container text-light-on-primary-container dark:text-dark-on-primary-container font-label text-label-md cursor-pointer">
+                <span data-design-text-token="label-md">All (10)</span>
+              </button>
+              <button type="button" onclick="filterQueue(&#39;waiting&#39;, this)" class="queue-tab px-sm py-xs rounded bg-light-surface dark:bg-dark-surface text-light-on-surface-variant dark:text-dark-on-surface-variant hover:bg-light-surface-container dark:hover:bg-dark-surface-container font-label text-label-md cursor-pointer">
+                <span data-design-text-token="label-md">Waiting (6)</span>
+              </button>
+              <button type="button" onclick="filterQueue(&#39;called&#39;, this)" class="queue-tab px-sm py-xs rounded bg-light-surface dark:bg-dark-surface text-light-on-surface-variant dark:text-dark-on-surface-variant hover:bg-light-surface-container dark:hover:bg-dark-surface-container font-label text-label-md cursor-pointer">
+                <span data-design-text-token="label-md">Called (1)</span>
+              </button>
+              <button type="button" onclick="filterQueue(&#39;in_service&#39;, this)" class="queue-tab px-sm py-xs rounded bg-light-surface dark:bg-dark-surface text-light-on-surface-variant dark:text-dark-on-surface-variant hover:bg-light-surface-container dark:hover:bg-dark-surface-container font-label text-label-md cursor-pointer">
+                <span data-design-text-token="label-md">In service (1)</span>
+              </button>
+              <button type="button" onclick="filterQueue(&#39;skipped&#39;, this)" class="queue-tab px-sm py-xs rounded bg-light-surface dark:bg-dark-surface text-light-on-surface-variant dark:text-dark-on-surface-variant hover:bg-light-surface-container dark:hover:bg-dark-surface-container font-label text-label-md cursor-pointer">
+                <span data-design-text-token="label-md">Skipped (1)</span>
+              </button>
+              <button type="button" onclick="filterQueue(&#39;completed&#39;, this)" class="queue-tab px-sm py-xs rounded bg-light-surface dark:bg-dark-surface text-light-on-surface-variant dark:text-dark-on-surface-variant hover:bg-light-surface-container dark:hover:bg-dark-surface-container font-label text-label-md cursor-pointer">
+                <span data-design-text-token="label-md">Completed (1)</span>
+              </button>
+            </div>
+
+            <!-- Search Input -->
+            <label data-component-id="input-field-icon" data-component-type="input-field" data-component-variant="with-icon" class="relative flex items-center w-full lg:w-72">
+              <span class="sr-only">Search by token, name, or phone</span>
+              <span class="material-symbols-outlined text-[18px] text-light-on-surface-variant dark:text-dark-on-surface-variant absolute left-3 pointer-events-none" aria-hidden="true">search</span>
+              <input id="queue-search" type="search" oninput="searchQueue(this.value)" placeholder="Search token, name, or phone..." class="w-full pl-9 pr-md py-xs rounded border border-light-outline-variant dark:border-dark-outline-variant bg-light-surface dark:bg-dark-surface text-light-on-surface dark:text-dark-on-surface placeholder:text-light-outline font-body text-body-md focus:border-light-primary focus:ring-1 focus:ring-light-primary focus:outline-none">
+            </label>
+          </div>
+
+          <!-- Data Table -->
+          <div data-component-id="table-interactive" data-component-type="table" data-component-variant="interactive" class="w-full overflow-x-auto">
+            <table class="w-full min-w-[1280px] text-left border-collapse">
+              <thead class="bg-light-surface-container-low dark:bg-dark-surface-container-low border-b border-light-outline-variant dark:border-dark-outline-variant">
+                <tr>
+                  <th scope="col" class="px-md py-sm font-label text-label-md text-light-on-surface-variant dark:text-dark-on-surface-variant">
+                    <span data-design-text-token="label-md">Pos</span>
+                  </th>
+                  <th scope="col" class="px-md py-sm font-label text-label-md text-light-on-surface-variant dark:text-dark-on-surface-variant">
+                    <span data-design-text-token="label-md">Token</span>
+                  </th>
+                  <th scope="col" class="px-md py-sm font-label text-label-md text-light-on-surface-variant dark:text-dark-on-surface-variant">
+                    <span data-design-text-token="label-md">Patient</span>
+                  </th>
+                  <th scope="col" class="px-md py-sm font-label text-label-md text-light-on-surface-variant dark:text-dark-on-surface-variant">
+                    <span data-design-text-token="label-md">Phone</span>
+                  </th>
+                  <th scope="col" class="px-md py-sm font-label text-label-md text-light-on-surface-variant dark:text-dark-on-surface-variant">
+                    <span data-design-text-token="label-md">Service</span>
+                  </th>
+                  <th scope="col" class="px-md py-sm font-label text-label-md text-light-on-surface-variant dark:text-dark-on-surface-variant">
+                    <span data-design-text-token="label-md">Source</span>
+                  </th>
+                  <th scope="col" class="px-md py-sm font-label text-label-md text-light-on-surface-variant dark:text-dark-on-surface-variant">
+                    <span data-design-text-token="label-md">Check-in</span>
+                  </th>
+                  <th scope="col" class="px-md py-sm font-label text-label-md text-light-on-surface-variant dark:text-dark-on-surface-variant">
+                    <span data-design-text-token="label-md">Est. wait</span>
+                  </th>
+                  <th scope="col" class="px-md py-sm font-label text-label-md text-light-on-surface-variant dark:text-dark-on-surface-variant">
+                    <span data-design-text-token="label-md">Status</span>
+                  </th>
+                  <th scope="col" class="px-md py-sm font-label text-label-md text-light-on-surface-variant dark:text-dark-on-surface-variant text-right">
+                    <span data-design-text-token="label-md">Quick actions</span>
+                  </th>
+                </tr>
+              </thead>
+              <tbody id="queue-tbody" class="divide-y divide-light-outline-variant dark:divide-dark-outline-variant">
+                <!-- Row 1: In Service -->
+                <tr data-status="in_service" class="hover:bg-light-surface-container-low dark:hover:bg-dark-surface-container-low">
+                  <td class="px-md py-sm font-mono text-mono-sm text-light-on-surface-variant dark:text-dark-on-surface-variant tabular-nums" data-design-text-token="mono-sm">—</td>
+                  <td class="px-md py-sm font-mono text-mono-md text-light-on-surface dark:text-dark-on-surface tabular-nums" data-design-text-token="mono-md">A-019</td>
+                  <td class="px-md py-sm font-label text-label-lg text-light-on-surface dark:text-dark-on-surface" data-design-text-token="label-lg">Priya Deshmukh</td>
+                  <td class="px-md py-sm font-mono text-mono-sm text-light-on-surface-variant dark:text-dark-on-surface-variant tabular-nums" data-design-text-token="mono-sm">+91 ••••• 31209</td>
+                  <td class="px-md py-sm font-body text-body-md text-light-on-surface-variant dark:text-dark-on-surface-variant" data-design-text-token="body-md">General Consultation</td>
+                  <td class="px-md py-sm font-body text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant" data-design-text-token="body-sm">Receptionist</td>
+                  <td class="px-md py-sm font-body text-body-sm text-on-success-container dark:text-success" data-design-text-token="body-sm">Checked in</td>
+                  <td class="px-md py-sm font-body text-body-md text-light-on-surface-variant dark:text-dark-on-surface-variant tabular-nums" data-design-text-token="body-md">Now</td>
+                  <td class="px-md py-sm">
+                    <span class="inline-flex items-center gap-xs px-sm py-xs rounded bg-in-service-container text-on-in-service-container font-label text-label-md" data-design-text-token="label-md">
+                      <span class="material-symbols-outlined text-[14px]" aria-hidden="true">play_circle</span>
+                      In service
+                    </span>
+                  </td>
+                  <td class="px-md py-sm text-right">
+                    <button type="button" class="px-sm py-xs rounded bg-light-surface dark:bg-dark-surface border border-light-outline-variant dark:border-dark-outline-variant text-light-on-surface dark:text-dark-on-surface font-label text-label-md hover:bg-light-surface-container dark:hover:bg-dark-surface-container cursor-pointer" data-design-text-token="label-md">Complete</button>
+                  </td>
+                </tr>
+
+                <!-- Row 2: Called -->
+                <tr data-status="called" class="hover:bg-light-surface-container-low dark:hover:bg-dark-surface-container-low">
+                  <td class="px-md py-sm font-mono text-mono-sm text-light-on-surface-variant dark:text-dark-on-surface-variant tabular-nums" data-design-text-token="mono-sm">#1</td>
+                  <td class="px-md py-sm font-mono text-mono-md text-light-primary dark:text-dark-primary tabular-nums" data-design-text-token="mono-md">A-020</td>
+                  <td class="px-md py-sm font-label text-label-lg text-light-on-surface dark:text-dark-on-surface" data-design-text-token="label-lg">Ananya Iyer</td>
+                  <td class="px-md py-sm font-mono text-mono-sm text-light-on-surface-variant dark:text-dark-on-surface-variant tabular-nums" data-design-text-token="mono-sm">+91 ••••• 84912</td>
+                  <td class="px-md py-sm font-body text-body-md text-light-on-surface-variant dark:text-dark-on-surface-variant" data-design-text-token="body-md">General Consultation</td>
+                  <td class="px-md py-sm font-body text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant" data-design-text-token="body-sm">QR code</td>
+                  <td class="px-md py-sm font-body text-body-sm text-on-success-container dark:text-success" data-design-text-token="body-sm">Checked in</td>
+                  <td class="px-md py-sm font-body text-body-md text-light-on-surface dark:text-dark-on-surface tabular-nums" data-design-text-token="body-md">Next</td>
+                  <td class="px-md py-sm">
+                    <span class="inline-flex items-center gap-xs px-sm py-xs rounded bg-light-primary-container text-light-on-primary-container font-label text-label-md" data-design-text-token="label-md">
+                      <span class="material-symbols-outlined text-[14px]" aria-hidden="true">campaign</span>
+                      Called
+                    </span>
+                  </td>
+                  <td class="px-md py-sm text-right">
+                    <button type="button" class="px-sm py-xs rounded bg-light-primary dark:bg-dark-primary text-light-on-primary dark:text-dark-on-primary font-label text-label-md hover:opacity-95 cursor-pointer" data-design-text-token="label-md">Start service</button>
+                  </td>
+                </tr>
+
+                <!-- Row 3: Waiting -->
+                <tr data-status="waiting" class="hover:bg-light-surface-container-low dark:hover:bg-dark-surface-container-low">
+                  <td class="px-md py-sm font-mono text-mono-sm text-light-on-surface-variant dark:text-dark-on-surface-variant tabular-nums" data-design-text-token="mono-sm">#2</td>
+                  <td class="px-md py-sm font-mono text-mono-md text-light-on-surface dark:text-dark-on-surface tabular-nums" data-design-text-token="mono-md">A-021</td>
+                  <td class="px-md py-sm font-label text-label-lg text-light-on-surface dark:text-dark-on-surface" data-design-text-token="label-lg">Vikram Nair</td>
+                  <td class="px-md py-sm font-mono text-mono-sm text-light-on-surface-variant dark:text-dark-on-surface-variant tabular-nums" data-design-text-token="mono-sm">+91 ••••• 65021</td>
+                  <td class="px-md py-sm font-body text-body-md text-light-on-surface-variant dark:text-dark-on-surface-variant" data-design-text-token="body-md">Follow-up Consultation</td>
+                  <td class="px-md py-sm font-body text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant" data-design-text-token="body-sm">Online booking</td>
+                  <td class="px-md py-sm font-body text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant" data-design-text-token="body-sm">Not arrived</td>
+                  <td class="px-md py-sm font-body text-body-md text-light-on-surface dark:text-dark-on-surface tabular-nums" data-design-text-token="body-md">10–15 min</td>
+                  <td class="px-md py-sm">
+                    <span class="inline-flex items-center gap-xs px-sm py-xs rounded bg-info-container text-on-info-container font-label text-label-md" data-design-text-token="label-md">
+                      <span class="material-symbols-outlined text-[14px]" aria-hidden="true">schedule</span>
+                      Waiting
+                    </span>
+                  </td>
+                  <td class="px-md py-sm text-right">
+                    <button type="button" class="px-sm py-xs rounded bg-light-surface dark:bg-dark-surface border border-light-outline-variant dark:border-dark-outline-variant text-light-on-surface dark:text-dark-on-surface font-label text-label-md hover:bg-light-surface-container dark:hover:bg-dark-surface-container cursor-pointer" data-design-text-token="label-md">Check in</button>
+                  </td>
+                </tr>
+
+                <!-- Row 4: Waiting -->
+                <tr data-status="waiting" class="hover:bg-light-surface-container-low dark:hover:bg-dark-surface-container-low">
+                  <td class="px-md py-sm font-mono text-mono-sm text-light-on-surface-variant dark:text-dark-on-surface-variant tabular-nums" data-design-text-token="mono-sm">#3</td>
+                  <td class="px-md py-sm font-mono text-mono-md text-light-on-surface dark:text-dark-on-surface tabular-nums" data-design-text-token="mono-md">A-022</td>
+                  <td class="px-md py-sm font-label text-label-lg text-light-on-surface dark:text-dark-on-surface" data-design-text-token="label-lg">Suresh Kulkarni</td>
+                  <td class="px-md py-sm font-mono text-mono-sm text-light-on-surface-variant dark:text-dark-on-surface-variant tabular-nums" data-design-text-token="mono-sm">+91 ••••• 19403</td>
+                  <td class="px-md py-sm font-body text-body-md text-light-on-surface-variant dark:text-dark-on-surface-variant" data-design-text-token="body-md">General Consultation</td>
+                  <td class="px-md py-sm font-body text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant" data-design-text-token="body-sm">Receptionist</td>
+                  <td class="px-md py-sm font-body text-body-sm text-on-success-container dark:text-success" data-design-text-token="body-sm">Checked in</td>
+                  <td class="px-md py-sm font-body text-body-md text-light-on-surface dark:text-dark-on-surface tabular-nums" data-design-text-token="body-md">15–20 min</td>
+                  <td class="px-md py-sm">
+                    <span class="inline-flex items-center gap-xs px-sm py-xs rounded bg-info-container text-on-info-container font-label text-label-md" data-design-text-token="label-md">
+                      <span class="material-symbols-outlined text-[14px]" aria-hidden="true">schedule</span>
+                      Waiting
+                    </span>
+                  </td>
+                  <td class="px-md py-sm text-right">
+                    <button type="button" class="px-sm py-xs rounded bg-light-surface dark:bg-dark-surface border border-light-outline-variant dark:border-dark-outline-variant text-light-on-surface dark:text-dark-on-surface font-label text-label-md hover:bg-light-surface-container dark:hover:bg-dark-surface-container cursor-pointer" data-design-text-token="label-md">Call</button>
+                  </td>
+                </tr>
+
+                <!-- Row 5: Waiting -->
+                <tr data-status="waiting" class="hover:bg-light-surface-container-low dark:hover:bg-dark-surface-container-low">
+                  <td class="px-md py-sm font-mono text-mono-sm text-light-on-surface-variant dark:text-dark-on-surface-variant tabular-nums" data-design-text-token="mono-sm">#4</td>
+                  <td class="px-md py-sm font-mono text-mono-md text-light-on-surface dark:text-dark-on-surface tabular-nums" data-design-text-token="mono-md">A-023</td>
+                  <td class="px-md py-sm font-label text-label-lg text-light-on-surface dark:text-dark-on-surface" data-design-text-token="label-lg">Meenakshi Rao</td>
+                  <td class="px-md py-sm font-mono text-mono-sm text-light-on-surface-variant dark:text-dark-on-surface-variant tabular-nums" data-design-text-token="mono-sm">+91 ••••• 77315</td>
+                  <td class="px-md py-sm font-body text-body-md text-light-on-surface-variant dark:text-dark-on-surface-variant" data-design-text-token="body-md">Dental Consultation</td>
+                  <td class="px-md py-sm font-body text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant" data-design-text-token="body-sm">QR code</td>
+                  <td class="px-md py-sm font-body text-body-sm text-on-success-container dark:text-success" data-design-text-token="body-sm">Checked in</td>
+                  <td class="px-md py-sm font-body text-body-md text-light-on-surface dark:text-dark-on-surface tabular-nums" data-design-text-token="body-md">20–25 min</td>
+                  <td class="px-md py-sm">
+                    <span class="inline-flex items-center gap-xs px-sm py-xs rounded bg-info-container text-on-info-container font-label text-label-md" data-design-text-token="label-md">
+                      <span class="material-symbols-outlined text-[14px]" aria-hidden="true">schedule</span>
+                      Waiting
+                    </span>
+                  </td>
+                  <td class="px-md py-sm text-right">
+                    <button type="button" class="px-sm py-xs rounded bg-light-surface dark:bg-dark-surface border border-light-outline-variant dark:border-dark-outline-variant text-light-on-surface dark:text-dark-on-surface font-label text-label-md hover:bg-light-surface-container dark:hover:bg-dark-surface-container cursor-pointer" data-design-text-token="label-md">Call</button>
+                  </td>
+                </tr>
+
+                <!-- Row 6: Waiting (Rahul Verma A-024 from PRD sample data) -->
+                <tr data-status="waiting" class="hover:bg-light-surface-container-low dark:hover:bg-dark-surface-container-low">
+                  <td class="px-md py-sm font-mono text-mono-sm text-light-on-surface-variant dark:text-dark-on-surface-variant tabular-nums" data-design-text-token="mono-sm">#5</td>
+                  <td class="px-md py-sm font-mono text-mono-md text-light-on-surface dark:text-dark-on-surface tabular-nums" data-design-text-token="mono-md">A-024</td>
+                  <td class="px-md py-sm font-label text-label-lg text-light-on-surface dark:text-dark-on-surface" data-design-text-token="label-lg">Rahul Verma</td>
+                  <td class="px-md py-sm font-mono text-mono-sm text-light-on-surface-variant dark:text-dark-on-surface-variant tabular-nums" data-design-text-token="mono-sm">+91 ••••• 48210</td>
+                  <td class="px-md py-sm font-body text-body-md text-light-on-surface-variant dark:text-dark-on-surface-variant" data-design-text-token="body-md">General Consultation</td>
+                  <td class="px-md py-sm font-body text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant" data-design-text-token="body-sm">Online booking</td>
+                  <td class="px-md py-sm font-body text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant" data-design-text-token="body-sm">On the way</td>
+                  <td class="px-md py-sm font-body text-body-md text-light-on-surface dark:text-dark-on-surface tabular-nums" data-design-text-token="body-md">25–35 min</td>
+                  <td class="px-md py-sm">
+                    <span class="inline-flex items-center gap-xs px-sm py-xs rounded bg-info-container text-on-info-container font-label text-label-md" data-design-text-token="label-md">
+                      <span class="material-symbols-outlined text-[14px]" aria-hidden="true">schedule</span>
+                      Waiting
+                    </span>
+                  </td>
+                  <td class="px-md py-sm text-right">
+                    <button type="button" class="px-sm py-xs rounded bg-light-surface dark:bg-dark-surface border border-light-outline-variant dark:border-dark-outline-variant text-light-on-surface dark:text-dark-on-surface font-label text-label-md hover:bg-light-surface-container dark:hover:bg-dark-surface-container cursor-pointer" data-design-text-token="label-md">Check in</button>
+                  </td>
+                </tr>
+
+                <!-- Row 7: Skipped -->
+                <tr data-status="skipped" class="hover:bg-light-surface-container-low dark:hover:bg-dark-surface-container-low">
+                  <td class="px-md py-sm font-mono text-mono-sm text-light-on-surface-variant dark:text-dark-on-surface-variant tabular-nums" data-design-text-token="mono-sm">—</td>
+                  <td class="px-md py-sm font-mono text-mono-md text-light-on-surface dark:text-dark-on-surface tabular-nums" data-design-text-token="mono-md">A-017</td>
+                  <td class="px-md py-sm font-label text-label-lg text-light-on-surface dark:text-dark-on-surface" data-design-text-token="label-lg">Deepak Joshi</td>
+                  <td class="px-md py-sm font-mono text-mono-sm text-light-on-surface-variant dark:text-dark-on-surface-variant tabular-nums" data-design-text-token="mono-sm">+91 ••••• 50184</td>
+                  <td class="px-md py-sm font-body text-body-md text-light-on-surface-variant dark:text-dark-on-surface-variant" data-design-text-token="body-md">General Consultation</td>
+                  <td class="px-md py-sm font-body text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant" data-design-text-token="body-sm">QR code</td>
+                  <td class="px-md py-sm font-body text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant" data-design-text-token="body-sm">Not arrived</td>
+                  <td class="px-md py-sm font-body text-body-md text-light-on-surface-variant dark:text-dark-on-surface-variant tabular-nums" data-design-text-token="body-md">—</td>
+                  <td class="px-md py-sm">
+                    <span class="inline-flex items-center gap-xs px-sm py-xs rounded bg-warning-container text-on-warning-container font-label text-label-md" data-design-text-token="label-md">
+                      <span class="material-symbols-outlined text-[14px]" aria-hidden="true">skip_next</span>
+                      Skipped
+                    </span>
+                  </td>
+                  <td class="px-md py-sm text-right">
+                    <button type="button" class="px-sm py-xs rounded bg-light-surface dark:bg-dark-surface border border-light-outline-variant dark:border-dark-outline-variant text-light-on-surface dark:text-dark-on-surface font-label text-label-md hover:bg-light-surface-container dark:hover:bg-dark-surface-container cursor-pointer" data-design-text-token="label-md">Re-queue</button>
+                  </td>
+                </tr>
+
+                <!-- Row 8: Completed -->
+                <tr data-status="completed" class="hover:bg-light-surface-container-low dark:hover:bg-dark-surface-container-low">
+                  <td class="px-md py-sm font-mono text-mono-sm text-light-on-surface-variant dark:text-dark-on-surface-variant tabular-nums" data-design-text-token="mono-sm">—</td>
+                  <td class="px-md py-sm font-mono text-mono-md text-light-on-surface-variant dark:text-dark-on-surface-variant tabular-nums" data-design-text-token="mono-md">A-018</td>
+                  <td class="px-md py-sm font-body text-body-md text-light-on-surface-variant dark:text-dark-on-surface-variant" data-design-text-token="body-md">Kavita Menon</td>
+                  <td class="px-md py-sm font-mono text-mono-sm text-light-on-surface-variant dark:text-dark-on-surface-variant tabular-nums" data-design-text-token="mono-sm">+91 ••••• 92044</td>
+                  <td class="px-md py-sm font-body text-body-md text-light-on-surface-variant dark:text-dark-on-surface-variant" data-design-text-token="body-md">Follow-up Consultation</td>
+                  <td class="px-md py-sm font-body text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant" data-design-text-token="body-sm">Receptionist</td>
+                  <td class="px-md py-sm font-body text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant" data-design-text-token="body-sm">Checked in</td>
+                  <td class="px-md py-sm font-body text-body-md text-light-on-surface-variant dark:text-dark-on-surface-variant tabular-nums" data-design-text-token="body-md">—</td>
+                  <td class="px-md py-sm">
+                    <span class="inline-flex items-center gap-xs px-sm py-xs rounded bg-success-container text-on-success-container font-label text-label-md" data-design-text-token="label-md">
+                      <span class="material-symbols-outlined text-[14px]" aria-hidden="true">check_circle</span>
+                      Completed
+                    </span>
+                  </td>
+                  <td class="px-md py-sm text-right">
+                    <button type="button" class="px-sm py-xs rounded bg-light-surface dark:bg-dark-surface border border-light-outline-variant dark:border-dark-outline-variant text-light-on-surface-variant dark:text-dark-on-surface-variant font-label text-label-md hover:bg-light-surface-container dark:hover:bg-dark-surface-container cursor-pointer" data-design-text-token="label-md">Details</button>
+                  </td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </section>
+
+      </main>
+    </div>
+  </div>
+
+  <!-- Quick Add Walk-In Side Drawer (Section 11) -->
+  <div id="walkin-backdrop" class="fixed inset-0 bg-light-inverse-surface/40 z-40 hidden" onclick="closeWalkInDrawer()"></div>
+  <aside id="walkin-drawer" aria-label="Add walk-in customer" class="fixed inset-y-0 right-0 z-50 w-full max-w-md bg-light-surface dark:bg-dark-surface border-l border-light-outline-variant dark:border-dark-outline-variant shadow-xl translate-x-full transition-transform duration-surface-enter ease-surface-enter flex flex-col">
+    <header class="px-lg py-md border-b border-light-outline-variant dark:border-dark-outline-variant flex items-center justify-between gap-md">
+      <h2 class="font-headline text-title-lg text-light-on-surface dark:text-dark-on-surface" data-design-text-token="title-lg">Add walk-in patient</h2>
+      <button type="button" onclick="closeWalkInDrawer()" aria-label="Close drawer" class="p-xs rounded text-light-on-surface-variant dark:text-dark-on-surface-variant hover:bg-light-surface-container dark:hover:bg-dark-surface-container cursor-pointer">
+        <span class="material-symbols-outlined text-[20px]" aria-hidden="true">close</span>
+      </button>
+    </header>
+
+    <form id="walkin-form" onsubmit="submitWalkIn(event)" class="flex-1 p-lg flex flex-col gap-md overflow-y-auto">
+      <label class="flex flex-col gap-xs">
+        <span class="font-label text-label-md text-light-on-surface dark:text-dark-on-surface" data-design-text-token="label-md">Patient name</span>
+        <input type="text" required placeholder="e.g. Rohan Deshpande" class="w-full px-md py-sm rounded border border-light-outline-variant dark:border-dark-outline-variant bg-light-surface dark:bg-dark-surface text-light-on-surface dark:text-dark-on-surface font-body text-body-md focus:border-light-primary focus:ring-1 focus:ring-light-primary focus:outline-none">
+      </label>
+
+      <div class="flex flex-col gap-xs">
+        <span class="font-label text-label-md text-light-on-surface dark:text-dark-on-surface" data-design-text-token="label-md">Mobile number</span>
+        <div class="flex gap-sm">
+          <select aria-label="Country code" class="w-24 px-sm py-sm rounded border border-light-outline-variant dark:border-dark-outline-variant bg-light-surface dark:bg-dark-surface text-light-on-surface dark:text-dark-on-surface font-mono text-mono-md">
+            <option>+91</option>
+            <option>+1</option>
+            <option>+44</option>
+          </select>
+          <input type="tel" required inputmode="numeric" placeholder="98201 44120" class="flex-1 px-md py-sm rounded border border-light-outline-variant dark:border-dark-outline-variant bg-light-surface dark:bg-dark-surface text-light-on-surface dark:text-dark-on-surface font-mono text-mono-md focus:border-light-primary focus:ring-1 focus:ring-light-primary focus:outline-none">
+        </div>
+      </div>
+
+      <label class="flex flex-col gap-xs">
+        <span class="font-label text-label-md text-light-on-surface dark:text-dark-on-surface" data-design-text-token="label-md">Service</span>
+        <select class="w-full px-md py-sm rounded border border-light-outline-variant dark:border-dark-outline-variant bg-light-surface dark:bg-dark-surface text-light-on-surface dark:text-dark-on-surface font-body text-body-md">
+          <option>General Consultation (10 min)</option>
+          <option>Dental Consultation (20 min)</option>
+          <option>Follow-up Consultation (5 min)</option>
+        </select>
+      </label>
+
+      <label class="flex flex-col gap-xs">
+        <span class="font-label text-label-md text-light-on-surface dark:text-dark-on-surface" data-design-text-token="label-md">Doctor</span>
+        <select class="w-full px-md py-sm rounded border border-light-outline-variant dark:border-dark-outline-variant bg-light-surface dark:bg-dark-surface text-light-on-surface dark:text-dark-on-surface font-body text-body-md">
+          <option>Dr. Amit Sharma — General Physician</option>
+          <option>Dr. Neha Patil — Dentist</option>
+          <option>Dr. Rohan Mehta — Consultant</option>
+        </select>
+      </label>
+
+      <div class="flex flex-col gap-sm pt-xs">
+        <label class="flex items-center gap-sm cursor-pointer">
+          <input type="checkbox" checked class="rounded border-light-outline-variant text-light-primary focus:ring-light-primary">
+          <span class="font-body text-body-md text-light-on-surface dark:text-dark-on-surface" data-design-text-token="body-md">Send WhatsApp turn alerts</span>
+        </label>
+        <label class="flex items-center gap-sm cursor-pointer">
+          <input type="checkbox" checked class="rounded border-light-outline-variant text-light-primary focus:ring-light-primary">
+          <span class="font-body text-body-md text-light-on-surface dark:text-dark-on-surface" data-design-text-token="body-md">Check in immediately</span>
+        </label>
+      </div>
+
+      <div id="walkin-success" class="hidden p-md rounded-md bg-success-container text-on-success-container flex flex-col gap-xs">
+        <span class="font-label text-label-md" data-design-text-token="label-md">Token generated</span>
+        <span class="font-mono text-headline-md tabular-nums" data-design-text-token="headline-md">A-025</span>
+        <span class="font-body text-body-sm" data-design-text-token="body-sm">Position #6 · Est. wait 35–40 min · WhatsApp sent</span>
+      </div>
+
+      <div class="mt-auto pt-md border-t border-light-outline-variant dark:border-dark-outline-variant flex items-center gap-sm">
+        <button type="submit" class="flex-1 inline-flex items-center justify-center gap-sm px-md py-sm rounded bg-light-primary dark:bg-dark-primary text-light-on-primary dark:text-dark-on-primary font-label text-label-lg cursor-pointer">
+          <span data-design-text-token="label-lg">Generate token</span>
+        </button>
+        <button type="button" onclick="closeWalkInDrawer()" class="px-md py-sm rounded bg-light-surface dark:bg-dark-surface border border-light-outline-variant dark:border-dark-outline-variant text-light-on-surface dark:text-dark-on-surface font-label text-label-lg cursor-pointer">
+          <span data-design-text-token="label-lg">Cancel</span>
+        </button>
+      </div>
+    </form>
+  </aside>
+
+  <script>
+    function toggleSidebar(open) {
+      var sidebar = document.getElementById('app-sidebar');
+      var backdrop = document.getElementById('sidebar-backdrop');
+      if (open) {
+        sidebar.classList.remove('-translate-x-full');
+        backdrop.classList.remove('hidden');
+      } else {
+        sidebar.classList.add('-translate-x-full');
+        backdrop.classList.add('hidden');
+      }
+    }
+
+    function toggleTheme() {
+      var html = document.documentElement;
+      var icon = document.getElementById('theme-icon');
+      html.classList.toggle('dark');
+      icon.textContent = html.classList.contains('dark') ? 'light_mode' : 'dark_mode';
+    }
+
+    function filterQueue(status, btn) {
+      var tabs = document.querySelectorAll('.queue-tab');
+      tabs.forEach(function (t) {
+        t.classList.remove('bg-light-primary-container', 'dark:bg-dark-primary-container', 'text-light-on-primary-container', 'dark:text-dark-on-primary-container');
+        t.classList.add('bg-light-surface', 'dark:bg-dark-surface', 'text-light-on-surface-variant', 'dark:text-dark-on-surface-variant');
+      });
+      btn.classList.remove('bg-light-surface', 'dark:bg-dark-surface', 'text-light-on-surface-variant', 'dark:text-dark-on-surface-variant');
+      btn.classList.add('bg-light-primary-container', 'dark:bg-dark-primary-container', 'text-light-on-primary-container', 'dark:text-dark-on-primary-container');
+
+      var rows = document.querySelectorAll('#queue-tbody tr');
+      rows.forEach(function (row) {
+        if (status === 'all' || row.getAttribute('data-status') === status) {
+          row.classList.remove('hidden');
+        } else {
+          row.classList.add('hidden');
+        }
+      });
+    }
+
+    function searchQueue(query) {
+      var q = query.trim().toLowerCase();
+      var rows = document.querySelectorAll('#queue-tbody tr');
+      rows.forEach(function (row) {
+        var text = row.textContent.toLowerCase();
+        if (!q || text.indexOf(q) !== -1) {
+          row.classList.remove('hidden');
+        } else {
+          row.classList.add('hidden');
+        }
+      });
+    }
+
+    function openWalkInDrawer() {
+      document.getElementById('walkin-backdrop').classList.remove('hidden');
+      document.getElementById('walkin-drawer').classList.remove('translate-x-full');
+    }
+
+    function closeWalkInDrawer() {
+      document.getElementById('walkin-backdrop').classList.add('hidden');
+      document.getElementById('walkin-drawer').classList.add('translate-x-full');
+    }
+
+    function submitWalkIn(e) {
+      e.preventDefault();
+      document.getElementById('walkin-success').classList.remove('hidden');
+    }
+  </script>
+
+
+</body></html>
