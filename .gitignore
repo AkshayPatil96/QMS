@@ -13,3 +13,4 @@ packages/database/src/generated/
 .env.*
 !.env.example
 .DS_Store
+que-main
