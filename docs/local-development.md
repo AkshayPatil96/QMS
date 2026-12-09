@@ -62,4 +62,11 @@ The demo seed creates one queue per sample organization for an offering with an 
 3. Choose **Add walk-in** and generate a token. Use a fictional name and select **Check in now**, or check in later from the token drawer.
 4. Choose **Call next**, **Start service**, and **Complete**. Confirm that another signed-in browser sees the updated queue, then close the session and check the activity in **Token history**.
 
-Public booking, customer tracking, TV displays, and WhatsApp remain labelled previews. [Queue API](queue-api.md)
+## Try online booking and the reception display
+
+1. Run `pnpm db:migrate` and set `PUBLIC_TRACKING_KEYS='{"1":"your-generated-tracking-secret"}'` in `.env`, using a separate secret of at least 32 characters. Restart the API after changing `.env`.
+2. As the owner, edit a queue in **Queue settings**, enable **Allow public booking**, and save. Choose **Booking link & QR** to open the public page or download a scannable PNG. A phone opening the QR needs a web origin and API address it can reach. Use a staging HTTPS URL or configure both local apps for your LAN before scanning from another device.
+3. As a receptionist, open the queue session. Open the booking link in a separate browser window, join the queue, and choose **Track my token**. The same token appears as **Online booking** in Live Queue. Check in, call, start, and complete the token. The tracker refreshes automatically and allows cancellation while the token is waiting.
+4. As the owner, open **Display Screens**, choose the queue, and create a private display link. Save and open it on the TV. When a session is open, it shows active calls and eligible waiting token labels. Replace or revoke the link to disconnect screens using the previous link.
+
+The tracker and display fetch a fresh snapshot every five seconds while visible and refresh on reconnect. [Public queue API](public-queue-api.md)

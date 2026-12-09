@@ -8,9 +8,9 @@ import {
 } from '@/features/management/business';
 import {
   AnalyticsScreen,
-  DisplaysScreen,
   NotificationsScreen,
 } from '@/features/queue/insights';
+import { DisplaysScreen } from '@/features/queue/display-settings';
 import { LiveQueueScreen } from '@/features/queue/live-queue';
 import { QueueSettingsScreen } from '@/features/queue/queue-settings';
 import { TokenHistoryScreen } from '@/features/queue/token-history';

@@ -1,7 +1,4 @@
-import { Suspense } from 'react';
-import { TokenConfirmed } from '@/features/public/portal';
-
-export const metadata = { title: 'Token confirmed' };
+import { redirect } from 'next/navigation';
 
 export default async function Page({
   params,
@@ -9,9 +6,5 @@ export default async function Page({
   params: Promise<{ slug: string }>;
 }) {
   const { slug } = await params;
-  return (
-    <Suspense>
-      <TokenConfirmed slug={slug} />
-    </Suspense>
-  );
+  redirect(`/c/${encodeURIComponent(slug)}`);
 }

@@ -1,6 +1,7 @@
 import {
   Body,
   Controller,
+  Delete,
   Get,
   Header,
   HttpCode,
@@ -25,6 +26,7 @@ import {
   type TenantContext,
 } from '../../common/access.js';
 import type { AuthenticatedUser } from '../auth/auth.service.js';
+import { QueueDisplaysService } from './queue-displays.service.js';
 import {
   CreateQueueDto,
   ListQueuesDto,
@@ -45,7 +47,43 @@ import { QueuesService } from './queues.service.js';
 @Controller('organizations/:organizationId')
 @RequireOrganizationPermission('queues:operate')
 export class QueuesController {
-  constructor(private readonly queues: QueuesService) {}
+  constructor(
+    private readonly queues: QueuesService,
+    private readonly displays: QueueDisplaysService,
+  ) {}
+
+  @Get('queues/:queueId/display')
+  @Header('Cache-Control', 'no-store')
+  @RequireOrganizationPermission('queues:configure')
+  displayStatus(
+    @CurrentTenant() tenant: TenantContext,
+    @Param('queueId', ParseUUIDPipe) queueId: string,
+  ) {
+    return this.displays.status(tenant.organizationId, queueId);
+  }
+
+  @Post('queues/:queueId/display')
+  @Header('Cache-Control', 'no-store')
+  @RequireOrganizationPermission('queues:configure')
+  issueDisplay(
+    @CurrentTenant() tenant: TenantContext,
+    @CurrentUser() user: AuthenticatedUser,
+    @Param('queueId', ParseUUIDPipe) queueId: string,
+  ) {
+    return this.displays.issue(tenant.organizationId, queueId, user.id);
+  }
+
+  @Delete('queues/:queueId/display')
+  @HttpCode(204)
+  @Header('Cache-Control', 'no-store')
+  @RequireOrganizationPermission('queues:configure')
+  revokeDisplay(
+    @CurrentTenant() tenant: TenantContext,
+    @CurrentUser() user: AuthenticatedUser,
+    @Param('queueId', ParseUUIDPipe) queueId: string,
+  ) {
+    return this.displays.revoke(tenant.organizationId, queueId, user.id);
+  }
 
   @Get('queues')
   @Header('Cache-Control', 'no-store')

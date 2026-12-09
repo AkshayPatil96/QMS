@@ -53,7 +53,12 @@ export const queueConfigurationFormSchema = z.object({
       'Enter a positive whole number',
     ),
   requiresCheckIn: z.boolean(),
+  allowPublicBooking: z.boolean(),
   status: z.enum(['ACTIVE', 'INACTIVE']),
+});
+
+export const publicBookingFormSchema = walkInFormSchema.omit({
+  checkIn: true,
 });
 
 export const emailSchema = z

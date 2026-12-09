@@ -139,6 +139,70 @@ export type Queue = {
   updatedAt: string;
 };
 export type QueueSessionStatus = 'OPEN' | 'PAUSED' | 'CLOSED';
+export type PublicBookingListing = {
+  organization: {
+    name: string;
+    slug: string;
+    logoUrl: string | null;
+    settings: {
+      customerLabel: string;
+      serviceLabel: string;
+      providerLabel: string;
+    } | null;
+  };
+  offerings: {
+    id: string;
+    name: string;
+    branch: Pick<
+      Branch,
+      | 'id'
+      | 'name'
+      | 'addressLine1'
+      | 'addressLine2'
+      | 'city'
+      | 'state'
+      | 'postalCode'
+      | 'country'
+      | 'timezone'
+    >;
+    service: { id: string; name: string };
+    availability: QueueSessionStatus | 'FULL';
+    sessionId: string | null;
+    providers: { id: string; displayName: string }[];
+  }[];
+};
+export type PublicBookingConfirmation = {
+  displayLabel: string;
+  trackingCredential: string;
+  trackingExpiresAt: string;
+};
+export type PublicTrackingSnapshot = {
+  displayLabel: string;
+  status: QueueTokenStatus;
+  checkedIn: boolean;
+  requiresCheckIn: boolean;
+  sessionId: string;
+  sessionStatus: QueueSessionStatus;
+  revision: number;
+  ahead: number | null;
+  branch: PublicBookingListing['offerings'][number]['branch'];
+  service: { id: string; name: string };
+  providerLabel: string | null;
+};
+export type PublicDisplaySnapshot = {
+  organizationName: string;
+  branchName: string;
+  queueName: string;
+  timezone: string;
+  status: QueueSessionStatus;
+  booking: { slug: string; queueId: string } | null;
+  serving: {
+    displayLabel: string;
+    providerLabel: string | null;
+    status: 'CALLED' | 'IN_SERVICE';
+  }[];
+  upcoming: string[];
+};
 export type QueueSummary = Queue & {
   branch: Pick<Branch, 'id' | 'name' | 'timezone' | 'status'>;
   service: Pick<Service, 'id' | 'name' | 'status'>;

@@ -2,17 +2,18 @@
 
 import {
   Copy,
-  Download,
   ExternalLink,
   Laptop,
   MessageCircle,
-  Printer,
   Smartphone,
   Tablet,
 } from 'lucide-react';
 import Link from 'next/link';
 import { useId, type FormEvent, type ReactNode } from 'react';
-import { QrCode, SampleBadge, Switch } from '@/components/kit';
+import { SampleBadge, Switch } from '@/components/kit';
+import { ErrorState, LoadingState } from '@/components/ui';
+import { BookingShareButton } from '@/features/queue/booking-share';
+import { useQueues } from '@/features/queue/queue-data';
 import { useWorkspace } from '@/features/auth/workspace';
 import { notificationRules, sampleOrg } from '@/features/sample/data';
 import { useToast } from '@/providers/query-provider';
@@ -171,56 +172,25 @@ export function BrandingTab() {
 }
 
 export function BookingTab() {
-  const { terms, save } = useSampleSettings();
+  const { membership } = useWorkspace();
   return (
-    <form className="stack" onSubmit={save}>
-      <Section title="Booking">
-        <div className="stack-small field-full">
-          <Switch label="Online and QR booking" defaultChecked />
-          <Switch label="Walk-in booking at reception" defaultChecked />
-          <Switch
-            label={`Require check-in when the ${terms.customer.toLowerCase()} arrives`}
-            defaultChecked
-          />
-          <Switch
-            label={`${terms.customers} can cancel from their tracking link`}
-            defaultChecked
-          />
-        </div>
-        <Field
-          label="Maximum active tokens per phone number"
-          hint="Stops duplicate bookings."
+    <Section
+      title="Online booking"
+      description="Manage publication and check-in separately for each queue."
+    >
+      <div className="field-full stack-small">
+        <p>
+          Customers can book while a published queue is open and cancel their
+          token while waiting.
+        </p>
+        <Link
+          className="btn"
+          href={`/dashboard/${membership.organization.id}/queue-settings`}
         >
-          {(id) => (
-            <input
-              className="input"
-              id={id}
-              type="number"
-              min={1}
-              defaultValue={1}
-            />
-          )}
-        </Field>
-        <Field label="Online booking available">
-          {(id) => (
-            <select className="input" id={id}>
-              <option>Whenever a queue is open</option>
-              <option>Only during the first hour of each session</option>
-              <option>Off</option>
-            </select>
-          )}
-        </Field>
-        <Field label="Cancellation rules">
-          {(id) => (
-            <select className="input" id={id}>
-              <option>Any time before being called</option>
-              <option>Up to 10 minutes before the estimated time</option>
-            </select>
-          )}
-        </Field>
-      </Section>
-      {saveBar}
-    </form>
+          Manage queue settings
+        </Link>
+      </div>
+    </Section>
   );
 }
 
@@ -388,82 +358,52 @@ export function SecurityTab() {
 }
 
 export function QrTab() {
-  const { org, terms, booking, copy } = useSampleSettings();
-  const toast = useToast();
-  const soon = () =>
-    toast('Downloads are available when booking links go live.');
+  const { membership } = useWorkspace();
+  const organization = membership.organization;
+  const queues = useQueues(organization.id);
+  const published = queues.data?.filter(
+    ({ allowPublicBooking, status }) =>
+      allowPublicBooking && status === 'ACTIVE',
+  );
   return (
-    <div className="grid-2">
-      <Section
-        title="Booking QR codes"
-        description="Print one at reception and one at the entrance."
-        action={<SampleBadge />}
-      >
-        <div
-          className="token-card field-full"
-          style={{
-            gridTemplateColumns: 'auto 1fr',
-            alignItems: 'center',
-            gap: 16,
-          }}
-        >
-          <QrCode size={110} seed={5} />
-          <div className="stack-small">
-            <strong>Business-wide</strong>
-            <span className="xsmall muted">
-              Lets the {terms.customer.toLowerCase()} choose a branch.
-            </span>
-            <code className="mono xsmall">{booking}</code>
-            <div className="row">
-              <button type="button" className="btn btn-sm" onClick={soon}>
-                <Download />
-                PNG
-              </button>
-              <button type="button" className="btn btn-sm" onClick={soon}>
-                <Download />
-                SVG
-              </button>
-              <button
-                type="button"
-                className="btn btn-sm"
-                onClick={() => copy(booking)}
-              >
-                <Copy />
-                Copy URL
-              </button>
+    <Section
+      title="Booking QR codes"
+      description="Download a QR code to share at reception."
+    >
+      <div className="field-full stack">
+        {queues.isPending ? (
+          <LoadingState label="Loading queues?" />
+        ) : queues.isError ? (
+          <ErrorState
+            error={queues.error}
+            retry={() => void queues.refetch()}
+          />
+        ) : published?.length ? (
+          published.map((queue) => (
+            <div className="row wrap" key={queue.id}>
+              <div className="grow">
+                <strong>{queue.name}</strong>
+                <p className="small muted">
+                  {queue.branch.name} ? {queue.service.name}
+                </p>
+              </div>
+              <BookingShareButton
+                slug={organization.slug}
+                queueId={queue.id}
+                name={queue.name}
+              />
             </div>
-          </div>
-        </div>
-      </Section>
-      <section className="card">
-        <header className="card-header">
-          <div>
-            <h2>A4 poster</h2>
-            <p>Ready to print and stick on the wall</p>
-          </div>
-          <button
-            type="button"
-            className="btn btn-primary btn-sm"
-            onClick={() => window.print()}
-          >
-            <Printer />
-            Print poster
-          </button>
-        </header>
-        <div
-          className="card-body stack"
-          style={{ placeItems: 'center', textAlign: 'center' }}
+          ))
+        ) : (
+          <p>Enable public booking for a queue to share its QR code.</p>
+        )}
+        <Link
+          className="btn"
+          href={`/dashboard/${organization.id}/queue-settings`}
         >
-          <strong style={{ fontSize: 22 }}>{org.name}</strong>
-          <span style={{ fontSize: 28, fontWeight: 700 }}>
-            Scan to join the queue
-          </span>
-          <QrCode size={180} seed={11} />
-          <span className="small muted">
-            No app needed · Or visit {booking.replace(/^https?:\/\//, '')}
-          </span>
-        </div>
-      </section>
-    </div>
+          Queue settings
+        </Link>
+      </div>
+    </Section>
   );
 }

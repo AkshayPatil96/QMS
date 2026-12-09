@@ -1,6 +1,7 @@
 import { randomBytes, randomUUID } from 'node:crypto';
 import { env } from 'node:process';
 import { expect, test } from '@playwright/test';
+import decodeQr from 'jsqr';
 
 const api = 'http://127.0.0.1:4300/api/v1';
 test.use({ actionTimeout: 15_000 });
@@ -53,6 +54,254 @@ async function addOffering(page, organizationId, name) {
   ).toBeOK();
   return { branch, service };
 }
+
+test('clinic publishes a QR booking and follows it on the tracker and reception TV', async ({
+  page,
+  browser,
+  baseURL,
+}, testInfo) => {
+  const suffix = randomBytes(4).toString('hex');
+  const serviceName = `QR consultation ${suffix}`;
+  const queueName = `Public queue ${suffix}`;
+  await signIn(page, 'clinic.owner@qms-demo.test');
+  const organizationId = new URL(page.url()).pathname.split('/')[2];
+  const dashboard = `/dashboard/${organizationId}`;
+  const { branch, service } = await addOffering(
+    page,
+    organizationId,
+    serviceName,
+  );
+  const headers = { Origin: new URL(page.url()).origin };
+  const created = await page.request.post(
+    `${api}/organizations/${organizationId}/queues`,
+    {
+      headers,
+      data: {
+        branchId: branch.id,
+        serviceId: service.id,
+        name: queueName,
+        tokenPrefix: 'QR',
+        requiresCheckIn: true,
+      },
+    },
+  );
+  await expect(created).toBeOK();
+  const { id: queueId } = await created.json();
+
+  await page.goto(`${dashboard}/queue-settings?queue=${queueId}`);
+  const card = page.getByRole('region', { name: queueName, exact: true });
+  await card.getByRole('button', { name: 'Edit queue' }).click();
+  const settings = page.getByRole('dialog');
+  await expect(
+    settings.getByRole('switch', { name: 'Allow public booking' }),
+  ).not.toBeChecked();
+  await settings.getByRole('switch', { name: 'Allow public booking' }).check();
+  await settings.getByRole('button', { name: 'Save queue' }).click();
+  await card.getByRole('button', { name: 'Booking link & QR' }).click();
+  const bookingLink = await settings
+    .getByRole('textbox', { name: 'Booking link' })
+    .inputValue();
+  const qr = await settings
+    .getByRole('img', { name: 'Booking QR code' })
+    .evaluate((canvas) => ({
+      width: canvas.width,
+      height: canvas.height,
+      pixels: Array.from(
+        canvas.getContext('2d').getImageData(0, 0, canvas.width, canvas.height)
+          .data,
+      ),
+    }));
+  const scanned = decodeQr(
+    Uint8ClampedArray.from(qr.pixels),
+    qr.width,
+    qr.height,
+  )?.data;
+  const qrLink = new URL(bookingLink);
+  qrLink.searchParams.set('via', 'qr');
+  expect(scanned).toBe(qrLink.href);
+  const downloaded = page.waitForEvent('download');
+  await settings.getByRole('button', { name: 'Download QR' }).click();
+  expect((await downloaded).suggestedFilename()).toMatch(/booking-qr\.png$/);
+  await settings.getByRole('button', { name: 'Close dialog' }).click();
+
+  const deskContext = await browser.newContext({ baseURL });
+  const customerContext = await browser.newContext({
+    baseURL,
+    viewport: { width: 390, height: 844 },
+    isMobile: true,
+    hasTouch: true,
+  });
+  const tvContext = await browser.newContext({
+    baseURL,
+    viewport: { width: 1440, height: 810 },
+  });
+  try {
+    const desk = await deskContext.newPage();
+    await signIn(desk, 'reception@qms-demo.test', 'City Care Clinic');
+    const displayApi = `${api}/organizations/${organizationId}/queues/${queueId}/display`;
+    expect((await desk.request.post(displayApi, { headers })).status()).toBe(
+      403,
+    );
+    const salon = await browser.newContext({ baseURL });
+    try {
+      const salonOwner = await salon.newPage();
+      await signIn(salonOwner, 'salon.owner@qms-demo.test');
+      const salonId = new URL(salonOwner.url()).pathname.split('/')[2];
+      expect(
+        (
+          await salonOwner.request.post(
+            `${api}/organizations/${salonId}/queues/${queueId}/display`,
+            { headers },
+          )
+        ).status(),
+      ).toBe(404);
+    } finally {
+      await salon.close();
+    }
+    await desk.goto(`${dashboard}/queue?queue=${queueId}`);
+    await desk.getByRole('button', { name: 'Open queue', exact: true }).click();
+
+    await page.goto(`${dashboard}/displays`);
+    await page
+      .getByRole('combobox', { name: 'Queue', exact: true })
+      .selectOption(queueId);
+    await page.getByRole('button', { name: 'Create display link' }).click();
+    const displayLink = await page
+      .getByLabel('Private display link')
+      .inputValue();
+    const tv = await tvContext.newPage();
+    await tv.goto(displayLink);
+    await expect(
+      tv.getByRole('heading', { name: 'City Care Clinic' }),
+    ).toBeVisible();
+
+    const customer = await customerContext.newPage();
+    await customer.goto(scanned);
+    await expect(
+      customer.getByRole('button', { name: 'Join queue' }),
+    ).not.toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
+    await expect(
+      customer.getByText(serviceName, { exact: true }),
+    ).toBeVisible();
+    await expect
+      .poll(() => customer.evaluate(() => document.documentElement.scrollWidth))
+      .toBeLessThanOrEqual(390);
+    await customer.screenshot({
+      path: testInfo.outputPath('public-booking-mobile.png'),
+      fullPage: true,
+    });
+    const keys = [];
+    const intercept = '**/public/organizations/*/bookings';
+    const loseResponse = async (route) => {
+      if (route.request().method() !== 'POST') return route.continue();
+      keys.push(route.request().headers()['idempotency-key']);
+      if (keys.length > 1) return route.continue();
+      await expect(await route.fetch()).toBeOK();
+      await route.abort();
+    };
+    await customer.route(intercept, loseResponse);
+    await customer.getByLabel('Patient name').fill('QR Patient');
+    await customer.getByRole('button', { name: 'Join queue' }).click();
+    await customer.getByRole('button', { name: 'Retry booking' }).click();
+    await expect(
+      customer.getByRole('heading', { name: 'Token confirmed' }),
+    ).toBeVisible();
+    expect(keys).toHaveLength(2);
+    expect(keys[0]).toBe(keys[1]);
+    await customer.unroute(intercept, loseResponse);
+    await customer.getByRole('link', { name: 'Track my token' }).click();
+    await expect(
+      customer.getByText('Check in at reception when you arrive.'),
+    ).toBeVisible();
+    await customer.reload();
+    await expect(
+      customer.getByText('Check in at reception when you arrive.'),
+    ).toBeVisible();
+
+    const booked = desk.getByRole('row', { name: /QR Patient/ });
+    await expect(booked).toHaveCount(1);
+    await expect(booked.getByText('Online booking · QR')).toBeVisible();
+    await booked.getByRole('button', { name: 'View QR1-001' }).click();
+    const token = desk.getByRole('dialog');
+    await token.getByRole('button', { name: 'Check in', exact: true }).click();
+    await expect(customer.getByText('You’re next')).toBeVisible();
+    await token.getByRole('button', { name: 'Close dialog' }).click();
+
+    await tvContext.setOffline(true);
+    await expect(tv.getByText(/Connection interrupted/)).toBeVisible();
+    await desk.getByRole('button', { name: 'Call next', exact: true }).click();
+    await expect(customer.getByText('Called', { exact: true })).toBeVisible();
+    await tvContext.setOffline(false);
+    await expect(tv.getByText('Now calling')).toBeVisible();
+    await expect(tv.getByText('QR1-001', { exact: true })).toBeVisible();
+    await expect(tv.getByText('QR Patient')).toHaveCount(0);
+    const displayKey = new URLSearchParams(
+      new URL(displayLink).hash.slice(1),
+    ).get('key');
+    const displayResponse = await tv.request.get(`${api}/public/display`, {
+      headers: { Authorization: `Bearer ${displayKey}` },
+    });
+    await expect(displayResponse).toBeOK();
+    expect(await displayResponse.text()).not.toMatch(
+      /QR Patient|customerName|customerPhone|trackingCredential/,
+    );
+    await tv.screenshot({ path: testInfo.outputPath('reception-display.png') });
+    await desk
+      .getByRole('button', { name: 'Start service', exact: true })
+      .click();
+    await desk.getByRole('button', { name: 'Complete', exact: true }).click();
+    await expect(
+      customer.getByText('Completed', { exact: true }),
+    ).toBeVisible();
+
+    await customer.goto(bookingLink);
+    await customer.getByLabel('Patient name').fill('Cancellation guest');
+    await customer.getByRole('button', { name: 'Join queue' }).click();
+    await customer.getByRole('link', { name: 'Track my token' }).click();
+    await customer.getByRole('button', { name: 'Cancel token' }).click();
+    await customer
+      .getByRole('dialog')
+      .getByRole('button', { name: 'Cancel token' })
+      .click();
+    await expect(
+      customer.getByText('Cancelled', { exact: true }),
+    ).toBeVisible();
+    await expect(
+      desk.getByRole('row', { name: /Cancellation guest/ }),
+    ).toHaveCount(0);
+
+    await page.getByRole('button', { name: 'Replace display link' }).click();
+    await page
+      .getByRole('dialog')
+      .getByRole('button', { name: 'Replace link' })
+      .click();
+    const replacement = await page
+      .getByLabel('Private display link')
+      .inputValue();
+    expect(replacement).not.toBe(displayLink);
+    await expect(
+      tv.getByText(/This display link is unavailable/),
+    ).toBeVisible();
+    await tv.goto(replacement);
+    await expect(
+      tv.getByRole('heading', { name: 'City Care Clinic' }),
+    ).toBeVisible();
+    await page.getByRole('button', { name: 'Revoke display link' }).click();
+    await page
+      .getByRole('dialog')
+      .getByRole('button', { name: 'Revoke link' })
+      .click();
+    await expect(
+      tv.getByText(/This display link is unavailable/),
+    ).toBeVisible();
+  } finally {
+    await Promise.all([
+      deskContext.close(),
+      customerContext.close(),
+      tvContext.close(),
+    ]);
+  }
+});
 
 for (const fixture of [
   {

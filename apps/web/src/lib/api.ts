@@ -31,6 +31,7 @@ let sessionRevision = 0;
 function request(
   path: string,
   { method, body, signal, headers }: Options = {},
+  credentials: RequestCredentials = 'include',
 ) {
   const requestHeaders = new Headers(headers);
   if (body !== undefined)
@@ -38,7 +39,7 @@ function request(
   return fetch(baseUrl + path, {
     method,
     signal,
-    credentials: 'include',
+    credentials,
     cache: 'no-store',
     headers: requestHeaders,
     body: body === undefined ? undefined : JSON.stringify(body),
@@ -109,6 +110,13 @@ export async function api<T>(path: string, options: Options = {}): Promise<T> {
       throw new ApiError(401, 'Your session has changed.');
   }
   return read<T>(response);
+}
+
+export async function publicApi<T>(
+  path: string,
+  options: Options = {},
+): Promise<T> {
+  return read<T>(await request(path, options, 'omit'));
 }
 
 export function changeSession(

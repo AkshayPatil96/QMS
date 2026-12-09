@@ -1,6 +1,6 @@
 # QMS
 
-QMS is a queue management system for service businesses. The Next.js workspaces support staff sign-in, organization onboarding, business configuration, and live walk-in queues.
+QMS is a queue management system for service businesses. The Next.js workspaces support staff sign-in, organization onboarding, business configuration, and live queues for walk-ins and online bookings.
 
 ## Local development
 
@@ -30,7 +30,7 @@ For endpoints that manage organizations, settings, branches, services, providers
 
 To try queue configuration, walk-in issuance, call-next, and token history, follow the [local queue walkthrough](docs/local-development.md#try-a-walk-in-queue).
 
-The public booking API uses a separate versioned tracking secret. Configure `PUBLIC_TRACKING_KEYS` before enabling a queue for online booking. See the [public queue API walkthrough](docs/public-queue-api.md).
+Configure `PUBLIC_TRACKING_KEYS` before enabling online booking. See the [online booking and display walkthrough](docs/local-development.md#try-online-booking-and-the-reception-display) and the [public queue API](docs/public-queue-api.md).
 
 The frontend uses `http://localhost:4000/api/v1` by default. If your API runs elsewhere, set `NEXT_PUBLIC_API_URL` to the API's full base URL including `/api/v1`, for example in `apps/web/.env.local`. Include the web origin in the API's `CORS_ORIGINS` and use the same hostname for both local apps.
 

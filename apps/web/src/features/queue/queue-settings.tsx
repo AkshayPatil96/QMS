@@ -22,6 +22,7 @@ import { useWorkspace } from '@/features/auth/workspace';
 import { api, listOptions } from '@/lib/api';
 import { canManage, type Terms } from '@/lib/presentation';
 import { useToast } from '@/providers/query-provider';
+import { BookingShareButton } from './booking-share';
 import {
   accessLost,
   queueApi,
@@ -123,9 +124,20 @@ export function QueueSettingsScreen({
                           {queue.requiresCheckIn ? 'Required' : 'Optional'}
                         </dd>
                       </div>
+                      <div>
+                        <dt>Online booking</dt>
+                        <dd>{queue.allowPublicBooking ? 'Allowed' : 'Off'}</dd>
+                      </div>
                     </dl>
                   </div>
                   <footer className="card-footer">
+                    {queue.allowPublicBooking && queue.status === 'ACTIVE' && (
+                      <BookingShareButton
+                        slug={membership.organization.slug}
+                        queueId={queue.id}
+                        name={queue.name}
+                      />
+                    )}
                     <button
                       type="button"
                       className="btn"
@@ -220,6 +232,7 @@ function QueueForm({
       tokenPrefix: values.tokenPrefix,
       maxTokens: values.maxTokens ? Number(values.maxTokens) : null,
       requiresCheckIn: values.requiresCheckIn,
+      allowPublicBooking: values.allowPublicBooking,
     };
     return queue
       ? api<Queue>(`${base}/queues/${queue.id}`, {
@@ -247,6 +260,7 @@ function QueueForm({
       tokenPrefix: queue?.tokenPrefix ?? '',
       maxTokens: queue?.maxTokens?.toString() ?? '',
       requiresCheckIn: queue?.requiresCheckIn ?? true,
+      allowPublicBooking: queue?.allowPublicBooking ?? false,
       status: queue?.status ?? 'ACTIVE',
     },
   });
@@ -391,6 +405,14 @@ function QueueForm({
               {...register('requiresCheckIn')}
             />{' '}
             Require check-in before calling
+          </label>
+          <label className="switch">
+            <input
+              type="checkbox"
+              role="switch"
+              {...register('allowPublicBooking')}
+            />{' '}
+            Allow public booking
           </label>
           {queue && (
             <label className="field">

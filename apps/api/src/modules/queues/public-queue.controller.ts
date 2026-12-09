@@ -24,6 +24,7 @@ import { Public } from '../../common/access.js';
 import { ifProvided } from '../../common/dto.js';
 import { AuthRateLimitService } from '../auth/auth-rate-limit.service.js';
 import { PublicQueueService } from './public-queue.service.js';
+import { QueueDisplaysService } from './queue-displays.service.js';
 import { IssueWalkInDto } from './token.dto.js';
 
 export class PublicBookingDto extends OmitType(IssueWalkInDto, [
@@ -64,7 +65,23 @@ export class PublicQueueController {
   constructor(
     private readonly queues: PublicQueueService,
     private readonly limits: AuthRateLimitService,
+    private readonly displays: QueueDisplaysService,
   ) {}
+
+  @Get('display')
+  @Header('Cache-Control', 'no-store')
+  @ApiHeader({
+    name: 'Authorization',
+    required: true,
+    description: 'Bearer display credential',
+  })
+  async display(
+    @Req() request: Request,
+    @Headers('authorization') authorization?: string,
+  ) {
+    await this.limits.consume('public-display', request.ip ?? 'unknown', 180);
+    return this.displays.snapshot(authorization);
+  }
 
   @Get('organizations/:slug/booking')
   @Header('Cache-Control', 'no-store')
