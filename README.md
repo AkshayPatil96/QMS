@@ -30,6 +30,8 @@ For endpoints that manage organizations, settings, branches, services, providers
 
 To try queue configuration, walk-in issuance, call-next, and token history, follow the [local queue walkthrough](docs/local-development.md#try-a-walk-in-queue).
 
+The public booking API uses a separate versioned tracking secret. Configure `PUBLIC_TRACKING_KEYS` before enabling a queue for online booking. See the [public queue API walkthrough](docs/public-queue-api.md).
+
 The frontend uses `http://localhost:4000/api/v1` by default. If your API runs elsewhere, set `NEXT_PUBLIC_API_URL` to the API's full base URL including `/api/v1`, for example in `apps/web/.env.local`. Include the web origin in the API's `CORS_ORIGINS` and use the same hostname for both local apps.
 
 After creating an organization in the platform dashboard, copy the owner setup link and share it privately with the owner. The owner picks a password and returns to sign-in. For receptionists and other staff, open **Staff → Invite staff member**. [Staff invitation setup](docs/staff-invitations.md)

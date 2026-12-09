@@ -1,7 +1,8 @@
-import { createHash } from 'node:crypto';
+import { createHash, randomUUID } from 'node:crypto';
 import {
   BadRequestException,
   ConflictException,
+  GoneException,
   Inject,
   Injectable,
   NotFoundException,
@@ -91,6 +92,7 @@ export class TokensService {
           select: {
             id: true,
             actorUserId: true,
+            actorType: true,
             action: true,
             previousStatus: true,
             nextStatus: true,
@@ -111,43 +113,99 @@ export class TokensService {
     );
   }
 
-  issue(
+  async issue(
     actorUserId: string,
     { organizationId }: TenantContext,
     sessionId: string,
     issuanceKey: string,
     input: IssueWalkInDto,
   ) {
+    return tokenView(
+      await this.issueToken(
+        actorUserId,
+        organizationId,
+        sessionId,
+        issuanceKey,
+        input,
+      ),
+    );
+  }
+
+  issueToken(
+    actorUserId: string | null,
+    organizationId: string,
+    sessionId: string,
+    issuanceKey: string,
+    input: IssueWalkInDto,
+    booking?: {
+      queueId: string;
+      entryChannel?: 'QR';
+      trackingFields: (
+        id: string,
+        now: Date,
+      ) => {
+        trackingKeyHash: string;
+        trackingKeyVersion: number;
+        trackingExpiresAt: Date;
+      };
+    },
+  ) {
+    const source = booking ? 'ONLINE_BOOKING' : 'WALK_IN';
+    const entryChannel = booking?.entryChannel ?? null;
     const { customerName, customerPhone = null, checkIn = false } = input;
     const providerId = input.providerId?.toLowerCase() ?? null;
     const issuanceFingerprint = createHash('sha256')
       .update(
-        JSON.stringify([customerName, customerPhone, checkIn, providerId]),
+        JSON.stringify(
+          booking
+            ? [
+                source,
+                booking.queueId,
+                customerName,
+                customerPhone,
+                providerId,
+                entryChannel,
+              ]
+            : [customerName, customerPhone, checkIn, providerId],
+        ),
       )
       .digest('hex');
     return this.prisma.$transaction(async (tx) => {
-      const { session, queueStatus } = await this.lockIntakeSession(
-        tx,
-        organizationId,
-        sessionId,
-      );
+      if (booking) await this.lockActiveOrganization(tx, organizationId);
+      const { session, queueStatus, allowPublicBooking } =
+        await this.lockIntakeSession(tx, organizationId, sessionId);
       const prior = await tx.token.findUnique({
         where: {
-          organizationId_sessionId_issuanceKey: {
+          organizationId_sessionId_source_issuanceKey: {
             organizationId,
             sessionId,
+            source,
             issuanceKey,
           },
         },
-        select: { ...tokenSelect, issuanceFingerprint: true },
+        select: {
+          ...tokenSelect,
+          issuanceFingerprint: true,
+          trackingKeyVersion: true,
+          trackingExpiresAt: true,
+        },
       });
+      if (booking && session.queueId !== booking.queueId)
+        throw new ConflictException(
+          'Refresh queue availability and review your booking',
+        );
       if (prior) {
-        if (prior.issuanceFingerprint !== issuanceFingerprint)
+        if (
+          prior.source !== source ||
+          prior.issuanceFingerprint !== issuanceFingerprint
+        )
           throw new ConflictException(
             'Issuance key was already used with different inputs',
           );
-        return tokenView(prior);
+        return prior;
       }
+      if (booking && !allowPublicBooking)
+        throw new ConflictException('Public booking is unavailable');
       const number = session.nextTokenNumber;
       if (number > (session.maxTokens ?? queueMaxTokenCapacity))
         throw new ConflictException('Session token capacity has been reached');
@@ -156,13 +214,18 @@ export class TokensService {
 
       const waitingSince = await nextWaitingTime(tx, organizationId, sessionId);
       const now = new Date();
+      const id = randomUUID();
       const token = await tx.token.create({
         data: {
+          id,
           organizationId,
           sessionId,
           branchId: session.branchId,
           serviceId: session.serviceId,
           customerName,
+          source,
+          entryChannel,
+          ...booking?.trackingFields(id, now),
           customerPhone,
           providerId,
           checkedInAt: checkIn ? now : null,
@@ -173,7 +236,11 @@ export class TokensService {
           issuanceFingerprint,
           createdAt: now,
         },
-        select: tokenSelect,
+        select: {
+          ...tokenSelect,
+          trackingKeyVersion: true,
+          trackingExpiresAt: true,
+        },
       });
       const { revision } = await tx.queueSession.update({
         where: { organizationId, id: sessionId },
@@ -186,6 +253,7 @@ export class TokensService {
       const event = {
         organizationId,
         actorUserId,
+        actorType: booking ? 'CUSTOMER' : 'STAFF',
         tokenId: token.id,
         createdAt: now,
         nextStatus: 'WAITING',
@@ -206,7 +274,7 @@ export class TokensService {
             revision,
           },
         });
-      return tokenView(token);
+      return token;
     });
   }
 
@@ -285,8 +353,8 @@ export class TokensService {
   }
 
   change(
-    actorUserId: string,
-    { organizationId }: TenantContext,
+    actorUserId: string | null,
+    { organizationId }: Pick<TenantContext, 'organizationId'>,
     sessionId: string,
     id: string,
     input: QueueTokenActionDto,
@@ -305,14 +373,22 @@ export class TokensService {
     }
     const providerId = input.providerId?.toLowerCase() ?? null;
     return this.prisma.$transaction(async (tx) => {
+      if (actorUserId === null)
+        await this.lockActiveOrganization(tx, organizationId);
       const session = await lockSession(tx, organizationId, sessionId);
       const key = { organizationId, sessionId, id };
       const prior = await tx.token.findUnique({
         where: key,
-        select: tokenSelect,
+        select: { ...tokenSelect, trackingExpiresAt: true },
       });
       if (!prior)
         throw new NotFoundException('Token not found in this session');
+      if (actorUserId === null) {
+        if (!prior.trackingExpiresAt || prior.trackingExpiresAt <= new Date())
+          throw new GoneException('Tracking link has expired');
+        if (action !== 'CANCEL' || prior.status !== 'WAITING')
+          throw new ConflictException('Only waiting tokens can be cancelled');
+      }
       const transition = tokenTransitions[action];
       if (
         session.status === 'CLOSED' ||
@@ -369,6 +445,7 @@ export class TokensService {
         data: {
           organizationId,
           actorUserId,
+          actorType: actorUserId === null ? 'CUSTOMER' : 'STAFF',
           tokenId: id,
           action: transition.event,
           previousStatus: prior.status,
@@ -382,20 +459,38 @@ export class TokensService {
     });
   }
 
+  private async lockActiveOrganization(
+    tx: Prisma.TransactionClient,
+    organizationId: string,
+  ) {
+    const active = await tx.$queryRaw<{ id: string }[]>`
+      SELECT id FROM organizations WHERE id = ${organizationId}::uuid AND status = 'ACTIVE'
+      FOR SHARE
+    `;
+    if (!active.length)
+      throw new NotFoundException('Organization is unavailable');
+  }
+
   private async lockIntakeSession(
     tx: Prisma.TransactionClient,
     organizationId: string,
     sessionId: string,
   ) {
-    const [queue] = await tx.$queryRaw<{ status: RecordStatus }[]>`
-      SELECT q.status FROM queue_sessions s
+    const [queue] = await tx.$queryRaw<
+      { status: RecordStatus; allowPublicBooking: boolean }[]
+    >`
+      SELECT q.status, q.allow_public_booking AS "allowPublicBooking" FROM queue_sessions s
       JOIN queues q ON q.organization_id = s.organization_id AND q.id = s.queue_id
       WHERE s.organization_id = ${organizationId}::uuid AND s.id = ${sessionId}::uuid
       FOR SHARE OF q
     `;
     if (!queue) throw new NotFoundException('Queue session not found');
     const session = await lockSession(tx, organizationId, sessionId);
-    return { session, queueStatus: queue.status };
+    return {
+      session,
+      queueStatus: queue.status,
+      allowPublicBooking: queue.allowPublicBooking,
+    };
   }
 
   private async requireIntake(

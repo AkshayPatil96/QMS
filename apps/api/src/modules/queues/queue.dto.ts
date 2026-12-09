@@ -68,6 +68,11 @@ export class CreateQueueDto {
   @ifProvided()
   @IsBoolean()
   requiresCheckIn?: boolean;
+
+  @ApiPropertyOptional({ default: false })
+  @ifProvided()
+  @IsBoolean()
+  allowPublicBooking?: boolean;
 }
 
 export class UpdateQueueDto extends PartialType(

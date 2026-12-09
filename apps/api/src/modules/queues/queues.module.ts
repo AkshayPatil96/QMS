@@ -1,13 +1,16 @@
 import { Module } from '@nestjs/common';
 import { InfrastructureModule } from '../../infrastructure/infrastructure.module.js';
+import { AuthModule } from '../auth/auth.module.js';
+import { PublicQueueController } from './public-queue.controller.js';
+import { PublicQueueService } from './public-queue.service.js';
 import { QueuesController } from './queues.controller.js';
 import { QueuesService } from './queues.service.js';
 import { TokensController } from './tokens.controller.js';
 import { TokensService } from './tokens.service.js';
 
 @Module({
-  imports: [InfrastructureModule],
-  controllers: [QueuesController, TokensController],
-  providers: [QueuesService, TokensService],
+  imports: [InfrastructureModule, AuthModule],
+  controllers: [QueuesController, TokensController, PublicQueueController],
+  providers: [QueuesService, TokensService, PublicQueueService],
 })
 export class QueuesModule {}
