@@ -148,6 +148,16 @@ export function TokenDrawer({
                 <CheckInBadge checkedIn={!!token.checkedInAt} />
               </dd>
             </div>
+            <div>
+              <dt>Source</dt>
+              <dd>
+                {token.source === 'ONLINE_BOOKING'
+                  ? token.entryChannel === 'QR'
+                    ? 'Online booking · QR'
+                    : 'Online booking'
+                  : 'Walk-in'}
+              </dd>
+            </div>
           </dl>
           {mutation.error && <ErrorNotice error={mutation.error} />}
           {canAct && (

@@ -356,10 +356,19 @@ model Queue {
 
   branchService BranchService  @relation(fields: [organizationId, branchId, serviceId], references: [organizationId, branchId, serviceId], onDelete: Restrict)
   sessions      QueueSession[]
+  display       QueueDisplay?
 
   @@unique([organizationId, branchId, serviceId])
   @@unique([organizationId, id, branchId, serviceId])
   @@map("queues")
+}
+
+model QueueDisplay {
+  queueId String @id @map("queue_id") @db.Uuid
+  keyHash String @unique @map("key_hash")
+  queue   Queue  @relation(fields: [queueId], references: [id], onDelete: Cascade)
+
+  @@map("queue_displays")
 }
 
 model QueueSession {

@@ -1,0 +1,352 @@
+'use client';
+
+import { zodResolver } from '@hookform/resolvers/zod';
+import type {
+  PublicBookingConfirmation,
+  PublicBookingListing,
+} from '@qms/types';
+import { publicBookingFormSchema } from '@qms/validation';
+import { useMutation, useQuery } from '@tanstack/react-query';
+import { CircleCheck, MapPin } from 'lucide-react';
+import Link from 'next/link';
+import { useId, useRef, useState } from 'react';
+import { useForm } from 'react-hook-form';
+import type { z } from 'zod';
+import { ErrorNotice, ErrorState, LoadingState } from '@/components/ui';
+import { ApiError, publicApi } from '@/lib/api';
+import {
+  CustomerShell,
+  LinkField,
+  useBrowserLocation,
+} from './public-queue-ui';
+
+type Fields = z.infer<typeof publicBookingFormSchema>;
+type Offering = PublicBookingListing['offerings'][number];
+type Intent = {
+  key: string;
+  offering: Offering;
+  body: Fields & { queueId: string; sessionId: string; entryChannel?: 'QR' };
+};
+
+const availability = {
+  OPEN: 'Open',
+  CLOSED: 'Closed',
+  PAUSED: 'Paused',
+  FULL: 'Full',
+};
+
+function bookingKey() {
+  if (crypto.randomUUID) return crypto.randomUUID();
+  // getRandomValues also works on a clinic's local HTTP network.
+  const bytes = crypto.getRandomValues(new Uint8Array(16));
+  bytes[6] = ((bytes[6] ?? 0) & 15) | 64;
+  bytes[8] = ((bytes[8] ?? 0) & 63) | 128;
+  const hex = Array.from(bytes, (byte) =>
+    byte.toString(16).padStart(2, '0'),
+  ).join('');
+  return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-${hex.slice(12, 16)}-${hex.slice(16, 20)}-${hex.slice(20)}`;
+}
+
+export function CustomerBooking({
+  slug,
+  preferredQueue,
+  fromQr,
+}: {
+  slug: string;
+  preferredQueue?: string;
+  fromQr?: boolean;
+}) {
+  const location = useBrowserLocation();
+  const field = useId();
+  const [selected, setSelected] = useState(preferredQueue ?? '');
+  const sending = useRef(false);
+  const base = `/public/organizations/${encodeURIComponent(slug)}`;
+  const catalog = useQuery({
+    queryKey: ['public', 'booking', slug],
+    queryFn: ({ signal }) =>
+      publicApi<PublicBookingListing>(`${base}/booking`, { signal }),
+    refetchInterval: 15000,
+    refetchOnWindowFocus: 'always',
+  });
+  const {
+    register,
+    handleSubmit,
+    setValue,
+    formState: { errors },
+  } = useForm<Fields>({
+    resolver: zodResolver(publicBookingFormSchema),
+    defaultValues: { customerName: '', customerPhone: '', providerId: '' },
+  });
+  const booking = useMutation({
+    mutationFn: async (request: Intent) => {
+      const { body, key, offering } = request;
+      const confirmation = await publicApi<PublicBookingConfirmation>(
+        `${base}/bookings`,
+        {
+          method: 'POST',
+          headers: { 'Idempotency-Key': key },
+          body: {
+            ...body,
+            customerPhone: body.customerPhone || null,
+            providerId: body.providerId || null,
+          },
+        },
+      );
+      return { confirmation, offering };
+    },
+    onError(error) {
+      if (error instanceof ApiError && error.status === 409) {
+        void catalog.refetch();
+      }
+    },
+    onSettled() {
+      sending.current = false;
+    },
+  });
+  const uncertain =
+    booking.isError &&
+    (!(booking.error instanceof ApiError) ||
+      booking.error.status >= 500 ||
+      booking.error.status === 429);
+  const organization = catalog.data?.organization;
+  const offerings = catalog.data?.offerings ?? [];
+  const offering =
+    offerings.find(({ id }) => id === selected) ??
+    (offerings.length === 1 && !selected ? offerings[0] : undefined);
+  const intake =
+    !catalog.isError &&
+    offering?.availability === 'OPEN' &&
+    Boolean(offering.sessionId);
+  const labels = organization?.settings;
+
+  function send(request: Intent) {
+    if (sending.current) return;
+    sending.current = true;
+    booking.mutate(request);
+  }
+
+  return (
+    <CustomerShell name={organization?.name}>
+      {booking.data ? (
+        <section className="stack" aria-live="polite">
+          <h1>Token confirmed</h1>
+          <div className="token-card">
+            <span className="badge badge-success">
+              <CircleCheck aria-hidden="true" /> Joined the queue
+            </span>
+            <strong className="token-no md">
+              {booking.data.confirmation.displayLabel}
+            </strong>
+            <span>
+              {booking.data.offering.branch.name} ·{' '}
+              {booking.data.offering.service.name}
+            </span>
+          </div>
+          <p>
+            Save your private link to follow your turn and see whether you need
+            to check in.
+          </p>
+          <Link
+            className="btn btn-brand btn-block"
+            href={`/t#token=${booking.data.confirmation.trackingCredential}`}
+          >
+            Track my token
+          </Link>
+          {location && (
+            <LinkField
+              label="Private tracking link"
+              value={
+                new URL(
+                  `/t#token=${booking.data.confirmation.trackingCredential}`,
+                  location,
+                ).href
+              }
+            />
+          )}
+        </section>
+      ) : catalog.isPending ? (
+        <LoadingState label="Loading booking availability…" />
+      ) : !catalog.data ? (
+        <section className="stack">
+          <h1>
+            {catalog.error instanceof ApiError && catalog.error.status === 404
+              ? 'Online booking is unavailable'
+              : 'Booking availability'}
+          </h1>
+          <ErrorState
+            error={catalog.error}
+            retry={() => void catalog.refetch()}
+          />
+        </section>
+      ) : (
+        <section className="stack">
+          <div>
+            <h1>Join the queue</h1>
+            <p className="muted">Get a token for the current session.</p>
+          </div>
+          {catalog.isError && (
+            <ErrorState
+              error={catalog.error}
+              retry={() => void catalog.refetch()}
+            />
+          )}
+          <form
+            className="stack"
+            noValidate
+            onSubmit={(event) =>
+              void handleSubmit((values) => {
+                if (!intake || !offering?.sessionId || uncertain) return;
+                const body: Intent['body'] = {
+                  ...values,
+                  providerId: offering.providers.some(
+                    ({ id }) => id === values.providerId,
+                  )
+                    ? values.providerId
+                    : '',
+                  queueId: offering.id,
+                  sessionId: offering.sessionId,
+                  ...(fromQr &&
+                    preferredQueue === offering.id && { entryChannel: 'QR' }),
+                };
+                send({ key: bookingKey(), offering, body });
+              })(event)
+            }
+          >
+            <fieldset
+              className="stack queue-fields"
+              disabled={booking.isPending || uncertain}
+            >
+              {offerings.length > 1 || !offering ? (
+                <label className="field">
+                  <span>{labels?.serviceLabel ?? 'Service'} and branch</span>
+                  <select
+                    className="input"
+                    value={offering?.id ?? ''}
+                    onChange={(event) => {
+                      setSelected(event.target.value);
+                      setValue('providerId', '');
+                    }}
+                  >
+                    <option value="">Choose a queue</option>
+                    {offerings.map(
+                      ({ id, branch, service, availability: status }) => (
+                        <option key={id} value={id}>
+                          {branch.name} · {service.name} ({availability[status]}
+                          )
+                        </option>
+                      ),
+                    )}
+                  </select>
+                </label>
+              ) : null}
+              {offering && (
+                <div className="card">
+                  <div className="card-body stack-small">
+                    <div className="row">
+                      <strong>{offering.service.name}</strong>
+                      <span
+                        className={`badge ${intake ? 'badge-success' : 'badge-warning'}`}
+                      >
+                        {availability[offering.availability]}
+                      </span>
+                    </div>
+                    <p className="row">
+                      <MapPin aria-hidden="true" size={16} />{' '}
+                      {offering.branch.name}
+                    </p>
+                    {offering.branch.addressLine1 && (
+                      <p className="muted">
+                        {[
+                          offering.branch.addressLine1,
+                          offering.branch.addressLine2,
+                          offering.branch.city,
+                        ]
+                          .filter(Boolean)
+                          .join(', ')}
+                      </p>
+                    )}
+                  </div>
+                </div>
+              )}
+              {offering && offering.providers.length > 0 && (
+                <label className="field">
+                  <span>{labels?.providerLabel ?? 'Provider'}</span>
+                  <select className="input" {...register('providerId')}>
+                    <option value="">First available</option>
+                    {offering.providers.map(({ id, displayName }) => (
+                      <option key={id} value={id}>
+                        {displayName}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+              )}
+              <label className="field">
+                <span>{labels?.customerLabel ?? 'Customer'} name</span>
+                <input
+                  className="input"
+                  autoComplete="name"
+                  {...register('customerName')}
+                  aria-invalid={Boolean(errors.customerName)}
+                  aria-describedby={
+                    errors.customerName ? `${field}-name` : undefined
+                  }
+                />
+                {errors.customerName && (
+                  <small id={`${field}-name`} className="field-error">
+                    {errors.customerName.message}
+                  </small>
+                )}
+              </label>
+              <label className="field">
+                <span>
+                  Phone number <span className="muted">(optional)</span>
+                </span>
+                <input
+                  className="input"
+                  type="tel"
+                  autoComplete="tel"
+                  {...register('customerPhone')}
+                  aria-invalid={Boolean(errors.customerPhone)}
+                  aria-describedby={
+                    errors.customerPhone ? `${field}-phone` : undefined
+                  }
+                />
+                {errors.customerPhone && (
+                  <small id={`${field}-phone`} className="field-error">
+                    {errors.customerPhone.message}
+                  </small>
+                )}
+              </label>
+            </fieldset>
+            {booking.error && <ErrorNotice error={booking.error} />}
+            {uncertain ? (
+              <>
+                <p>
+                  Retry the same request to check whether your token was issued.
+                </p>
+                <button
+                  className="btn btn-brand btn-block"
+                  type="button"
+                  onClick={() => {
+                    if (booking.variables) send(booking.variables);
+                  }}
+                >
+                  Retry booking
+                </button>
+              </>
+            ) : (
+              <button
+                className="btn btn-brand btn-block"
+                type="submit"
+                disabled={!intake || booking.isPending}
+              >
+                {booking.isPending ? 'Joining…' : 'Join queue'}
+              </button>
+            )}
+          </form>
+        </section>
+      )}
+    </CustomerShell>
+  );
+}

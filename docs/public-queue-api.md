@@ -14,3 +14,9 @@ An owner or admin can set `allowPublicBooking: true` in the existing queue creat
 A successful booking returns `displayLabel`, `trackingCredential`, and `trackingExpiresAt`. Keep the credential private and send it in the authorization header for tracking calls. A retry with the same normalized inputs and idempotency key returns the same credential until expiration, including after the session closes. Booking tokens begin unchecked and follow the session's check-in policy. Staff can operate them through the existing queue API.
 
 An invalid link or missing listing returns `404`, an expired link returns `410`, and conflicting inputs or queue state return `409`. When availability changes, reload the offering and confirm the new session before generating a new booking key. A rate-limited request returns `429`; wait briefly and reuse the original key when retrying a booking.
+
+## Reception display
+
+An owner or admin can read display link status, issue a link, or revoke it using `GET`, `POST`, and `DELETE` on `/api/v1/organizations/:organizationId/queues/:queueId/display`. Each queue has one active link. `POST` replaces it and returns the new credential once. QMS stores only its hash.
+
+The browser opens `/display#key=<credential>` and sends the credential as a bearer header to `GET /api/v1/public/display`. The response includes queue and branch labels, session status, active token labels, and up to five eligible waiting token labels. The previous credential returns `404` after a replacement or revocation.

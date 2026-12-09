@@ -129,67 +129,6 @@ export function Timeline({
   );
 }
 
-// ponytail: deterministic placeholder pattern, not a scannable code; swap for a QR library when booking links go live.
-export function QrCode({
-  size = 120,
-  seed = 7,
-}: {
-  size?: number;
-  seed?: number;
-}) {
-  const cells = 25;
-  const cell = size / cells;
-  let state = seed;
-  const random = () => (state = (state * 9301 + 49297) % 233280) / 233280;
-  let path = '';
-  for (let y = 0; y < cells; y++)
-    for (let x = 0; x < cells; x++) {
-      const finder = (x < 8 && y < 8) || (x > 16 && y < 8) || (x < 8 && y > 16);
-      if (!finder && random() > 0.52)
-        path += `M${x * cell} ${y * cell}h${cell}v${cell}h-${cell}z`;
-    }
-  const finder = (x: number, y: number) => (
-    <g key={`${x}-${y}`}>
-      <rect
-        x={x * cell}
-        y={y * cell}
-        width={7 * cell}
-        height={7 * cell}
-        fill="#0f172a"
-      />
-      <rect
-        x={(x + 1) * cell}
-        y={(y + 1) * cell}
-        width={5 * cell}
-        height={5 * cell}
-        fill="#fff"
-      />
-      <rect
-        x={(x + 2) * cell}
-        y={(y + 2) * cell}
-        width={3 * cell}
-        height={3 * cell}
-        fill="#0f172a"
-      />
-    </g>
-  );
-  return (
-    <svg
-      className="qr"
-      width={size + 16}
-      height={size + 16}
-      viewBox={`-8 -8 ${size + 16} ${size + 16}`}
-      role="img"
-      aria-label="QR code placeholder"
-    >
-      <path d={path} fill="#0f172a" />
-      {finder(0, 0)}
-      {finder(18, 0)}
-      {finder(0, 18)}
-    </svg>
-  );
-}
-
 export function BarChart({
   values,
   labels,

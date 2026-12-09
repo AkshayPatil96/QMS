@@ -144,6 +144,13 @@ export function SessionTokens({
                       <td className="num strong">{token.displayLabel}</td>
                       <td>
                         {token.customerName}
+                        {token.source === 'ONLINE_BOOKING' && (
+                          <small className="queue-subtext">
+                            {token.entryChannel === 'QR'
+                              ? 'Online booking · QR'
+                              : 'Online booking'}
+                          </small>
+                        )}
                         {token.maskedPhone && (
                           <small className="queue-subtext">
                             {token.maskedPhone}
