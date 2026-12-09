@@ -318,7 +318,47 @@ test('the migration enforces tenant relationships, uniqueness, and stored-value 
           nextStatus: 'WAITING',
           revision: 1,
         };
-        await tx.tokenEvent.create({ data: event });
+        const staffEvent = await tx.tokenEvent.create({ data: event });
+        assert.equal(staffEvent.actorType, 'STAFF');
+        await rejectWrite(
+          tx,
+          () =>
+            tx.$executeRaw`UPDATE token_events SET actor_user_id = NULL WHERE id = ${staffEvent.id}::uuid`,
+          /token_events_actor_check/,
+        );
+        await rejectWrite(
+          tx,
+          () =>
+            tx.$executeRaw`UPDATE token_events SET actor_type = 'CUSTOMER' WHERE id = ${staffEvent.id}::uuid`,
+          /token_events_actor_check/,
+        );
+        const publicTicket = {
+          ...ticket,
+          source: 'ONLINE_BOOKING',
+          number: 2,
+          displayLabel: 'A1-002',
+          trackingKeyHash: `test-tracking-hash-${key}`,
+          trackingKeyVersion: 1,
+          trackingExpiresAt: new Date(Date.now() + 48 * 60 * 60 * 1000),
+        };
+        const onlineToken = await tx.token.create({ data: publicTicket });
+        const customerEvent = await tx.tokenEvent.create({
+          data: {
+            ...event,
+            tokenId: onlineToken.id,
+            actorType: 'CUSTOMER',
+            actorUserId: null,
+          },
+        });
+        assert.equal(customerEvent.actorUserId, null);
+        await rejectWrite(
+          tx,
+          () =>
+            tx.token.create({
+              data: { ...publicTicket, number: 3, issuanceKey: randomUUID() },
+            }),
+          { code: 'P2002' },
+        );
         await rejectWrite(
           tx,
           () =>

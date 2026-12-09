@@ -1,4 +1,4 @@
-import { randomBytes } from 'node:crypto';
+import { randomBytes, randomUUID } from 'node:crypto';
 import { env } from 'node:process';
 import { expect, test } from '@playwright/test';
 
@@ -51,11 +51,13 @@ async function addOffering(page, organizationId, name) {
       { headers, data: { status: 'ACTIVE' } },
     ),
   ).toBeOK();
+  return { branch, service };
 }
 
 for (const fixture of [
   {
     name: 'City Care Clinic',
+    slug: 'demo-city-care-clinic',
     owner: 'clinic.owner@qms-demo.test',
     service: 'Consultation',
     customer: 'Patient',
@@ -65,6 +67,7 @@ for (const fixture of [
   },
   {
     name: 'Studio Line Salon',
+    slug: 'demo-studio-line-salon',
     owner: 'salon.owner@qms-demo.test',
     service: 'Treatment',
     customer: 'Client',
@@ -73,6 +76,213 @@ for (const fixture of [
     verifyRetry: false,
   },
 ]) {
+  test(`${fixture.name} books a public token and tracks service`, async ({
+    page,
+    request,
+  }) => {
+    const suffix = randomBytes(4).toString('hex');
+    const serviceName = `${fixture.service} ${suffix}`;
+    await signIn(page, fixture.owner);
+    const [, , organizationId] = new URL(page.url()).pathname.split('/');
+    const { branch, service } = await addOffering(
+      page,
+      organizationId,
+      serviceName,
+    );
+    const root = `${api}/organizations/${organizationId}`;
+    const headers = { Origin: new URL(page.url()).origin };
+    const created = await page.request.post(`${root}/queues`, {
+      headers,
+      data: {
+        branchId: branch.id,
+        serviceId: service.id,
+        name: `Online ${suffix}`,
+        tokenPrefix: fixture.prefix,
+        maxTokens: 2,
+        requiresCheckIn: true,
+      },
+    });
+    await expect(created).toBeOK();
+    const queue = await created.json();
+    expect(queue.allowPublicBooking).toBe(false);
+    const listingUrl = `${api}/public/organizations/${fixture.slug}/booking`;
+    const bookingsUrl = `${api}/public/organizations/${fixture.slug}/bookings`;
+    const unpublished = await request.get(listingUrl);
+    if (unpublished.status() !== 404) {
+      await expect(unpublished).toBeOK();
+      expect(
+        (await unpublished.json()).offerings.map(({ id }) => id),
+      ).not.toContain(queue.id);
+    }
+    await expect(
+      await page.request.patch(`${root}/queues/${queue.id}`, {
+        headers,
+        data: { allowPublicBooking: true },
+      }),
+    ).toBeOK();
+    const opened = await page.request.post(
+      `${root}/queues/${queue.id}/sessions`,
+      { headers },
+    );
+    await expect(opened).toBeOK();
+    const session = await opened.json();
+    const listing = await request.get(listingUrl);
+    await expect(listing).toBeOK();
+    const offering = (await listing.json()).offerings.find(
+      ({ id }) => id === queue.id,
+    );
+    expect(offering.availability).toBe('OPEN');
+    const providerId = offering.providers[0].id;
+    const data = {
+      queueId: queue.id,
+      sessionId: session.id,
+      customerName: 'Online guest',
+      customerPhone: '+919876543210',
+      providerId,
+      entryChannel: 'QR',
+    };
+    const bookingHeaders = { 'Idempotency-Key': randomUUID() };
+    const book = (payload = data) =>
+      request.post(bookingsUrl, { headers: bookingHeaders, data: payload });
+    const booked = await book();
+    await expect(booked).toBeOK();
+    const confirmation = await booked.json();
+    expect(await (await book()).json()).toEqual(confirmation);
+    expect(
+      (await book({ ...data, customerName: 'Changed name' })).status(),
+    ).toBe(409);
+    const trackingUrl = `${api}/public/tracking`;
+    const trackingHeaders = {
+      Authorization: `Bearer ${confirmation.trackingCredential}`,
+    };
+    const tracking = () =>
+      request.get(trackingUrl, { headers: trackingHeaders });
+    expect((await request.get(trackingUrl)).status()).toBe(404);
+    const waiting = await (await tracking()).json();
+    expect(waiting).toMatchObject({
+      status: 'WAITING',
+      checkedIn: false,
+      ahead: null,
+    });
+    expect(JSON.stringify(waiting)).not.toMatch(
+      /Online guest|9876543210|trackingCredential|issuanceKey/,
+    );
+
+    const desk = `${root}/queue-sessions/${session.id}`;
+    const [walkIn, online] = await Promise.all([
+      page.request.post(`${desk}/tokens`, {
+        headers: { ...headers, 'Idempotency-Key': randomUUID() },
+        data: { customerName: 'Final walk-in' },
+      }),
+      request.post(bookingsUrl, {
+        headers: { 'Idempotency-Key': randomUUID() },
+        data: { ...data, customerName: 'Final online guest' },
+      }),
+    ]);
+    expect([walkIn.status(), online.status()].sort()).toEqual([201, 409]);
+    const tokens = (await (await page.request.get(`${desk}/tokens`)).json())
+      .items;
+    expect(tokens.map(({ number }) => number).sort()).toEqual([1, 2]);
+    const token = tokens.find(
+      ({ displayLabel }) => displayLabel === confirmation.displayLabel,
+    );
+    expect(token).toMatchObject({
+      source: 'ONLINE_BOOKING',
+      entryChannel: 'QR',
+    });
+    const action = (value) =>
+      page.request.post(`${desk}/tokens/${token.id}/actions`, {
+        headers,
+        data: { action: value },
+      });
+    await expect(await action('CHECK_IN')).toBeOK();
+    const checkedIn = await (await tracking()).json();
+    expect(checkedIn).toMatchObject({ checkedIn: true, ahead: 0 });
+    await expect(
+      await page.request.post(`${desk}/call-next`, {
+        headers,
+        data: { providerId, revision: checkedIn.revision },
+      }),
+    ).toBeOK();
+    expect((await (await tracking()).json()).status).toBe('CALLED');
+    expect(
+      (
+        await request.post(`${trackingUrl}/cancel`, {
+          headers: trackingHeaders,
+        })
+      ).status(),
+    ).toBe(409);
+    await expect(await action('START')).toBeOK();
+    await expect(await action('COMPLETE')).toBeOK();
+    expect((await (await tracking()).json()).status).toBe('COMPLETED');
+    const remaining = tokens.find(({ number }) => number === 2);
+    await expect(
+      await page.request.post(`${desk}/tokens/${remaining.id}/actions`, {
+        headers,
+        data: { action: 'CANCEL', reason: 'OTHER' },
+      }),
+    ).toBeOK();
+    await expect(
+      await page.request.post(`${desk}/actions`, {
+        headers,
+        data: { action: 'CLOSE' },
+      }),
+    ).toBeOK();
+    const nextSession = await page.request.post(
+      `${root}/queues/${queue.id}/sessions`,
+      { headers },
+    );
+    await expect(nextSession).toBeOK();
+    expect(await (await book()).json()).toEqual(confirmation);
+    expect(
+      (
+        await request.post(bookingsUrl, {
+          headers: { 'Idempotency-Key': randomUUID() },
+          data,
+        })
+      ).status(),
+    ).toBe(409);
+    const nextSessionId = (await nextSession.json()).id;
+    const cancellable = await request.post(bookingsUrl, {
+      headers: { 'Idempotency-Key': randomUUID() },
+      data: { ...data, sessionId: nextSessionId },
+    });
+    await expect(cancellable).toBeOK();
+    const { trackingCredential } = await cancellable.json();
+    const cancelled = await request.post(`${trackingUrl}/cancel`, {
+      headers: { Authorization: `Bearer ${trackingCredential}` },
+    });
+    await expect(cancelled).toBeOK();
+    expect((await cancelled.json()).status).toBe('CANCELLED');
+    const nextDesk = `${root}/queue-sessions/${nextSessionId}`;
+    const [cancelledToken] = (
+      await (await page.request.get(`${nextDesk}/tokens`)).json()
+    ).items;
+    const history = await page.request.get(
+      `${nextDesk}/tokens/${cancelledToken.id}`,
+    );
+    await expect(history).toBeOK();
+    expect((await history.json()).events).toEqual([
+      expect.objectContaining({
+        action: 'ISSUED',
+        actorType: 'CUSTOMER',
+        actorUserId: null,
+      }),
+      expect.objectContaining({
+        action: 'CANCELLED',
+        actorType: 'CUSTOMER',
+        actorUserId: null,
+      }),
+    ]);
+    await expect(
+      await page.request.patch(`${root}/queues/${queue.id}`, {
+        headers,
+        data: { allowPublicBooking: false },
+      }),
+    ).toBeOK();
+    expect(await (await book()).json()).toEqual(confirmation);
+  });
+
   test(`${fixture.name} runs a walk-in queue and retains token history`, async ({
     page,
     browser,

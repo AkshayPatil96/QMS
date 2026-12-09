@@ -125,6 +125,7 @@ export type OrganizationDetail = Organization & {
 };
 
 export type Queue = {
+  allowPublicBooking: boolean;
   id: string;
   organizationId: string;
   branchId: string;
@@ -191,7 +192,8 @@ export type QueueToken = {
   sessionId: string;
   number: number;
   displayLabel: string;
-  source: 'WALK_IN';
+  source: 'WALK_IN' | 'ONLINE_BOOKING';
+  entryChannel: 'QR' | null;
   customerName: string;
   maskedPhone: string | null;
   providerId: string | null;
@@ -205,7 +207,8 @@ export type QueueToken = {
 };
 export type QueueTokenEvent = {
   id: string;
-  actorUserId: string;
+  actorUserId: string | null;
+  actorType: 'STAFF' | 'CUSTOMER';
   action:
     | 'ISSUED'
     | 'CHECKED_IN'

@@ -305,8 +305,22 @@ enum TokenStatus {
 
 enum TokenSource {
   WALK_IN
+  ONLINE_BOOKING
 
   @@map("token_source")
+}
+
+enum TokenEventActor {
+  STAFF
+  CUSTOMER
+
+  @@map("token_event_actor")
+}
+
+enum BookingEntryChannel {
+  QR
+
+  @@map("booking_entry_channel")
 }
 
 enum TokenEventAction {
@@ -337,6 +351,8 @@ model Queue {
   status          RecordStatus @default(ACTIVE)
   createdAt       DateTime     @default(now()) @map("created_at") @db.Timestamptz(3)
   updatedAt       DateTime     @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  allowPublicBooking Boolean @default(false) @map("allow_public_booking")
 
   branchService BranchService  @relation(fields: [organizationId, branchId, serviceId], references: [organizationId, branchId, serviceId], onDelete: Restrict)
   sessions      QueueSession[]
@@ -373,27 +389,31 @@ model QueueSession {
 }
 
 model Token {
-  id                  String      @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  organizationId      String      @map("organization_id") @db.Uuid
-  sessionId           String      @map("session_id") @db.Uuid
-  branchId            String      @map("branch_id") @db.Uuid
-  serviceId           String      @map("service_id") @db.Uuid
-  providerId          String?     @map("provider_id") @db.Uuid
+  id                  String               @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  organizationId      String               @map("organization_id") @db.Uuid
+  sessionId           String               @map("session_id") @db.Uuid
+  branchId            String               @map("branch_id") @db.Uuid
+  serviceId           String               @map("service_id") @db.Uuid
+  providerId          String?              @map("provider_id") @db.Uuid
   number              Int
-  displayLabel        String      @map("display_label")
-  source              TokenSource @default(WALK_IN)
-  customerName        String      @map("customer_name")
-  customerPhone       String?     @map("customer_phone")
-  status              TokenStatus @default(WAITING)
-  checkedInAt         DateTime?   @map("checked_in_at") @db.Timestamptz(3)
-  waitingSince        DateTime    @default(now()) @map("waiting_since") @db.Timestamptz(3)
-  calledAt            DateTime?   @map("called_at") @db.Timestamptz(3)
-  startedAt           DateTime?   @map("started_at") @db.Timestamptz(3)
-  resolvedAt          DateTime?   @map("resolved_at") @db.Timestamptz(3)
-  issuanceKey         String      @map("issuance_key") @db.Uuid
-  issuanceFingerprint String      @map("issuance_fingerprint")
-  createdAt           DateTime    @default(now()) @map("created_at") @db.Timestamptz(3)
-  updatedAt           DateTime    @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
+  displayLabel        String               @map("display_label")
+  source              TokenSource          @default(WALK_IN)
+  entryChannel        BookingEntryChannel? @map("entry_channel")
+  trackingKeyHash     String?              @unique @map("tracking_key_hash")
+  trackingKeyVersion  Int?                 @map("tracking_key_version")
+  trackingExpiresAt   DateTime?            @map("tracking_expires_at") @db.Timestamptz(3)
+  customerName        String               @map("customer_name")
+  customerPhone       String?              @map("customer_phone")
+  status              TokenStatus          @default(WAITING)
+  checkedInAt         DateTime?            @map("checked_in_at") @db.Timestamptz(3)
+  waitingSince        DateTime             @default(now()) @map("waiting_since") @db.Timestamptz(3)
+  calledAt            DateTime?            @map("called_at") @db.Timestamptz(3)
+  startedAt           DateTime?            @map("started_at") @db.Timestamptz(3)
+  resolvedAt          DateTime?            @map("resolved_at") @db.Timestamptz(3)
+  issuanceKey         String               @map("issuance_key") @db.Uuid
+  issuanceFingerprint String               @map("issuance_fingerprint")
+  createdAt           DateTime             @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt           DateTime             @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
 
   session            QueueSession        @relation(fields: [organizationId, sessionId, branchId, serviceId], references: [organizationId, id, branchId, serviceId], onDelete: Restrict)
   providerAssignment ProviderAssignment? @relation(fields: [organizationId, providerId, branchId, serviceId], references: [organizationId, providerId, branchId, serviceId], onDelete: Restrict)
@@ -401,7 +421,7 @@ model Token {
 
   @@unique([organizationId, id])
   @@unique([organizationId, sessionId, number])
-  @@unique([organizationId, sessionId, issuanceKey])
+  @@unique([organizationId, sessionId, source, issuanceKey])
   @@index([organizationId, sessionId, status, waitingSince, number], map: "tokens_session_status_waiting_idx")
   @@index([organizationId, providerId, branchId, serviceId])
   @@map("tokens")
@@ -411,7 +431,8 @@ model TokenEvent {
   id             String           @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
   organizationId String           @map("organization_id") @db.Uuid
   tokenId        String           @map("token_id") @db.Uuid
-  actorUserId    String           @map("actor_user_id") @db.Uuid
+  actorUserId    String?          @map("actor_user_id") @db.Uuid
+  actorType      TokenEventActor  @default(STAFF) @map("actor_type")
   action         TokenEventAction
   previousStatus TokenStatus?     @map("previous_status")
   nextStatus     TokenStatus?     @map("next_status")
@@ -419,8 +440,8 @@ model TokenEvent {
   revision       Int
   createdAt      DateTime         @default(now()) @map("created_at") @db.Timestamptz(3)
 
-  token Token      @relation(fields: [organizationId, tokenId], references: [organizationId, id], onDelete: Restrict)
-  actor Membership @relation(fields: [organizationId, actorUserId], references: [organizationId, userId], onDelete: Restrict)
+  token Token       @relation(fields: [organizationId, tokenId], references: [organizationId, id], onDelete: Restrict)
+  actor Membership? @relation(fields: [organizationId, actorUserId], references: [organizationId, userId], onDelete: Restrict)
 
   @@unique([organizationId, tokenId, revision])
   @@index([organizationId, actorUserId])

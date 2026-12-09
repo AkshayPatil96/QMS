@@ -24,6 +24,25 @@ const schema = z.object({
     .min(32)
     .refine((value) => !value.startsWith('replace-with-')),
   JWT_ACCESS_TTL_SECONDS: z.coerce.number().int().min(1).max(3600).default(900),
+  PUBLIC_TRACKING_KEYS: optional(
+    z.string().transform((value, context) => {
+      let keys: unknown;
+      try {
+        keys = JSON.parse(value);
+      } catch {
+        keys = null;
+      }
+      const parsed = z
+        .record(z.string().regex(/^[1-9][0-9]{0,8}$/), z.string().min(32))
+        .safeParse(keys);
+      if (parsed.success && Object.keys(parsed.data).length) return parsed.data;
+      context.addIssue({
+        code: 'custom',
+        message: 'Expected a map of tracking key versions to secrets',
+      });
+      return z.NEVER;
+    }),
+  ),
   REFRESH_SESSION_TTL_SECONDS: z.coerce
     .number()
     .int()
@@ -65,5 +84,13 @@ export function validateEnvironment(
     ].join(', ');
     throw new Error(`Invalid or missing environment variables: ${keys}`);
   }
+  if (
+    Object.values(result.data.PUBLIC_TRACKING_KEYS ?? {}).includes(
+      result.data.JWT_ACCESS_SECRET,
+    )
+  )
+    throw new Error(
+      'PUBLIC_TRACKING_KEYS must be separate from JWT_ACCESS_SECRET',
+    );
   return result.data;
 }
