@@ -147,7 +147,7 @@ export function CustomerBooking({
             to check in.
           </p>
           <Link
-            className="btn btn-brand btn-block"
+            className="btn btn-primary btn-block"
             href={`/t#token=${booking.data.confirmation.trackingCredential}`}
           >
             Track my token
@@ -326,7 +326,7 @@ export function CustomerBooking({
                   Retry the same request to check whether your token was issued.
                 </p>
                 <button
-                  className="btn btn-brand btn-block"
+                  className="btn btn-primary btn-block"
                   type="button"
                   onClick={() => {
                     if (booking.variables) send(booking.variables);
@@ -337,7 +337,7 @@ export function CustomerBooking({
               </>
             ) : (
               <button
-                className="btn btn-brand btn-block"
+                className="btn btn-primary btn-block"
                 type="submit"
                 disabled={!intake || booking.isPending}
               >

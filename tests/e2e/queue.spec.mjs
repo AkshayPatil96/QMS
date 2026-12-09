@@ -178,6 +178,9 @@ test('clinic publishes a QR booking and follows it on the tracker and reception 
     const customer = await customerContext.newPage();
     await customer.goto(scanned);
     await expect(
+      customer.getByRole('button', { name: 'Join queue' }),
+    ).not.toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
+    await expect(
       customer.getByText(serviceName, { exact: true }),
     ).toBeVisible();
     await expect

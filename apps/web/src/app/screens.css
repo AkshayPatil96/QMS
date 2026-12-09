@@ -924,6 +924,10 @@
   overflow-wrap: anywhere;
   font-size: clamp(2.75rem, 9vw, 10rem);
 }
+.live-tv-calls .tv-now {
+  align-content: center;
+  gap: 0.65em;
+}
 .live-tv-multiple .tv-now-token {
   font-size: clamp(2.5rem, 5vw, 6rem);
 }
@@ -1000,14 +1004,14 @@
   gap: 12px;
   align-items: center;
   padding: 14px 16px;
-  background: var(--brand);
-  color: #fff;
+  background: var(--primary);
+  color: var(--primary-foreground);
 }
 .cx-head .avatar {
   width: 42px;
   height: 42px;
-  background: #fff;
-  color: var(--brand);
+  background: var(--primary-foreground);
+  color: var(--primary);
 }
 .cx-head small {
   display: block;
@@ -1043,15 +1047,6 @@
   padding: 12px 16px calc(12px + env(safe-area-inset-bottom));
   border-top: 1px solid var(--border);
   background: var(--card);
-}
-.btn-brand {
-  border-color: var(--brand);
-  background: var(--brand);
-  color: #fff;
-}
-.btn-brand:hover {
-  border-color: var(--brand);
-  background: color-mix(in srgb, var(--brand) 88%, #000);
 }
 .cx-foot {
   padding: 12px;
