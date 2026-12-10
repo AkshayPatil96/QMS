@@ -1,6 +1,7 @@
 import { createHash, createHmac } from 'node:crypto';
 import {
   ConflictException,
+  ForbiddenException,
   GoneException,
   Inject,
   Injectable,
@@ -200,7 +201,11 @@ export class PublicQueueService {
       async (tx) => {
         const token = await this.resolveTracking(tx, authorization);
         const { session } = token;
-        const { branch, service, providers } = token;
+        const {
+          branch,
+          service: { defaultDurationMinutes, ...service },
+          providers,
+        } = token;
         const eligibleProviders = token.providerId
           ? providers.filter((id) => id === token.providerId)
           : providers;
@@ -251,6 +256,13 @@ export class PublicQueueService {
           sessionStatus: session.status,
           revision: session.revision,
           ahead,
+          // ponytail: flat service duration; switch to measured service times once history exists.
+          estimatedWaitMinutes:
+            ahead === null
+              ? null
+              : Math.ceil(
+                  (ahead * defaultDurationMinutes) / eligibleProviders.length,
+                ),
           branch,
           service,
           providerLabel: token.providerAssignment?.provider.displayName ?? null,
@@ -326,7 +338,12 @@ export class PublicQueueService {
                         },
                       },
                     },
-                    service: { select: serviceSelect },
+                    service: {
+                      select: {
+                        ...serviceSelect,
+                        defaultDurationMinutes: true,
+                      },
+                    },
                     assignments: {
                       where: {
                         status: 'ACTIVE',
@@ -349,8 +366,9 @@ export class PublicQueueService {
       assignments,
     } = token.session.queue.branchService;
     const { status: organizationStatus, ...brand } = organization;
+    // 403, not 503: the exception filter hides 5xx messages, and customers need this one.
     if (organizationStatus !== 'ACTIVE')
-      throw new ServiceUnavailableException(
+      throw new ForbiddenException(
         'This business is temporarily unavailable. Please contact them directly.',
       );
     if (!token.trackingExpiresAt || token.trackingExpiresAt <= new Date())

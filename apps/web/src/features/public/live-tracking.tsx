@@ -92,6 +92,12 @@ export function LiveTracking() {
                           : `${data.ahead} checked in ahead of you right now.`}
                       </span>
                     )}
+                    {!!data.estimatedWaitMinutes && (
+                      <span>
+                        About {data.estimatedWaitMinutes} min wait if you check
+                        in now
+                      </span>
+                    )}
                   </>
                 ) : (
                   <>
@@ -102,6 +108,9 @@ export function LiveTracking() {
                           ? 'You’re next'
                           : `${data.ahead} ahead of you`}
                       </strong>
+                    )}
+                    {!!data.estimatedWaitMinutes && (
+                      <span>About {data.estimatedWaitMinutes} min wait</span>
                     )}
                   </>
                 ))}

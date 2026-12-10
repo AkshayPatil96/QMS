@@ -1,5 +1,6 @@
 import { notFound } from 'next/navigation';
 import {
+  AccountSecurity,
   Audit,
   Categories,
   Health,
@@ -19,6 +20,7 @@ const adminSections = {
   audit: [Audit, 'Audit logs'],
   health: [Health, 'System health'],
   settings: [Settings, 'Platform settings'],
+  account: [AccountSecurity, 'Password and sessions'],
 } as const;
 
 type Props = { params: Promise<{ section: string }> };

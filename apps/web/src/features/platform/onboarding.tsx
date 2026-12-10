@@ -436,7 +436,8 @@ export function CreateOrganization() {
           ]}
         />
         <Notice icon={Info} title="Saved with the organization">
-          The owner can change these later in Settings → Terminology.
+          The owner can change these later in Settings → Terminology. Screens
+          are in English for now; the language is kept for translated pages.
         </Notice>
       </div>
     </div>,

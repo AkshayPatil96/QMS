@@ -193,7 +193,7 @@ export function PlatformOrganizationDetail({ id }: { id: string }) {
           <strong>Customer records are private</strong>
           <p>
             You can see counts and configuration, not customers’ names or phone
-            numbers. Every view here is recorded in the audit log.
+            numbers. Changes you make here are recorded in the audit log.
           </p>
         </div>
       </div>

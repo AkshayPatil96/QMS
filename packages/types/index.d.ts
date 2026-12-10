@@ -188,6 +188,7 @@ export type PublicTrackingSnapshot = {
   sessionStatus: QueueSessionStatus;
   revision: number;
   ahead: number | null;
+  estimatedWaitMinutes: number | null;
   branch: PublicBookingListing['offerings'][number]['branch'];
   service: { id: string; name: string };
   providerLabel: string | null;

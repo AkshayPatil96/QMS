@@ -66,7 +66,8 @@ export function passwordProblem(password: string, email?: string) {
   if (password.length > staffPasswordLimits.maximum)
     return `Use at most ${staffPasswordLimits.maximum} characters`;
   const lower = password.toLowerCase();
-  if (commonPasswords.has(lower) || /^(.)\1+$/.test(password))
+  // Fewer than 4 distinct characters (aaaaaaa1, abababab) is trivially guessable.
+  if (commonPasswords.has(lower) || new Set(lower).size < 4)
     return 'This password is too common. Choose one that is harder to guess';
   const local = email?.split('@')[0]?.toLowerCase();
   if (local && local.length >= 3 && lower.includes(local))

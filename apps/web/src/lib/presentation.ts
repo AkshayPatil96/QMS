@@ -85,11 +85,29 @@ export const toSlug = (text: string) =>
     .replace(/[^a-z0-9]+/g, '-')
     .replace(/^-|-$/g, '');
 
+// Chromium still reports some legacy IANA ids; stored data uses the current names.
+const legacyZones: Record<string, string> = {
+  'Asia/Calcutta': 'Asia/Kolkata',
+  'Asia/Katmandu': 'Asia/Kathmandu',
+  'Asia/Rangoon': 'Asia/Yangon',
+  'Asia/Saigon': 'Asia/Ho_Chi_Minh',
+  'Europe/Kiev': 'Europe/Kyiv',
+  'America/Godthab': 'America/Nuuk',
+  'Pacific/Ponape': 'Pacific/Pohnpei',
+  'Pacific/Truk': 'Pacific/Chuuk',
+  'Pacific/Enderbury': 'Pacific/Kanton',
+  'Atlantic/Faeroe': 'Atlantic/Faroe',
+};
 const zones =
   typeof Intl.supportedValuesOf === 'function'
-    ? Intl.supportedValuesOf('timeZone')
-    : ['Asia/Kolkata'];
-export const timeZoneOptions = [...new Set(['UTC', ...zones])].map((value) => ({
+    ? Intl.supportedValuesOf('timeZone').map(
+        (zone) => legacyZones[zone] ?? zone,
+      )
+    : [];
+const commonZones = ['Asia/Kolkata', 'Asia/Dubai', 'Asia/Singapore', 'UTC'];
+export const timeZoneOptions = [
+  ...new Set([...commonZones, ...zones.sort()]),
+].map((value) => ({
   value,
   label: value.replaceAll('_', ' '),
 }));

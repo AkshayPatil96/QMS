@@ -24,6 +24,7 @@ import { Dialog } from '@/components/dialog';
 import { Kpi, PreviewNotice, SampleBadge } from '@/components/kit';
 import { Avatar, PageHeading } from '@/components/ui';
 import { categoryLabels } from '@/lib/presentation';
+import { SecurityTab } from '@/features/management/settings-tabs';
 import { useToast } from '@/providers/query-provider';
 import {
   auditEntries,
@@ -468,6 +469,18 @@ export function Health() {
         Connection strings, credentials and payloads are never shown on this
         page.
       </p>
+    </>
+  );
+}
+
+export function AccountSecurity() {
+  return (
+    <>
+      <PageHeading
+        title="Password and sessions"
+        description="Change your password and sign out browsers you no longer use."
+      />
+      <SecurityTab />
     </>
   );
 }

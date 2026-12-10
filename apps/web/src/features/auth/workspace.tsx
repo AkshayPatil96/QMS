@@ -11,6 +11,7 @@ import {
   ContactRound,
   CreditCard,
   HeartPulse,
+  KeyRound,
   Layers,
   ListOrdered,
   MonitorPlay,
@@ -275,11 +276,13 @@ function AccountMenu({
   role,
   canSwitch,
   showPlatform,
+  securityHref,
 }: {
   name: string;
   role: string;
   canSwitch: boolean;
   showPlatform: boolean;
+  securityHref: string;
 }) {
   const router = useRouter();
   const client = useQueryClient();
@@ -297,6 +300,10 @@ function AccountMenu({
           <UserRound />
           {role}
         </div>
+        <Link className="btn btn-ghost" href={securityHref}>
+          <KeyRound />
+          Password and sessions
+        </Link>
         {canSwitch && (
           <Link className="btn btn-ghost" href="/organizations">
             <ArrowLeftRight />
@@ -362,17 +369,31 @@ function WorkspaceShell({
     0,
   );
   const items = navItems(membership, terms, waiting);
-  // Route metadata is rendered on the server without the tenant's labels.
+  // Route metadata is rendered on the server without the tenant's labels, and
+  // Next applies streamed metadata after hydration, so re-apply on head changes.
   useEffect(() => {
     if (!terms) return;
-    const title = document.title;
-    const next = title
-      .replace(/^Providers\b/, terms.providers)
-      .replace(/^Services\b/, terms.services)
-      .replace(/^Provider assignments\b/, `${terms.provider} assignments`)
-      .replace(/^Branch services\b/, `Branch ${terms.services.toLowerCase()}`);
-    if (next !== title) document.title = next;
-  });
+    const apply = () => {
+      const title = document.title;
+      const next = title
+        .replace(/^Providers\b/, terms.providers)
+        .replace(/^Services\b/, terms.services)
+        .replace(/^Provider assignments\b/, `${terms.provider} assignments`)
+        .replace(
+          /^Branch services\b/,
+          `Branch ${terms.services.toLowerCase()}`,
+        );
+      if (next !== title) document.title = next;
+    };
+    apply();
+    const observer = new MutationObserver(apply);
+    observer.observe(document.head, {
+      childList: true,
+      subtree: true,
+      characterData: true,
+    });
+    return () => observer.disconnect();
+  }, [terms]);
   const manager = !!membership && canManage(membership.role);
   const active = items.find(
     (item) =>
@@ -490,6 +511,11 @@ function WorkspaceShell({
               name={name}
               role={role}
               canSwitch={session.memberships.length > 0}
+              securityHref={
+                membership
+                  ? `/dashboard/${membership.organization.id}/settings?tab=security`
+                  : '/admin/account'
+              }
               showPlatform={
                 !!membership && session.user.platformRole === 'SUPER_ADMIN'
               }
