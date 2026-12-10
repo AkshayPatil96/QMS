@@ -1,5 +1,6 @@
 import { ConflictException, NotFoundException } from '@nestjs/common';
 import type { Prisma } from '@qms/database';
+import { serviceDateAt } from './queue-session.js';
 import type {
   QueueToken,
   QueueTokenAction,
@@ -114,6 +115,10 @@ export async function nextWaitingTime(
 }
 
 // Online bookings need someone who can serve them, and one live token per phone.
+export function isPastServiceDate(serviceDate: Date, timeZone: string) {
+  return serviceDate < serviceDateAt(new Date(), timeZone);
+}
+
 export async function requireBookableSession(
   tx: Prisma.TransactionClient,
   {
@@ -121,14 +126,23 @@ export async function requireBookableSession(
     organizationId,
     branchId,
     serviceId,
+    serviceDate,
+    timezone,
   }: {
     id: string;
     organizationId: string;
     branchId: string;
     serviceId: string;
+    serviceDate: Date;
+    timezone: string;
   },
   customerPhone: string | null,
 ) {
+  // Sessions don't auto-close at midnight; an earlier day's session must not take new online bookings.
+  if (isPastServiceDate(serviceDate, timezone))
+    throw new ConflictException(
+      'Today’s session hasn’t opened yet. Please try again later.',
+    );
   const providers = await tx.providerAssignment.count({
     where: {
       organizationId,

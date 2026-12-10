@@ -67,6 +67,24 @@ export function dateLabel(value: string) {
   });
 }
 
+// Session dates are calendar days (YYYY-MM-DD); format in UTC so no offset shifts the day.
+export function serviceDateLabel(value: string) {
+  return new Date(`${value}T00:00:00Z`).toLocaleDateString(undefined, {
+    weekday: 'short',
+    day: 'numeric',
+    month: 'short',
+    timeZone: 'UTC',
+  });
+}
+
+// en-CA formats as YYYY-MM-DD, matching session service dates.
+export function isPastServiceDay(serviceDate: string, timeZone: string) {
+  return (
+    serviceDate.slice(0, 10) <
+    new Intl.DateTimeFormat('en-CA', { timeZone }).format(new Date())
+  );
+}
+
 // Month names avoid the 12/11 vs 11/12 ambiguity of numeric dates.
 export function dateTimeLabel(value: string) {
   return new Date(value).toLocaleString(undefined, {

@@ -17,6 +17,7 @@ import {
   PRISMA,
 } from '../../infrastructure/infrastructure.module.js';
 import type { PublicBookingDto } from './public-queue.controller.js';
+import { isPastServiceDate } from './token-lifecycle.js';
 import { TokensService } from './tokens.service.js';
 
 const branchSelect = {
@@ -106,6 +107,8 @@ export class PublicQueueService {
                 status: true,
                 nextTokenNumber: true,
                 maxTokens: true,
+                serviceDate: true,
+                timezone: true,
               },
             },
           },
@@ -117,16 +120,18 @@ export class PublicQueueService {
           offerings: queues.map(
             ({ id, name, branchService, sessions: [session] }) => {
               const { assignments, ...offering } = branchService;
-              const availability = !session
-                ? 'CLOSED'
-                : !assignments.length
-                  ? 'UNAVAILABLE'
-                  : session.status === 'PAUSED'
-                    ? 'PAUSED'
-                    : session.nextTokenNumber >
-                        (session.maxTokens ?? queueMaxTokenCapacity)
-                      ? 'FULL'
-                      : 'OPEN';
+              const availability =
+                !session ||
+                isPastServiceDate(session.serviceDate, session.timezone)
+                  ? 'CLOSED'
+                  : !assignments.length
+                    ? 'UNAVAILABLE'
+                    : session.status === 'PAUSED'
+                      ? 'PAUSED'
+                      : session.nextTokenNumber >
+                          (session.maxTokens ?? queueMaxTokenCapacity)
+                        ? 'FULL'
+                        : 'OPEN';
               return {
                 id,
                 name,

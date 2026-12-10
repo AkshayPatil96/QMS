@@ -12,7 +12,7 @@ import {
 } from '@/components/ui';
 import { useWorkspace } from '@/features/auth/workspace';
 import { SessionBadge } from '@/features/sample/badges';
-import type { Terms } from '@/lib/presentation';
+import { serviceDateLabel, type Terms } from '@/lib/presentation';
 import {
   accessLost,
   canOperateQueue,
@@ -146,7 +146,8 @@ function QueueHistory({ queue, terms }: { queue: QueueSummary; terms: Terms }) {
                 {sessions.data.items.map(
                   ({ id, serviceDate, ordinal, status }) => (
                     <option key={id} value={id}>
-                      {serviceDate} · Session {ordinal} · {status.toLowerCase()}
+                      {serviceDateLabel(serviceDate)} · Session {ordinal} ·{' '}
+                      {status.toLowerCase()}
                     </option>
                   ),
                 )}

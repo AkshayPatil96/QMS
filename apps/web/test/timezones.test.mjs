@@ -8,3 +8,8 @@ test('timezone options use current IANA names with common zones first', () => {
   assert.ok(!values.includes('Asia/Calcutta'));
   assert.equal(new Set(values).size, values.length);
 });
+
+test('session dates keep their calendar day', async () => {
+  const { serviceDateLabel } = await import('../src/lib/presentation.ts');
+  assert.match(serviceDateLabel('2026-12-10'), /10/);
+});

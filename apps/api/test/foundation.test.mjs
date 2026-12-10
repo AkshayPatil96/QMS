@@ -9,6 +9,7 @@ import {
   TenantAccessGuard,
 } from '../dist/common/access.js';
 import { serviceDateAt } from '../dist/modules/queues/queue-session.js';
+import { isPastServiceDate } from '../dist/modules/queues/token-lifecycle.js';
 
 test('the queue service date uses the branch time zone at midnight', () => {
   const opening = new Date('2026-12-06T19:00:00Z');
@@ -20,6 +21,13 @@ test('the queue service date uses the branch time zone at midnight', () => {
     serviceDateAt(opening, 'America/New_York').toISOString(),
     '2026-12-06T00:00:00.000Z',
   );
+});
+
+test('a session from an earlier branch-local day is past', () => {
+  const today = serviceDateAt(new Date(), 'Asia/Kolkata');
+  const yesterday = new Date(today.getTime() - 86_400_000);
+  assert.equal(isPastServiceDate(today, 'Asia/Kolkata'), false);
+  assert.equal(isPastServiceDate(yesterday, 'Asia/Kolkata'), true);
 });
 
 test('the API serves liveness and OpenAPI with safe errors and restricted CORS', async (t) => {

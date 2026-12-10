@@ -34,7 +34,12 @@ import {
 import { useWorkspace } from '@/features/auth/workspace';
 import { CheckInBadge, SessionBadge } from '@/features/sample/badges';
 import { api } from '@/lib/api';
-import { canManage, type Terms } from '@/lib/presentation';
+import {
+  canManage,
+  isPastServiceDay,
+  serviceDateLabel,
+  type Terms,
+} from '@/lib/presentation';
 import { useToast } from '@/providers/query-provider';
 import {
   accessLost,
@@ -311,8 +316,8 @@ function ActiveDesk({
             />
           </div>
           <p className="small muted">
-            {queue.branch.name} · {session.serviceDate} · Opened at{' '}
-            {queueTime(session.openedAt, session.timezone)}
+            {queue.branch.name} · {serviceDateLabel(session.serviceDate)} ·
+            Opened at {queueTime(session.openedAt, session.timezone)}
           </p>
         </div>
         {session.status !== 'CLOSED' && (
@@ -354,6 +359,14 @@ function ActiveDesk({
             </button>
           </div>
         )}
+        {session.status !== 'CLOSED' &&
+          isPastServiceDay(session.serviceDate, session.timezone) && (
+            <div className="alert alert-warning" role="status">
+              This session is from {serviceDateLabel(session.serviceDate)}.
+              Online booking stays closed until you close it and open today’s
+              session.
+            </div>
+          )}
         {unresolved > 0 && (
           <p className="small muted queue-session-foot" id="queue-close-help">
             Resolve {unresolved} outstanding{' '}
