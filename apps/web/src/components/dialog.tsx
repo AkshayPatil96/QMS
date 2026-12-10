@@ -59,6 +59,7 @@ export function ConfirmDialog({
   title,
   text,
   confirm,
+  dismiss = 'Cancel',
   danger = false,
   reason,
   onConfirm,
@@ -67,6 +68,7 @@ export function ConfirmDialog({
   title: string;
   text: string;
   confirm: string;
+  dismiss?: string;
   danger?: boolean;
   reason?: string;
   onConfirm: (reason: string) => void;
@@ -99,7 +101,7 @@ export function ConfirmDialog({
         )}
         <div className="form-actions">
           <button type="button" className="btn" onClick={onClose}>
-            Cancel
+            {dismiss}
           </button>
           <button
             type="submit"

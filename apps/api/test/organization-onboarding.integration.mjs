@@ -246,11 +246,20 @@ test('platform onboarding is transactional and supports one-time owner setup and
     (await result.json()).items.map(({ id }) => id),
     [organizationId],
   );
+  const memberships = async () =>
+    await (await send('auth/memberships', { cookie: ownerCookie })).json();
   const activeMemberships = async () =>
-    (
-      await (await send('auth/memberships', { cookie: ownerCookie })).json()
-    ).map(({ organization }) => organization.id);
+    (await memberships())
+      .filter(({ organization }) => organization.status === 'ACTIVE')
+      .map(({ organization }) => organization.id);
   assert.deepEqual(await activeMemberships(), [second.organization.id]);
+  // Inactive tenants stay listed so the workspace can explain why access is paused.
+  assert.equal(
+    (await memberships()).find(
+      ({ organization }) => organization.id === organizationId,
+    )?.organization.status,
+    'INACTIVE',
+  );
   assert.equal((await setStatus('ACTIVE')).status, 200);
   assert.equal((await activeMemberships()).length, 2);
 

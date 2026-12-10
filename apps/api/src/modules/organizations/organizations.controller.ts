@@ -11,10 +11,11 @@ import {
 } from '@nestjs/common';
 import { ApiOperation, ApiTags } from '@nestjs/swagger';
 import { CurrentUser, RequirePlatformPermission } from '../../common/access.js';
-import { ListNamedRecordsDto, SetRecordStatusDto } from '../../common/dto.js';
+import { SetRecordStatusDto } from '../../common/dto.js';
 import type { AuthenticatedUser } from '../auth/auth.service.js';
 import {
   CreateOrganizationDto,
+  ListOrganizationsDto,
   UpdateOrganizationDto,
 } from './onboarding.dto.js';
 import { OrganizationsService } from './organizations.service.js';
@@ -39,7 +40,7 @@ export class OrganizationsController {
 
   @Get()
   @Header('Cache-Control', 'no-store')
-  list(@Query() query: ListNamedRecordsDto) {
+  list(@Query() query: ListOrganizationsDto) {
     return this.organizations.list(query);
   }
 

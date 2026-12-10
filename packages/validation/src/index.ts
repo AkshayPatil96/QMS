@@ -16,6 +16,68 @@ export const queueMaxTokenCapacity = 2_147_483_646;
 export const queueServiceDatePattern = /^\d{4}-\d{2}-\d{2}$/;
 export const queueCustomerNameMaxLength = 120;
 export const queueCustomerPhonePattern = /^\+?[0-9]{7,15}$/;
+export const phonePattern = queueCustomerPhonePattern;
+export const phoneHint = 'Enter 7–15 digits with an optional leading +';
+// Spaces, dashes, dots and brackets are formatting, not part of the number.
+export const normalizePhone = (value: string) =>
+  value.trim().replace(/[\s().-]/g, '');
+
+// ponytail: short list of the most-guessed passwords; swap for a breached-password check if needed.
+const commonPasswords = new Set([
+  'password',
+  'password1',
+  'password12',
+  'password123',
+  'passw0rd',
+  'p@ssw0rd',
+  'p@ssword',
+  '12345678',
+  '123456789',
+  '1234567890',
+  '87654321',
+  '12341234',
+  '11223344',
+  'qwertyui',
+  'qwerty123',
+  'qwertyuiop',
+  'asdfghjk',
+  'zxcvbnm1',
+  'iloveyou',
+  'letmein1',
+  'welcome1',
+  'welcome123',
+  'admin123',
+  'administrator',
+  'changeme',
+  'abc12345',
+  'abcd1234',
+  'football',
+  'baseball',
+  'sunshine',
+  'princess',
+  'trustno1',
+  'superman',
+  'monkey123',
+]);
+
+export function passwordProblem(password: string, email?: string) {
+  if (password.length < staffPasswordLimits.minimum)
+    return `Use at least ${staffPasswordLimits.minimum} characters`;
+  if (password.length > staffPasswordLimits.maximum)
+    return `Use at most ${staffPasswordLimits.maximum} characters`;
+  const lower = password.toLowerCase();
+  if (commonPasswords.has(lower) || /^(.)\1+$/.test(password))
+    return 'This password is too common. Choose one that is harder to guess';
+  const local = email?.split('@')[0]?.toLowerCase();
+  if (local && local.length >= 3 && lower.includes(local))
+    return 'Don’t include your email address in your password';
+  return null;
+}
+
+export const newPasswordSchema = z.string().superRefine((value, context) => {
+  const problem = passwordProblem(value);
+  if (problem) context.addIssue({ code: 'custom', message: problem });
+});
 
 export const walkInFormSchema = z.object({
   customerName: z
@@ -25,11 +87,8 @@ export const walkInFormSchema = z.object({
     .max(queueCustomerNameMaxLength),
   customerPhone: z
     .string()
-    .trim()
-    .refine(
-      (value) => !value || queueCustomerPhonePattern.test(value),
-      'Enter 7–15 digits with an optional leading +',
-    ),
+    .transform(normalizePhone)
+    .refine((value) => !value || phonePattern.test(value), phoneHint),
   providerId: z.string(),
   checkIn: z.boolean(),
 });
@@ -85,13 +144,7 @@ export const ownerSetupSchema = z
         ownerSetupCodePattern,
         'Enter the setup code from your invitation',
       ),
-    password: z
-      .string()
-      .min(
-        staffPasswordLimits.minimum,
-        `Use at least ${staffPasswordLimits.minimum} characters`,
-      )
-      .max(staffPasswordLimits.maximum),
+    password: newPasswordSchema,
     confirmPassword: z.string(),
   })
   .refine(({ password, confirmPassword }) => password === confirmPassword, {
@@ -111,16 +164,27 @@ export const staffSetupSchema = z
       .trim()
       .min(1, 'Enter your last name')
       .max(staffNameMaxLength),
-    password: z
-      .string()
-      .min(
-        staffPasswordLimits.minimum,
-        `Use at least ${staffPasswordLimits.minimum} characters`,
-      )
-      .max(staffPasswordLimits.maximum),
+    password: newPasswordSchema,
     confirmPassword: z.string(),
   })
   .refine(({ password, confirmPassword }) => password === confirmPassword, {
     path: ['confirmPassword'],
     message: 'Passwords must match',
   });
+
+export const changePasswordSchema = z
+  .object({
+    currentPassword: z.string().min(1, 'Enter your current password'),
+    password: newPasswordSchema,
+    confirmPassword: z.string(),
+  })
+  .refine(({ password, confirmPassword }) => password === confirmPassword, {
+    path: ['confirmPassword'],
+    message: 'Passwords must match',
+  })
+  .refine(({ currentPassword, password }) => currentPassword !== password, {
+    path: ['password'],
+    message: 'Choose a password different from your current one',
+  });
+
+export const forgotPasswordSchema = z.object({ email: emailSchema });

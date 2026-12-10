@@ -7,7 +7,12 @@ import Link from 'next/link';
 import { useState } from 'react';
 import { Dialog } from '@/components/dialog';
 import { RecordForm, type FormValues } from '@/components/record-form';
-import { RecordTable, useCount, type Column } from '@/components/record-table';
+import {
+  RecordTable,
+  UrlRecordTable,
+  useCount,
+  type Column,
+} from '@/components/record-table';
 import {
   Avatar,
   Card,
@@ -29,8 +34,6 @@ import {
 } from '@/features/management/fields';
 
 import { SetupLink } from '@/features/auth/setup-link';
-
-import { OrganizationUsage, PlatformInsights } from './admin-pages';
 
 const endpoint = '/admin/organizations';
 const createLink = (
@@ -103,7 +106,6 @@ export function PlatformOverview() {
           statusFilter={false}
         />
       </div>
-      <PlatformInsights />
     </>
   );
 }
@@ -116,7 +118,12 @@ export function PlatformOrganizations() {
         description="View, onboard and update the organizations on your platform."
         action={createLink}
       />
-      <RecordTable path={endpoint} label="Organizations" columns={columns} />
+      <UrlRecordTable
+        path={endpoint}
+        label="Organizations"
+        columns={columns}
+        searchable
+      />
     </>
   );
 }
@@ -292,7 +299,6 @@ export function PlatformOrganizationDetail({ id }: { id: string }) {
           {replacement && <SetupLink setup={replacement} />}
         </div>
       </Card>
-      <OrganizationUsage name={org.name} created={dateLabel(org.createdAt)} />
       {dialog === 'edit' && (
         <Dialog title="Edit organization" onClose={() => setDialog(undefined)}>
           <RecordForm

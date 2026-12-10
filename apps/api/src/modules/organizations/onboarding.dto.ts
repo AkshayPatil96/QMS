@@ -4,6 +4,7 @@ import {
   IsDefined,
   IsEmail,
   IsEnum,
+  IsIn,
   IsLocale,
   IsObject,
   IsOptional,
@@ -16,7 +17,14 @@ import {
   ValidateNested,
 } from 'class-validator';
 import { BusinessCategory } from '@qms/database';
-import { ifProvided, slugPattern, trim } from '../../common/dto.js';
+import {
+  ifProvided,
+  ListNamedRecordsDto,
+  PhoneNumber,
+  slugPattern,
+  SupportedLocale,
+  trim,
+} from '../../common/dto.js';
 import { CreateBranchDto } from '../branches/branch.dto.js';
 
 class OwnerDto {
@@ -41,6 +49,15 @@ class OwnerDto {
   @IsString()
   @Length(1, 100)
   lastName?: string;
+
+  @ApiPropertyOptional({
+    enum: ['new', 'existing'],
+    description:
+      'new rejects an email that already has an account; existing requires one',
+  })
+  @ifProvided()
+  @IsIn(['new', 'existing'])
+  mode?: 'new' | 'existing';
 }
 
 class OrganizationProfileDto {
@@ -66,10 +83,8 @@ class OrganizationProfileDto {
   @MaxLength(254)
   email!: string;
 
-  @ApiProperty()
-  @trim()
-  @IsString()
-  @Length(1, 32)
+  @ApiProperty({ example: '+919876543210' })
+  @PhoneNumber()
   phone!: string;
 
   @ApiPropertyOptional({ default: 'Asia/Kolkata' })
@@ -83,26 +98,6 @@ class OrganizationProfileDto {
   @MaxLength(2048)
   logoUrl?: string | null;
 }
-
-export class CreateOrganizationDto extends OrganizationProfileDto {
-  @ApiProperty({ type: OwnerDto })
-  @IsDefined()
-  @IsObject()
-  @ValidateNested()
-  @Type(() => OwnerDto)
-  owner!: OwnerDto;
-
-  @ApiProperty({ type: CreateBranchDto })
-  @IsDefined()
-  @IsObject()
-  @ValidateNested()
-  @Type(() => CreateBranchDto)
-  branch!: CreateBranchDto;
-}
-
-export class UpdateOrganizationDto extends PartialType(OrganizationProfileDto, {
-  skipNullProperties: false,
-}) {}
 
 export class UpdateBusinessSettingsDto {
   @ApiPropertyOptional()
@@ -129,6 +124,43 @@ export class UpdateBusinessSettingsDto {
   @ApiPropertyOptional({ example: 'en-IN' })
   @ifProvided()
   @IsLocale()
+  @SupportedLocale()
   @MaxLength(35)
   defaultLocale?: string;
+}
+
+export class CreateOrganizationDto extends OrganizationProfileDto {
+  @ApiProperty({ type: OwnerDto })
+  @IsDefined()
+  @IsObject()
+  @ValidateNested()
+  @Type(() => OwnerDto)
+  owner!: OwnerDto;
+
+  @ApiProperty({ type: CreateBranchDto })
+  @IsDefined()
+  @IsObject()
+  @ValidateNested()
+  @Type(() => CreateBranchDto)
+  branch!: CreateBranchDto;
+
+  @ApiPropertyOptional({ type: () => UpdateBusinessSettingsDto })
+  @IsOptional()
+  @IsObject()
+  @ValidateNested()
+  @Type(() => UpdateBusinessSettingsDto)
+  settings?: UpdateBusinessSettingsDto;
+}
+
+export class UpdateOrganizationDto extends PartialType(OrganizationProfileDto, {
+  skipNullProperties: false,
+}) {}
+
+export class ListOrganizationsDto extends ListNamedRecordsDto {
+  @ApiPropertyOptional({ description: 'Matches name, slug or email' })
+  @ifProvided()
+  @trim()
+  @IsString()
+  @MaxLength(120)
+  search?: string;
 }

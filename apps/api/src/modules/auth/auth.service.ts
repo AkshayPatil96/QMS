@@ -1,7 +1,9 @@
 import { createHash, randomBytes } from 'node:crypto';
 import {
+  BadRequestException,
   Inject,
   Injectable,
+  NotFoundException,
   UnauthorizedException,
   type OnModuleInit,
 } from '@nestjs/common';
@@ -10,6 +12,7 @@ import { JwtService } from '@nestjs/jwt';
 import type { PlatformRole } from '@qms/database';
 import type { StaffUser } from '@qms/types';
 import { z } from 'zod';
+import { requireStrongPassword } from '../../common/password-policy.js';
 import type { Environment } from '../../config/environment.js';
 import {
   PRISMA,
@@ -137,6 +140,83 @@ export class AuthService implements OnModuleInit {
     });
     if (!user) throw new UnauthorizedException();
     return user;
+  }
+
+  async changePassword(
+    userId: string,
+    accessToken: unknown,
+    currentPassword: string,
+    newPassword: string,
+  ) {
+    const user = await this.prisma.user.findUnique({
+      where: { id: userId, status: 'ACTIVE' },
+      select: { email: true, passwordHash: true },
+    });
+    if (!user?.passwordHash) throw new UnauthorizedException();
+    if (!(await verifyPassword(currentPassword, user.passwordHash)))
+      throw new BadRequestException('Current password is incorrect');
+    if (currentPassword === newPassword)
+      throw new BadRequestException(
+        'Choose a password different from your current one',
+      );
+    requireStrongPassword(newPassword, user.email);
+    const passwordHash = await hashPassword(newPassword);
+    const claims = await this.verifiedClaims(accessToken);
+    await this.prisma.$transaction([
+      this.prisma.user.update({
+        where: { id: userId },
+        data: { passwordHash },
+      }),
+      // Keep this browser signed in; every other session must sign in again.
+      this.prisma.refreshSession.updateMany({
+        where: {
+          userId,
+          revokedAt: null,
+          ...(claims ? { id: { not: claims.sid } } : {}),
+        },
+        data: { revokedAt: new Date() },
+      }),
+      this.prisma.auditLog.create({
+        data: {
+          actorUserId: userId,
+          entityId: userId,
+          entityType: 'User',
+          action: 'staff.password_changed',
+        },
+      }),
+    ]);
+  }
+
+  async listSessions(userId: string, accessToken: unknown) {
+    const claims = await this.verifiedClaims(accessToken);
+    const sessions = await this.prisma.refreshSession.findMany({
+      where: { ...currentSession(), userId },
+      orderBy: { updatedAt: 'desc' },
+      select: { id: true, createdAt: true, updatedAt: true },
+    });
+    return sessions.map(({ id, createdAt, updatedAt }) => ({
+      id,
+      signedInAt: createdAt.toISOString(),
+      lastActiveAt: updatedAt.toISOString(),
+      current: id === claims?.sid,
+    }));
+  }
+
+  async revokeSession(userId: string, sessionId: string) {
+    const { count } = await this.prisma.refreshSession.updateMany({
+      where: { id: sessionId, userId, revokedAt: null },
+      data: { revokedAt: new Date() },
+    });
+    if (!count) throw new NotFoundException('Session not found');
+  }
+
+  async revokeOtherSessions(userId: string, accessToken: unknown) {
+    const claims = await this.verifiedClaims(accessToken);
+    if (!claims) throw new UnauthorizedException();
+    await this.prisma.refreshSession.updateMany({
+      where: { userId, revokedAt: null, id: { not: claims.sid } },
+      data: { revokedAt: new Date() },
+    });
   }
 
   private async verifiedClaims(token: unknown) {

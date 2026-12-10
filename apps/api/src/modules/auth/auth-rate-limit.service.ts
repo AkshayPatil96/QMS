@@ -20,8 +20,9 @@ export class AuthRateLimitService {
   constructor(@Inject(REDIS) private readonly redis: Redis) {}
 
   async login(ip: string, email: string) {
-    await this.consume('login-ip', ip, 60, 900);
-    await this.consume('login-email', email, 5, 900);
+    const message = 'Too many sign-in attempts. Try again in 15 minutes.';
+    await this.consume('login-ip', ip, 60, 900, message);
+    await this.consume('login-email', email, 5, 900, message);
   }
 
   async consume(
@@ -29,6 +30,7 @@ export class AuthRateLimitService {
     key: string,
     limit: number,
     windowSeconds = 60,
+    message = 'Too many requests. Wait a moment and try again.',
   ) {
     const digest = createHash('sha256').update(key).digest('hex');
     let count: unknown;
@@ -44,9 +46,6 @@ export class AuthRateLimitService {
     }
     if (typeof count !== 'number') throw new ServiceUnavailableException();
     if (count > limit)
-      throw new HttpException(
-        'Too many authentication requests',
-        HttpStatus.TOO_MANY_REQUESTS,
-      );
+      throw new HttpException(message, HttpStatus.TOO_MANY_REQUESTS);
   }
 }

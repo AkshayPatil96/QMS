@@ -7,7 +7,6 @@ import {
 } from '@nestjs/common';
 import type { RecordStatus } from '@qms/database';
 import type { TenantContext } from '../../common/access.js';
-import type { ListNamedRecordsDto } from '../../common/dto.js';
 import { hasPrismaCode } from '../../common/prisma-error.js';
 import {
   type DatabaseClient,
@@ -16,6 +15,7 @@ import {
 import { StaffCredentialSetupService } from '../auth/staff-credential-setup.service.js';
 import type {
   CreateOrganizationDto,
+  ListOrganizationsDto,
   UpdateBusinessSettingsDto,
   UpdateOrganizationDto,
 } from './onboarding.dto.js';
@@ -31,16 +31,34 @@ export class OrganizationsService {
     const {
       owner: ownerInput,
       branch: branchInput,
+      settings: settingsInput,
       ...organizationInput
     } = input;
     const ownerSelect = { id: true, status: true, passwordHash: true } as const;
 
     try {
       return await this.prisma.$transaction(async (tx) => {
+        const slugTaken = await tx.organization.findUnique({
+          where: { slug: organizationInput.slug },
+          select: { id: true },
+        });
+        if (slugTaken)
+          throw new ConflictException(
+            `The slug “${organizationInput.slug}” is already used by another organization`,
+          );
         let owner = await tx.user.findUnique({
           where: { email: ownerInput.email },
           select: ownerSelect,
         });
+        // Typing a new person's details must never silently reuse someone's account.
+        if (owner && ownerInput.mode === 'new')
+          throw new ConflictException(
+            `An account with ${ownerInput.email} already exists. Choose “Use existing user” to make them the owner.`,
+          );
+        if (!owner && ownerInput.mode === 'existing')
+          throw new BadRequestException(
+            `No QMS account uses ${ownerInput.email}. Choose “Create new account” instead.`,
+          );
         const isNewOwner = !owner;
         if (!owner) {
           if (!ownerInput.firstName || !ownerInput.lastName) {
@@ -81,7 +99,7 @@ export class OrganizationsService {
           },
         });
         const settings = await tx.businessSettings.create({
-          data: { organizationId },
+          data: { ...settingsInput, organizationId },
         });
         const ownerSetup = isNewOwner
           ? await this.setup.issue(tx, owner.id)
@@ -112,15 +130,32 @@ export class OrganizationsService {
     } catch (error) {
       if (hasPrismaCode(error, 'P2002')) {
         throw new ConflictException(
-          'An organization slug or owner account conflicts with an existing record',
+          'The organization slug or owner email was just taken. Check both and try again.',
         );
       }
       throw error;
     }
   }
 
-  async list({ page, limit, status, sortBy, sortOrder }: ListNamedRecordsDto) {
-    const where = { status };
+  async list({
+    page,
+    limit,
+    status,
+    sortBy,
+    sortOrder,
+    search,
+  }: ListOrganizationsDto) {
+    const contains = search
+      ? { contains: search, mode: 'insensitive' as const }
+      : undefined;
+    const where = {
+      status,
+      ...(contains
+        ? {
+            OR: [{ name: contains }, { slug: contains }, { email: contains }],
+          }
+        : {}),
+    };
     const [items, total] = await this.prisma.$transaction(
       [
         this.prisma.organization.findMany({

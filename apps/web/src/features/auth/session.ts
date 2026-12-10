@@ -5,18 +5,26 @@ import type { SessionMembership, StaffUser } from '@qms/types';
 import { api, ApiError } from '@/lib/api';
 
 export const sessionKey = ['session'] as const;
-export type Session = { user: StaffUser; memberships: SessionMembership[] };
+export type Session = {
+  user: StaffUser;
+  memberships: SessionMembership[];
+  suspended: SessionMembership[];
+};
 
 export const sessionOptions = queryOptions({
   queryKey: sessionKey,
   staleTime: 30_000,
   queryFn: async ({ signal }): Promise<Session | null> => {
     try {
-      const [user, memberships] = await Promise.all([
+      const [user, all] = await Promise.all([
         api<StaffUser>('/auth/me', { signal }),
         api<SessionMembership[]>('/auth/memberships', { signal }),
       ]);
-      return { user, memberships };
+      return {
+        user,
+        memberships: all.filter((m) => m.organization.status === 'ACTIVE'),
+        suspended: all.filter((m) => m.organization.status !== 'ACTIVE'),
+      };
     } catch (error) {
       if (error instanceof ApiError && error.status === 401) return null;
       throw error;

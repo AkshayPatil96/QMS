@@ -454,7 +454,12 @@ function ActiveDesk({
             />
           ))}
       </div>
-      <SessionTokens session={session} terms={terms} onToken={setTokenId} />
+      <SessionTokens
+        session={session}
+        terms={terms}
+        onToken={setTokenId}
+        providerOptions={providers}
+      />
       {walkInOpen && (
         <WalkInDrawer
           session={session}

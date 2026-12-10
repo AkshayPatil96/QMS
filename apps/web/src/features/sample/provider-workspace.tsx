@@ -2,7 +2,7 @@
 
 import { Check, Coffee, Lock, Play } from 'lucide-react';
 import { useState } from 'react';
-import { SampleBadge, Timeline } from '@/components/kit';
+import { PreviewNotice, SampleBadge, Timeline } from '@/components/kit';
 import { Avatar } from '@/components/ui';
 import { useToast } from '@/providers/query-provider';
 import { CheckInBadge } from './badges';
@@ -26,6 +26,7 @@ export function ProviderWorkspaceScreen() {
   );
   return (
     <>
+      <PreviewNotice />
       <header className="page-heading">
         <div className="cell-person">
           <Avatar name={provider.name} />

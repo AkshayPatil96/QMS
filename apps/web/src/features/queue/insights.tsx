@@ -28,6 +28,7 @@ import {
   Kpi,
   LineChart,
   LinkTabs,
+  PreviewNotice,
   SampleBadge,
   Switch,
   Timeline,
@@ -211,6 +212,7 @@ export function NotificationsScreen() {
           </div>
         }
       />
+      <PreviewNotice />
       <LinkTabs label="Notifications" tabs={tabs} active={tab} />
       {tab === 'setup' && (
         <>
@@ -633,7 +635,6 @@ export function NotificationsScreen() {
 
 export function AnalyticsScreen() {
   const { queue, terms } = useTenantQueue();
-  const toast = useToast();
   const weeks = ['2 Nov', '9 Nov', '16 Nov', '23 Nov', '30 Nov'];
   const shares = [58, 27, 15, 9];
   return (
@@ -647,9 +648,8 @@ export function AnalyticsScreen() {
             <button
               type="button"
               className="btn"
-              onClick={() =>
-                toast('Report export starts when analytics is live.')
-              }
+              disabled
+              title="Available when analytics is live"
             >
               <Download />
               Export report
@@ -657,6 +657,7 @@ export function AnalyticsScreen() {
           </div>
         }
       />
+      <PreviewNotice />
       <section className="card card-body toolbar">
         <select
           className="input"
@@ -681,8 +682,7 @@ export function AnalyticsScreen() {
         </select>
         <span className="xsmall muted row" style={{ marginLeft: 'auto' }}>
           <Info aria-hidden="true" />
-          Values marked <span className="est">Est.</span> are estimates; all
-          others are measured.
+          Values marked <span className="est">Est.</span> are estimates.
         </span>
       </section>
       <div className="grid-6">

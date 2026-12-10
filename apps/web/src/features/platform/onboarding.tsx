@@ -24,7 +24,7 @@ import {
 } from 'react';
 import { ErrorNotice, PageHeading } from '@/components/ui';
 import { api } from '@/lib/api';
-import { categoryLabels } from '@/lib/presentation';
+import { categoryLabels, toSlug } from '@/lib/presentation';
 import { useToast } from '@/providers/query-provider';
 import { categoryTerms } from '@/features/sample/data';
 import { SetupLink } from '@/features/auth/setup-link';
@@ -38,13 +38,9 @@ type Values = Record<string, string>;
 
 const steps = ['Business', 'Owner', 'First branch', 'Settings', 'Review'];
 const slugPattern = '[a-z0-9]+(-[a-z0-9]+)*';
+// Loose browser check; the API normalizes and validates the digits.
+const phoneInputPattern = '\\+?[0-9 \\(\\)\\.\\-]{7,24}';
 const timezones = ['Asia/Kolkata', 'Asia/Dubai', 'Asia/Singapore', 'UTC'];
-const toSlug = (text: string) =>
-  text
-    .toLowerCase()
-    .replace(/&/g, 'and')
-    .replace(/[^a-z0-9]+/g, '-')
-    .replace(/^-|-$/g, '');
 
 function Input({
   label,
@@ -158,8 +154,19 @@ function payload(d: Values) {
     logoUrl: null,
     owner:
       d.ownerMode === 'existing'
-        ? { email: d.ownerEmail }
-        : { email: d.ownerEmail, firstName: d.firstName, lastName: d.lastName },
+        ? { email: d.ownerEmail, mode: 'existing' }
+        : {
+            email: d.ownerEmail,
+            firstName: d.firstName,
+            lastName: d.lastName,
+            mode: 'new',
+          },
+    settings: {
+      customerLabel: d.customerLabel || undefined,
+      providerLabel: d.providerLabel || undefined,
+      serviceLabel: d.serviceLabel || undefined,
+      defaultLocale: d.locale || undefined,
+    },
     branch: {
       name: d.branchName,
       slug: toSlug(d.branchName ?? '') || 'main',
@@ -181,6 +188,8 @@ export function CreateOrganization() {
   const heading = useRef<HTMLHeadingElement>(null);
   const slugInput = useRef<HTMLInputElement | null>(null);
   const [step, setStep] = useState(0);
+  // Furthest step reached, so editing an earlier step doesn't lock later ones.
+  const [reached, setReached] = useState(0);
   const [d, setD] = useState<Values>({
     businessCategory: 'HEALTHCARE',
     ownerMode: 'new',
@@ -200,7 +209,9 @@ export function CreateOrganization() {
   const go = (next: number, form: HTMLFormElement | null) => {
     setD(collect(form));
     setProblem('');
+    setError(undefined);
     setStep(next);
+    setReached((value) => Math.max(value, next));
     window.requestAnimationFrame(() => heading.current?.focus());
   };
 
@@ -217,7 +228,8 @@ export function CreateOrganization() {
       return;
     }
     const values = collect(form);
-    if (step < steps.length - 1) return go(step + 1, form);
+    const last = steps.length - 1;
+    if (step < last) return go(reached === last ? last : step + 1, form);
     setBusy(true);
     setError(undefined);
     try {
@@ -248,6 +260,7 @@ export function CreateOrganization() {
             country: 'India',
           });
           setStep(0);
+          setReached(0);
         }}
       />
     );
@@ -298,7 +311,15 @@ export function CreateOrganization() {
         values={d}
         required
       />
-      <Input label="Phone number" name="phone" type="tel" values={d} required />
+      <Input
+        label="Phone number"
+        name="phone"
+        type="tel"
+        values={d}
+        required
+        pattern={phoneInputPattern}
+        hint="7–15 digits. Spaces and dashes are fine."
+      />
     </div>,
     <div className="stack" key="owner">
       <div className="seg" role="group" aria-label="Owner account">
@@ -362,7 +383,13 @@ export function CreateOrganization() {
     </div>,
     <div className="form-grid" key="branch">
       <Input label="Branch name" name="branchName" values={d} required />
-      <Input label="Phone number" name="branchPhone" type="tel" values={d} />
+      <Input
+        label="Phone number"
+        name="branchPhone"
+        type="tel"
+        values={d}
+        pattern={phoneInputPattern}
+      />
       <Input label="Address" name="addressLine1" values={d} required full />
       <Input label="Address line 2" name="addressLine2" values={d} full />
       <Input label="City" name="city" values={d} required />
@@ -408,9 +435,8 @@ export function CreateOrganization() {
             ['mr-IN', 'मराठी (Marathi)'],
           ]}
         />
-        <Notice icon={Info} title="Not saved yet" tone="alert-warning">
-          Labels are confirmed by the owner in Settings → Terminology until
-          onboarding can save them.
+        <Notice icon={Info} title="Saved with the organization">
+          The owner can change these later in Settings → Terminology.
         </Notice>
       </div>
     </div>,
@@ -428,6 +454,7 @@ export function CreateOrganization() {
               ],
               ['Slug', d.slug],
               ['Contact', d.email],
+              ['Phone', d.phone],
               ['Timezone', d.timezone || 'Asia/Kolkata'],
             ],
           ],
@@ -465,6 +492,12 @@ export function CreateOrganization() {
                   label('providerLabel', terms[1]),
                   label('serviceLabel', terms[2]),
                 ].join(', '),
+              ],
+              [
+                'Language',
+                { 'en-IN': 'English', 'hi-IN': 'Hindi', 'mr-IN': 'Marathi' }[
+                  d.locale ?? 'en-IN'
+                ],
               ],
             ],
           ],
@@ -513,7 +546,7 @@ export function CreateOrganization() {
               <button
                 type="button"
                 className="btn btn-ghost"
-                disabled={i > step}
+                disabled={i > reached}
                 aria-current={i === step ? 'step' : undefined}
                 onClick={() =>
                   go(
@@ -522,8 +555,14 @@ export function CreateOrganization() {
                   )
                 }
               >
-                <span className={`step-num ${i < step ? 'done' : ''}`}>
-                  {i < step ? <Check aria-hidden="true" /> : i + 1}
+                <span
+                  className={`step-num ${i < reached && i !== step ? 'done' : ''}`}
+                >
+                  {i < reached && i !== step ? (
+                    <Check aria-hidden="true" />
+                  ) : (
+                    i + 1
+                  )}
                 </span>
                 {name}
               </button>
@@ -569,7 +608,9 @@ export function CreateOrganization() {
                 ? 'Creating…'
                 : step === steps.length - 1
                   ? 'Create organization'
-                  : 'Continue'}
+                  : reached === steps.length - 1
+                    ? 'Save and review'
+                    : 'Continue'}
             </button>
           </footer>
         </form>

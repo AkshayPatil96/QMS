@@ -1,6 +1,17 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { Transform, Type } from 'class-transformer';
-import { IsEnum, IsIn, IsInt, Max, Min, ValidateIf } from 'class-validator';
+import { applyDecorators } from '@nestjs/common';
+import { normalizePhone, phoneHint, phonePattern } from '@qms/validation';
+import {
+  IsEnum,
+  IsIn,
+  IsInt,
+  Matches,
+  Max,
+  Min,
+  ValidateBy,
+  ValidateIf,
+} from 'class-validator';
 import { RecordStatus } from '@qms/database';
 
 export const slugPattern = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
@@ -46,3 +57,29 @@ export class SetRecordStatusDto {
   @IsEnum(RecordStatus)
   status!: RecordStatus;
 }
+
+// Accepts formatted numbers such as "98 765-43210" and stores digits only.
+export const PhoneNumber = () =>
+  applyDecorators(
+    Transform(({ value }: { value: unknown }) =>
+      typeof value === 'string' ? normalizePhone(value) || null : value,
+    ),
+    Matches(phonePattern, { message: phoneHint }),
+  );
+
+// Well-formed tags like "xx-YY" pass IsLocale, so also require locale data to exist.
+export const SupportedLocale = () =>
+  ValidateBy({
+    name: 'supportedLocale',
+    validator: {
+      validate: (value: unknown) => {
+        if (typeof value !== 'string') return false;
+        try {
+          return Intl.DateTimeFormat.supportedLocalesOf(value).length > 0;
+        } catch {
+          return false;
+        }
+      },
+      defaultMessage: () => 'Choose a supported language and region',
+    },
+  });

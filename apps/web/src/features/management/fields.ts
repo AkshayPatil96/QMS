@@ -1,7 +1,12 @@
 import { z } from 'zod';
 import { emailSchema } from '@qms/validation';
 import type { Field, FormValues, Option } from '@/components/record-form';
-import { categoryLabels, roleLabels } from '@/lib/presentation';
+import {
+  categoryLabels,
+  roleLabels,
+  timeZoneOptions,
+  toSlug,
+} from '@/lib/presentation';
 
 export const statusOptions: Option[] = [
   { value: 'ACTIVE', label: 'Active' },
@@ -54,7 +59,7 @@ export const profileFields: Field[] = [
     name: 'timezone',
     label: 'Timezone',
     validation: timeZone,
-    hint: 'For example, Asia/Kolkata',
+    options: timeZoneOptions,
   },
   {
     name: 'email',
@@ -63,13 +68,26 @@ export const profileFields: Field[] = [
     type: 'email',
     validation: emailSchema,
   },
-  { name: 'phone', label: 'Organization phone', required: true, type: 'tel' },
+  {
+    name: 'phone',
+    label: 'Organization phone',
+    required: true,
+    type: 'tel',
+    hint: '7–15 digits. Spaces and dashes are fine.',
+  },
   { name: 'logoUrl', label: 'Logo URL', type: 'url', full: true },
 ];
 
 export const branchFields: Field[] = [
   { name: 'name', label: 'Branch name', required: true },
-  { name: 'slug', label: 'Branch slug', required: true, validation: slug },
+  {
+    name: 'slug',
+    label: 'Branch slug',
+    required: true,
+    validation: slug,
+    derivedFrom: { field: 'name', transform: toSlug },
+    hint: 'Filled from the branch name. Lowercase letters, numbers and hyphens.',
+  },
   { name: 'addressLine1', label: 'Address line 1', required: true },
   { name: 'addressLine2', label: 'Address line 2' },
   { name: 'city', label: 'City', required: true },
@@ -77,7 +95,13 @@ export const branchFields: Field[] = [
   { name: 'postalCode', label: 'Postal code', required: true },
   { name: 'country', label: 'Country' },
   { name: 'phone', label: 'Branch phone', type: 'tel' },
-  { name: 'timezone', label: 'Branch timezone', validation: timeZone },
+  {
+    name: 'timezone',
+    label: 'Branch timezone',
+    validation: timeZone,
+    options: timeZoneOptions,
+    hint: 'Leave as None to use the organization timezone.',
+  },
 ];
 
 export const terminologyFields: Field[] = [

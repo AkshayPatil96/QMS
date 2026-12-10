@@ -1,15 +1,11 @@
 'use client';
 
 import {
-  Building2,
-  ChartColumn,
   CircleCheck,
   CircleX,
   Clock,
   Database,
   Download,
-  Eye,
-  KeyRound,
   Layers,
   ListChecks,
   Lock,
@@ -18,35 +14,22 @@ import {
   Search,
   Server,
   ShieldX,
-  Ticket,
   TriangleAlert,
   Tv,
-  UserCheck,
-  Users,
   UserX,
   type LucideIcon,
 } from 'lucide-react';
 import { useState, type ReactNode } from 'react';
 import { Dialog } from '@/components/dialog';
-import {
-  BarChart,
-  Kpi,
-  LineChart,
-  SampleBadge,
-  Timeline,
-} from '@/components/kit';
+import { Kpi, PreviewNotice, SampleBadge } from '@/components/kit';
 import { Avatar, PageHeading } from '@/components/ui';
 import { categoryLabels } from '@/lib/presentation';
 import { useToast } from '@/providers/query-provider';
 import {
   auditEntries,
   categoryTerms,
-  dailyTokens,
-  days14,
   platformOrgs,
 } from '@/features/sample/data';
-
-const months = ['Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 
 function Table({ head, rows }: { head: string[]; rows: ReactNode[][] }) {
   return (
@@ -84,19 +67,22 @@ const active = (
   </span>
 );
 const heading = (title: string, description: string, action?: ReactNode) => (
-  <PageHeading
-    title={title}
-    description={description}
-    action={
-      <div className="row">
-        <SampleBadge />
-        {action}
-      </div>
-    }
-  />
+  <>
+    <PageHeading
+      title={title}
+      description={description}
+      action={
+        <div className="row">
+          <SampleBadge />
+          {action}
+        </div>
+      }
+    />
+    <PreviewNotice />
+  </>
 );
 
-function Users_() {
+export function Users_() {
   const rows: [string, string, ReactNode, ReactNode, string][] = [
     [
       'Platform Admin',
@@ -153,7 +139,7 @@ function Users_() {
   );
 }
 
-function Categories() {
+export function Categories() {
   return (
     <>
       <PageHeading
@@ -173,7 +159,7 @@ function Categories() {
   );
 }
 
-function Usage() {
+export function Usage() {
   return (
     <>
       {heading('Usage', 'Tokens and messages per organization this month.')}
@@ -203,7 +189,7 @@ function Usage() {
   );
 }
 
-function Notifications() {
+export function Notifications() {
   return (
     <>
       {heading('Notifications', 'WhatsApp delivery across the platform.')}
@@ -265,7 +251,7 @@ const resultBadge = (result: string) =>
     </span>
   );
 
-function Audit() {
+export function Audit() {
   const toast = useToast();
   const [open, setOpen] = useState<(typeof auditEntries)[number]>();
   return (
@@ -419,7 +405,7 @@ function Audit() {
   );
 }
 
-function Health() {
+export function Health() {
   const toast = useToast();
   const checks: [string, LucideIcon, boolean, string][] = [
     ['API', Server, true, 'Responding in 42 ms'],
@@ -486,7 +472,7 @@ function Health() {
   );
 }
 
-function Settings() {
+export function Settings() {
   const toast = useToast();
   const select = (
     label: string,
@@ -557,193 +543,6 @@ function Settings() {
           <button className="btn btn-primary">Save</button>
         </footer>
       </form>
-    </>
-  );
-}
-
-export const adminSections = {
-  users: [Users_, 'Platform users'],
-  categories: [Categories, 'Business categories'],
-  usage: [Usage, 'Usage'],
-  notifications: [Notifications, 'Notifications'],
-  audit: [Audit, 'Audit logs'],
-  health: [Health, 'System health'],
-  settings: [Settings, 'Platform settings'],
-} as const;
-
-export function PlatformInsights() {
-  const activity = [
-    {
-      icon: Building2,
-      label: 'City Care Clinic onboarded',
-      detail: 'Platform Admin · 5 Dec, 16:20',
-    },
-    {
-      icon: KeyRound,
-      label: 'Setup link reissued for Meridian Diagnostics owner',
-      detail: 'Platform Admin · 4 Dec, 11:02',
-    },
-    {
-      icon: CircleX,
-      label: 'Junction Auto deactivated',
-      detail: 'Platform Admin · 24 Nov, 09:15',
-    },
-    {
-      icon: TriangleAlert,
-      label: 'WhatsApp template rejected for Juniper Kitchen',
-      detail: 'System · 20 Nov, 18:44',
-    },
-  ];
-  return (
-    <>
-      <div className="row between">
-        <h2>Platform activity</h2>
-        <SampleBadge />
-      </div>
-      <div className="grid-3">
-        <Kpi
-          label="Platform users"
-          value="61"
-          note="Staff across all organizations"
-          icon={Users}
-        />
-        <Kpi label="Tokens today" value="1,204" icon={Ticket} />
-        <Kpi
-          label="Token volume this month"
-          value="28,940"
-          note="+12% vs November"
-          icon={ChartColumn}
-        />
-        <Kpi
-          label="WhatsApp messages sent"
-          value="19,312"
-          note="This month"
-          icon={MessageCircle}
-        />
-        <Kpi
-          label="Notification failure rate"
-          value="2.4%"
-          note="Last 7 days"
-          icon={TriangleAlert}
-        />
-        <Kpi label="Displays online" value="41" icon={Tv} />
-      </div>
-      <div className="grid-2">
-        <section className="card">
-          <header className="card-header">
-            <div>
-              <h2>Organization growth</h2>
-              <p>Total organizations, end of month</p>
-            </div>
-          </header>
-          <div className="card-body">
-            <LineChart
-              series={[
-                { name: 'Organizations', values: [1, 2, 3, 4, 6, 7, 10] },
-              ]}
-              labels={months}
-              label="Organization growth"
-            />
-          </div>
-        </section>
-        <section className="card">
-          <header className="card-header">
-            <div>
-              <h2>Monthly token volume</h2>
-              <p>All organizations</p>
-            </div>
-          </header>
-          <div className="card-body">
-            <BarChart
-              values={[2100, 4800, 9200, 14100, 19800, 25800, 28940]}
-              labels={months}
-              highlight={6}
-              label="Monthly tokens"
-            />
-          </div>
-        </section>
-        <section className="card span-all">
-          <header className="card-header">
-            <h2>Recent platform activity</h2>
-          </header>
-          <div className="card-body">
-            <Timeline items={activity} />
-          </div>
-        </section>
-      </div>
-    </>
-  );
-}
-
-export function OrganizationUsage({
-  name,
-  created,
-}: {
-  name: string;
-  created: string;
-}) {
-  return (
-    <>
-      <div className="row between">
-        <h2>Usage and audit history</h2>
-        <SampleBadge />
-      </div>
-      <div className="grid-4">
-        <Kpi label="Tokens this month" value="1,846" />
-        <Kpi label="WhatsApp sent" value="1,284" note="97.6% delivered" />
-        <Kpi label="Failed messages" value="31" />
-        <Kpi label="Displays online" value="2" />
-      </div>
-      <div className="grid-2">
-        <section className="card">
-          <header className="card-header">
-            <h2>Token activity</h2>
-          </header>
-          <div className="card-body">
-            <BarChart
-              values={dailyTokens}
-              labels={days14}
-              highlight={12}
-              label="Daily tokens"
-            />
-          </div>
-        </section>
-        <section className="card">
-          <header className="card-header">
-            <h2>Audit history</h2>
-          </header>
-          <div className="card-body">
-            <Timeline
-              items={[
-                {
-                  icon: Building2,
-                  label: `${name} created`,
-                  detail: 'Platform Admin',
-                  time: created,
-                },
-                {
-                  icon: KeyRound,
-                  label: 'Owner setup link issued',
-                  detail: 'Platform Admin',
-                  time: created,
-                },
-                {
-                  icon: UserCheck,
-                  label: 'Owner completed setup',
-                  detail: 'Owner',
-                  time: created,
-                },
-                {
-                  icon: Eye,
-                  label: 'Organization details viewed',
-                  detail: 'Platform Admin',
-                  time: 'Today',
-                },
-              ]}
-            />
-          </div>
-        </section>
-      </div>
     </>
   );
 }

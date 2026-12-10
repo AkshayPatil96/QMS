@@ -118,12 +118,14 @@ export class PublicQueueService {
               const { assignments, ...offering } = branchService;
               const availability = !session
                 ? 'CLOSED'
-                : session.status === 'PAUSED'
-                  ? 'PAUSED'
-                  : session.nextTokenNumber >
-                      (session.maxTokens ?? queueMaxTokenCapacity)
-                    ? 'FULL'
-                    : 'OPEN';
+                : !assignments.length
+                  ? 'UNAVAILABLE'
+                  : session.status === 'PAUSED'
+                    ? 'PAUSED'
+                    : session.nextTokenNumber >
+                        (session.maxTokens ?? queueMaxTokenCapacity)
+                      ? 'FULL'
+                      : 'OPEN';
               return {
                 id,
                 name,
@@ -205,8 +207,10 @@ export class PublicQueueService {
         const positionAvailable =
           token.status === 'WAITING' &&
           session.status !== 'CLOSED' &&
-          eligibleProviders.length > 0 &&
-          (!session.requiresCheckIn || token.checkedInAt !== null);
+          eligibleProviders.length > 0;
+        // Before check-in, everyone already checked in will be ahead of this token.
+        const awaitingCheckIn =
+          session.requiresCheckIn && token.checkedInAt === null;
         const ahead = positionAvailable
           ? await tx.token.count({
               where: {
@@ -223,15 +227,17 @@ export class PublicQueueService {
                       { providerId: null },
                     ],
                   },
-                  {
-                    OR: [
-                      { waitingSince: { lt: token.waitingSince } },
-                      {
-                        waitingSince: token.waitingSince,
-                        number: { lt: token.number },
+                  awaitingCheckIn
+                    ? {}
+                    : {
+                        OR: [
+                          { waitingSince: { lt: token.waitingSince } },
+                          {
+                            waitingSince: token.waitingSince,
+                            number: { lt: token.number },
+                          },
+                        ],
                       },
-                    ],
-                  },
                 ],
               },
             })
@@ -248,6 +254,7 @@ export class PublicQueueService {
           branch,
           service,
           providerLabel: token.providerAssignment?.provider.displayName ?? null,
+          organization: token.organization,
         };
       },
       { isolationLevel: 'RepeatableRead' },
@@ -314,7 +321,9 @@ export class PublicQueueService {
                     branch: {
                       select: {
                         ...branchSelect,
-                        organization: { select: { status: true } },
+                        organization: {
+                          select: { status: true, name: true, logoUrl: true },
+                        },
                       },
                     },
                     service: { select: serviceSelect },
@@ -339,12 +348,16 @@ export class PublicQueueService {
       service,
       assignments,
     } = token.session.queue.branchService;
-    if (organization.status !== 'ACTIVE')
-      throw new NotFoundException('Tracking link not found');
+    const { status: organizationStatus, ...brand } = organization;
+    if (organizationStatus !== 'ACTIVE')
+      throw new ServiceUnavailableException(
+        'This business is temporarily unavailable. Please contact them directly.',
+      );
     if (!token.trackingExpiresAt || token.trackingExpiresAt <= new Date())
       throw new GoneException('Tracking link has expired');
     return {
       ...token,
+      organization: brand,
       branch,
       service,
       providers: assignments.map(({ providerId }) => providerId),

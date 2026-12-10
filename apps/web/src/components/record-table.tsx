@@ -1,8 +1,9 @@
 'use client';
 
 import { useQuery } from '@tanstack/react-query';
-import { ChevronLeft, ChevronRight, ListFilter } from 'lucide-react';
-import { useId, useState, type ReactNode } from 'react';
+import { ChevronLeft, ChevronRight, ListFilter, Search } from 'lucide-react';
+import { useSearchParams } from 'next/navigation';
+import { Suspense, useEffect, useId, useState, type ReactNode } from 'react';
 import type { Page } from '@qms/types';
 import { api } from '@/lib/api';
 import { EmptyState, ErrorState } from './ui';
@@ -57,7 +58,13 @@ export function RecordTable<T extends { id: string }>({
   statusFilter = true,
   controls,
   empty,
+  searchable = false,
+  syncUrl = false,
+  initial,
 }: {
+  searchable?: boolean;
+  syncUrl?: boolean;
+  initial?: { page: number; status: string; search: string };
   empty?: { description?: string; action?: ReactNode };
   path: string;
   label: string;
@@ -67,13 +74,35 @@ export function RecordTable<T extends { id: string }>({
   controls?: ReactNode;
 }) {
   const inputId = useId();
-  const [page, setPage] = useState(1);
-  const [status, setStatus] = useState('');
+  const [page, setPage] = useState(initial?.page ?? 1);
+  const [status, setStatus] = useState(initial?.status ?? '');
+  const [search, setSearch] = useState(initial?.search ?? '');
+  const [term, setTerm] = useState(initial?.search ?? '');
+  useEffect(() => {
+    const timer = window.setTimeout(() => {
+      setTerm(search.trim());
+    }, 300);
+    return () => window.clearTimeout(timer);
+  }, [search]);
+  useEffect(() => {
+    if (!syncUrl) return;
+    const url = new URLSearchParams();
+    if (page > 1) url.set('page', String(page));
+    if (status) url.set('status', status);
+    if (term) url.set('search', term);
+    const query = url.toString();
+    window.history.replaceState(
+      window.history.state,
+      '',
+      `${window.location.pathname}${query ? `?${query}` : ''}`,
+    );
+  }, [syncUrl, page, status, term]);
   const params = new URLSearchParams({
     page: String(page),
     limit: String(pageSize),
   });
   if (status) params.set('status', status);
+  if (term) params.set('search', term);
   const query = useQuery({
     queryKey: ['data', path, 'list', params.toString()],
     queryFn: ({ signal }) =>
@@ -86,7 +115,7 @@ export function RecordTable<T extends { id: string }>({
 
   return (
     <section className="card" aria-label={label}>
-      {(statusFilter || controls) && (
+      {(statusFilter || controls || searchable) && (
         <div className="table-toolbar">
           <div className="row">
             {statusFilter && (
@@ -110,6 +139,25 @@ export function RecordTable<T extends { id: string }>({
                 </select>
               </>
             )}
+            {searchable && (
+              <>
+                <Search aria-hidden="true" />
+                <label htmlFor={`${inputId}-search`} className="sr-only">
+                  Search {label.toLowerCase()}
+                </label>
+                <input
+                  id={`${inputId}-search`}
+                  type="search"
+                  className="input"
+                  placeholder="Search by name, slug or email"
+                  value={search}
+                  onChange={(event) => {
+                    setSearch(event.target.value);
+                    setPage(1);
+                  }}
+                />
+              </>
+            )}
           </div>
           {controls}
         </div>
@@ -122,20 +170,22 @@ export function RecordTable<T extends { id: string }>({
       ) : query.isError ? (
         <ErrorState error={query.error} retry={() => void query.refetch()} />
       ) : query.data.items.length === 0 ? (
-        status ? (
+        status || term ? (
           <EmptyState
             title="No matching records"
-            description="Try a different status filter."
+            description="Try a different search or status filter."
             action={
               <button
                 type="button"
                 className="btn"
                 onClick={() => {
                   setStatus('');
+                  setSearch('');
+                  setTerm('');
                   setPage(1);
                 }}
               >
-                Clear filter
+                Clear filters
               </button>
             }
           />
@@ -212,5 +262,37 @@ export function RecordTable<T extends { id: string }>({
         </footer>
       )}
     </section>
+  );
+}
+
+type RecordTableProps<T extends { id: string }> = Parameters<
+  typeof RecordTable<T>
+>[0];
+
+// Keeps page, status and search in the URL so filters survive reloads and links.
+export function UrlRecordTable<T extends { id: string }>(
+  props: Omit<RecordTableProps<T>, 'initial' | 'syncUrl'>,
+) {
+  return (
+    <Suspense fallback={null}>
+      <UrlRecordTableInner {...props} />
+    </Suspense>
+  );
+}
+
+function UrlRecordTableInner<T extends { id: string }>(
+  props: Omit<RecordTableProps<T>, 'initial' | 'syncUrl'>,
+) {
+  const url = useSearchParams();
+  return (
+    <RecordTable
+      {...props}
+      syncUrl
+      initial={{
+        page: Math.max(1, Number(url.get('page')) || 1),
+        status: url.get('status') ?? '',
+        search: url.get('search') ?? '',
+      }}
+    />
   );
 }

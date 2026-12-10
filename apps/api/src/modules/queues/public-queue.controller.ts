@@ -50,6 +50,9 @@ export class PublicBookingDto extends OmitType(IssueWalkInDto, [
   entryChannel?: 'QR';
 }
 
+const bookingLimit =
+  'Too many bookings from this device or phone number. Try again later.';
+
 @ApiTags('public queues')
 @Controller('public')
 @Public()
@@ -152,9 +155,26 @@ export class PublicQueueController {
     @Headers('idempotency-key') key: string | undefined,
     @Body() input: PublicBookingDto,
   ) {
-    await this.limits.consume('public-booking', request.ip ?? 'unknown', 30);
+    const ip = request.ip ?? 'unknown';
     if (!key || !isUUID(key, '4'))
       throw new BadRequestException('Idempotency-Key must be a random UUIDv4');
+    // ponytail: IP and phone limits only; add a captcha if distributed spam appears.
+    await this.limits.consume('public-booking', ip, 30, 60, bookingLimit);
+    await this.limits.consume(
+      'public-booking-org',
+      `${slug}:${ip}`,
+      5,
+      600,
+      bookingLimit,
+    );
+    if (input.customerPhone)
+      await this.limits.consume(
+        'public-booking-phone',
+        `${slug}:${input.customerPhone}`,
+        3,
+        3600,
+        bookingLimit,
+      );
     return this.queues.book(slug, key.toLowerCase(), input);
   }
 

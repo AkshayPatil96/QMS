@@ -21,6 +21,7 @@ import {
   type DatabaseClient,
   PRISMA,
 } from '../../infrastructure/infrastructure.module.js';
+import { requireStrongPassword } from '../../common/password-policy.js';
 import { hashPassword } from '../auth/password.js';
 import {
   MembershipsService,
@@ -204,6 +205,8 @@ export class StaffInvitationsService {
   ) {
     const tokenHash = digest(code);
     const initial = await this.getByCode(this.prisma, tokenHash);
+    if (!('userId' in identity))
+      requireStrongPassword(identity.password, initial.email);
     const credentials =
       'userId' in identity
         ? null

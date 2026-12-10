@@ -14,7 +14,7 @@ import { useEffect, useRef, useState } from 'react';
 import { useForm } from 'react-hook-form';
 import { ErrorNotice, LoadingState } from '@/components/ui';
 import { api, ApiError, changeSession } from '@/lib/api';
-import { PasswordField } from './auth-screens';
+import { PasswordField, passwordHint } from './auth-screens';
 
 const endpoint = '/auth/staff-invitation';
 
@@ -30,12 +30,7 @@ export function StaffInviteScreen() {
     code.current ??= new URLSearchParams(window.location.hash.slice(1)).get(
       'token',
     );
-    if (window.location.hash)
-      window.history.replaceState(
-        window.history.state,
-        '',
-        window.location.pathname + window.location.search,
-      );
+    // The token stays in the fragment until acceptance, so a reload keeps it.
     const token = code.current;
     void Promise.resolve()
       .then(async () => {
@@ -189,6 +184,7 @@ function NewStaffForm({
         binding={register('password')}
         autoComplete="new-password"
         message={errors.password?.message}
+        hint={passwordHint}
       />
       <PasswordField
         label="Confirm password"

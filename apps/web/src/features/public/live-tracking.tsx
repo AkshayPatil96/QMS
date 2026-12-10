@@ -45,7 +45,7 @@ export function LiveTracking() {
   const stale = snapshot.isError || snapshot.fetchStatus === 'paused';
 
   return (
-    <CustomerShell>
+    <CustomerShell name={data?.organization.name}>
       <section className="stack">
         <h1>Track your token</h1>
         {unavailable ? (
@@ -83,7 +83,16 @@ export function LiveTracking() {
               {data.providerLabel && <span>{data.providerLabel}</span>}
               {data.status === 'WAITING' &&
                 (data.requiresCheckIn && !data.checkedIn ? (
-                  <strong>Check in at reception when you arrive.</strong>
+                  <>
+                    <strong>Check in at reception when you arrive.</strong>
+                    {data.ahead !== null && (
+                      <span>
+                        {data.ahead === 0
+                          ? 'No one is checked in ahead of you yet.'
+                          : `${data.ahead} checked in ahead of you right now.`}
+                      </span>
+                    )}
+                  </>
                 ) : (
                   <>
                     {data.checkedIn && <span>Checked in</span>}
@@ -137,6 +146,7 @@ export function LiveTracking() {
                 title="Cancel your token?"
                 text="This will release your place in the queue."
                 confirm="Cancel token"
+                dismiss="Keep my token"
                 danger
                 onClose={() => setConfirmation(undefined)}
                 onConfirm={() => {

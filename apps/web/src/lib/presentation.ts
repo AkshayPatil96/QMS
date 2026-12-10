@@ -66,3 +66,30 @@ export function dateLabel(value: string) {
     year: 'numeric',
   });
 }
+
+// Month names avoid the 12/11 vs 11/12 ambiguity of numeric dates.
+export function dateTimeLabel(value: string) {
+  return new Date(value).toLocaleString(undefined, {
+    day: 'numeric',
+    month: 'short',
+    year: 'numeric',
+    hour: 'numeric',
+    minute: '2-digit',
+  });
+}
+
+export const toSlug = (text: string) =>
+  text
+    .toLowerCase()
+    .replace(/&/g, 'and')
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-|-$/g, '');
+
+const zones =
+  typeof Intl.supportedValuesOf === 'function'
+    ? Intl.supportedValuesOf('timeZone')
+    : ['Asia/Kolkata'];
+export const timeZoneOptions = [...new Set(['UTC', ...zones])].map((value) => ({
+  value,
+  label: value.replaceAll('_', ' '),
+}));

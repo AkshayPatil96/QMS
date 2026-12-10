@@ -4,6 +4,8 @@ import {
   Get,
   Header,
   HttpCode,
+  Param,
+  ParseUUIDPipe,
   Post,
   Req,
   Res,
@@ -25,6 +27,7 @@ import {
   REFRESH_TOKEN_COOKIE,
 } from '../../common/auth-cookies.js';
 import { RequireTrustedOrigin } from '../../common/csrf.js';
+import { StrongPassword } from '../../common/password-policy.js';
 import type { Environment } from '../../config/environment.js';
 import { MembershipsService } from '../memberships/memberships.service.js';
 import { AuthRateLimitService } from './auth-rate-limit.service.js';
@@ -68,7 +71,36 @@ class OwnerSetupDto {
     maxLength: staffPasswordLimits.maximum,
   })
   @IsString()
-  @Length(staffPasswordLimits.minimum, staffPasswordLimits.maximum)
+  @StrongPassword()
+  password!: string;
+}
+
+class ResetPasswordDto extends OwnerSetupDto {}
+
+class ForgotPasswordDto {
+  @ApiProperty({ format: 'email', maxLength: staffEmailMaxLength })
+  @Transform(({ value }: { value: unknown }) =>
+    typeof value === 'string' ? value.trim().toLowerCase() : value,
+  )
+  @IsEmail()
+  @MaxLength(staffEmailMaxLength)
+  email!: string;
+}
+
+class ChangePasswordDto {
+  @ApiProperty({ format: 'password', writeOnly: true })
+  @IsString()
+  @Length(1, staffPasswordLimits.maximum)
+  currentPassword!: string;
+
+  @ApiProperty({
+    format: 'password',
+    writeOnly: true,
+    minLength: staffPasswordLimits.minimum,
+    maxLength: staffPasswordLimits.maximum,
+  })
+  @IsString()
+  @StrongPassword()
   password!: string;
 }
 
@@ -113,6 +145,84 @@ export class AuthController {
   ) {
     await this.limiter.consume('owner-setup', clientIp(request), 10, 900);
     await this.setup.claim(input.code, input.password);
+  }
+
+  @Public()
+  @Post('password-reset/request')
+  @HttpCode(204)
+  @Header('Cache-Control', 'no-store')
+  async requestPasswordReset(
+    @Body() input: ForgotPasswordDto,
+    @Req() request: Request,
+  ) {
+    await this.limiter.consume('reset-ip', clientIp(request), 10, 900);
+    await this.limiter.consume('reset-email', input.email, 3, 3600);
+    await this.setup.requestReset(input.email);
+  }
+
+  @Public()
+  @Post('password-reset')
+  @HttpCode(204)
+  @Header('Cache-Control', 'no-store')
+  async resetPassword(
+    @Body() input: ResetPasswordDto,
+    @Req() request: Request,
+  ) {
+    await this.limiter.consume('reset-claim', clientIp(request), 10, 900);
+    await this.setup.claimReset(input.code, input.password);
+  }
+
+  @Post('password')
+  @HttpCode(204)
+  @Header('Cache-Control', 'no-store')
+  async changePassword(
+    @CurrentUser() user: AuthenticatedUser,
+    @Body() input: ChangePasswordDto,
+    @Req() request: Request,
+  ) {
+    await this.limiter.consume('change-password', user.id, 5, 900);
+    await this.auth.changePassword(
+      user.id,
+      request.cookies?.[ACCESS_TOKEN_COOKIE],
+      input.currentPassword,
+      input.password,
+    );
+  }
+
+  @Get('sessions')
+  @Header('Cache-Control', 'no-store')
+  async listSessions(
+    @CurrentUser() user: AuthenticatedUser,
+    @Req() request: Request,
+  ) {
+    await this.limiter.consume('sessions', user.id, 60);
+    return this.auth.listSessions(
+      user.id,
+      request.cookies?.[ACCESS_TOKEN_COOKIE],
+    );
+  }
+
+  @Post('sessions/revoke-others')
+  @HttpCode(204)
+  async revokeOtherSessions(
+    @CurrentUser() user: AuthenticatedUser,
+    @Req() request: Request,
+  ) {
+    await this.limiter.consume('sessions-revoke', user.id, 30);
+    await this.auth.revokeOtherSessions(
+      user.id,
+      request.cookies?.[ACCESS_TOKEN_COOKIE],
+    );
+  }
+
+  @Post('sessions/:sessionId/revoke')
+  @HttpCode(204)
+  async revokeSession(
+    @CurrentUser() user: AuthenticatedUser,
+    @Param('sessionId', new ParseUUIDPipe({ version: '4' })) sessionId: string,
+  ) {
+    await this.limiter.consume('sessions-revoke', user.id, 30);
+    await this.auth.revokeSession(user.id, sessionId);
   }
 
   @Public()

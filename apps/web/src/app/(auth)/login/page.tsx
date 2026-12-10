@@ -5,9 +5,13 @@ export const metadata: Metadata = { title: 'Sign in' };
 export default async function LoginPage({
   searchParams,
 }: {
-  searchParams: Promise<{ setup?: string }>;
+  searchParams: Promise<{ setup?: string; reset?: string }>;
 }) {
+  const { setup, reset } = await searchParams;
   return (
-    <LoginScreen setupComplete={(await searchParams).setup === 'complete'} />
+    <LoginScreen
+      setupComplete={setup === 'complete'}
+      resetComplete={reset === 'complete'}
+    />
   );
 }

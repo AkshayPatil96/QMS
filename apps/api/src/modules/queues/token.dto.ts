@@ -1,8 +1,11 @@
 import { ApiProperty, ApiPropertyOptional, OmitType } from '@nestjs/swagger';
 import { TokenStatus } from '@qms/database';
+import { Transform } from 'class-transformer';
 import type { QueueTokenAction, QueueTokenResolutionReason } from '@qms/types';
 import {
   queueCustomerNameMaxLength,
+  normalizePhone,
+  phoneHint,
   queueCustomerPhonePattern,
 } from '@qms/validation';
 import {
@@ -33,8 +36,10 @@ export class IssueWalkInDto {
     pattern: queueCustomerPhonePattern.source,
   })
   @IsOptional()
-  @trim()
-  @Matches(queueCustomerPhonePattern)
+  @Transform(({ value }: { value: unknown }) =>
+    typeof value === 'string' ? normalizePhone(value) || null : value,
+  )
+  @Matches(queueCustomerPhonePattern, { message: phoneHint })
   customerPhone?: string | null;
 
   @ApiPropertyOptional({ type: String, format: 'uuid', nullable: true })

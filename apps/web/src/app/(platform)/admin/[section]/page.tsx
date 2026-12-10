@@ -1,5 +1,25 @@
 import { notFound } from 'next/navigation';
-import { adminSections } from '@/features/platform/admin-pages';
+import {
+  Audit,
+  Categories,
+  Health,
+  Notifications,
+  Settings,
+  Usage,
+  Users_,
+} from '@/features/platform/admin-pages';
+
+// The map lives in this server file: a map imported from a 'use client'
+// module is only a client reference here, so its keys can't be checked.
+const adminSections = {
+  users: [Users_, 'Platform users'],
+  categories: [Categories, 'Business categories'],
+  usage: [Usage, 'Usage'],
+  notifications: [Notifications, 'Notifications'],
+  audit: [Audit, 'Audit logs'],
+  health: [Health, 'System health'],
+  settings: [Settings, 'Platform settings'],
+} as const;
 
 type Props = { params: Promise<{ section: string }> };
 

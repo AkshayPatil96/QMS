@@ -179,7 +179,8 @@ function navItems(
       href: `${base}/notifications`,
       icon: BellRing,
     },
-    desk && { label: 'Display Screens', href: `${base}/displays`, icon: Tv },
+    // Display links need queues:configure, so only managers can use this screen.
+    manager && { label: 'Display Screens', href: `${base}/displays`, icon: Tv },
     manager && {
       label: 'Analytics',
       href: `${base}/analytics`,
@@ -361,6 +362,17 @@ function WorkspaceShell({
     0,
   );
   const items = navItems(membership, terms, waiting);
+  // Route metadata is rendered on the server without the tenant's labels.
+  useEffect(() => {
+    if (!terms) return;
+    const title = document.title;
+    const next = title
+      .replace(/^Providers\b/, terms.providers)
+      .replace(/^Services\b/, terms.services)
+      .replace(/^Provider assignments\b/, `${terms.provider} assignments`)
+      .replace(/^Branch services\b/, `Branch ${terms.services.toLowerCase()}`);
+    if (next !== title) document.title = next;
+  });
   const manager = !!membership && canManage(membership.role);
   const active = items.find(
     (item) =>
@@ -521,6 +533,9 @@ export function ProtectedWorkspace({
         )}
       </main>
     );
+  const suspended = session.suspended.find(
+    (item) => item.organization.id === organizationId?.toLowerCase(),
+  );
   if (
     organizationId ? !membership : session.user.platformRole !== 'SUPER_ADMIN'
   )
@@ -528,8 +543,16 @@ export function ProtectedWorkspace({
       <main id="main-content" className="standalone-state" tabIndex={-1}>
         <Brand />
         <EmptyState
-          title="You don’t have access to this workspace"
-          description="Choose an organization where you have an active membership."
+          title={
+            suspended
+              ? `${suspended.organization.name} is suspended`
+              : 'You don’t have access to this workspace'
+          }
+          description={
+            suspended
+              ? 'The platform administrator has paused this organization. Contact them to restore access.'
+              : 'Choose an organization where you have an active membership.'
+          }
           icon={ShieldCheck}
         />
         <Link href="/organizations" className="btn btn-primary">

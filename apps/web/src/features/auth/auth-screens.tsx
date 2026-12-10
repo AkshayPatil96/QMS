@@ -8,25 +8,31 @@ import { useEffect, useId, useState } from 'react';
 import { useForm, useWatch, type UseFormRegisterReturn } from 'react-hook-form';
 import { useQueryClient } from '@tanstack/react-query';
 import {
+  forgotPasswordSchema,
   loginSchema,
   ownerSetupCodePattern,
   ownerSetupSchema,
+  staffPasswordLimits,
 } from '@qms/validation';
 import { api, ApiError, changeSession } from '@/lib/api';
 import { Avatar, ErrorNotice, ErrorState, LoadingState } from '@/components/ui';
 import { defaultWorkspace, sessionOptions, useSession } from './session';
 import { categoryLabels, roleLabels } from '@/lib/presentation';
 
+export const passwordHint = `At least ${staffPasswordLimits.minimum} characters. Avoid common passwords and your email address.`;
+
 export function PasswordField({
   label,
   binding,
   autoComplete,
   message,
+  hint,
 }: {
   label: string;
   binding: UseFormRegisterReturn;
   autoComplete: string;
   message?: string;
+  hint?: string;
 }) {
   const [visible, setVisible] = useState(false);
   const id = useId();
@@ -41,7 +47,9 @@ export function PasswordField({
           autoComplete={autoComplete}
           aria-required="true"
           aria-invalid={!!message}
-          aria-describedby={message ? `${id}-error` : undefined}
+          aria-describedby={
+            message ? `${id}-error` : hint ? `${id}-hint` : undefined
+          }
           {...binding}
         />
         <button
@@ -54,24 +62,40 @@ export function PasswordField({
           {visible ? <EyeOff /> : <Eye />}
         </button>
       </div>
-      {message && (
+      {message ? (
         <p id={`${id}-error`} className="field-error">
           {message}
         </p>
+      ) : (
+        hint && (
+          <p id={`${id}-hint`} className="field-hint">
+            {hint}
+          </p>
+        )
       )}
     </div>
   );
 }
 
-export function LoginScreen({ setupComplete }: { setupComplete: boolean }) {
+export function LoginScreen({
+  setupComplete,
+  resetComplete,
+}: {
+  setupComplete: boolean;
+  resetComplete?: boolean;
+}) {
   const router = useRouter();
   const client = useQueryClient();
+  const existing = useSession();
   const [error, setError] = useState<unknown>();
   const {
     register,
     handleSubmit,
     formState: { errors, isSubmitting },
   } = useForm({ resolver: zodResolver(loginSchema) });
+  useEffect(() => {
+    if (existing.data) router.replace(defaultWorkspace(existing.data));
+  }, [existing.data, router]);
 
   return (
     <form
@@ -107,6 +131,11 @@ export function LoginScreen({ setupComplete }: { setupComplete: boolean }) {
           Your account is ready. Sign in to continue.
         </div>
       )}
+      {resetComplete && (
+        <div className="notice notice-success" role="status">
+          Your password was changed. Sign in with your new password.
+        </div>
+      )}
       {error != null && <ErrorNotice error={error} />}
       <div className="field">
         <label htmlFor="login-email">Email address</label>
@@ -132,6 +161,9 @@ export function LoginScreen({ setupComplete }: { setupComplete: boolean }) {
         binding={register('password')}
         message={errors.password?.message}
       />
+      <p className="auth-foot" style={{ marginTop: 0, textAlign: 'right' }}>
+        <Link href="/forgot-password">Forgot password?</Link>
+      </p>
       <button
         type="submit"
         className="btn btn-primary btn-large"
@@ -146,7 +178,12 @@ export function LoginScreen({ setupComplete }: { setupComplete: boolean }) {
   );
 }
 
-export function OwnerSetupScreen() {
+export function OwnerSetupScreen({
+  mode = 'setup',
+}: {
+  mode?: 'setup' | 'reset';
+}) {
+  const reset = mode === 'reset';
   const router = useRouter();
   const [error, setError] = useState<unknown>();
   const {
@@ -166,13 +203,9 @@ export function OwnerSetupScreen() {
     const token = new URLSearchParams(window.location.hash.slice(1)).get(
       'token',
     );
-    if (!token) return;
-    window.history.replaceState(
-      window.history.state,
-      '',
-      window.location.pathname + window.location.search,
-    );
-    setValue('code', token);
+    // The token stays in the fragment until setup succeeds, so a reload keeps it.
+    // Fragments are never sent to servers, and the page sets no-referrer.
+    if (token) setValue('code', token);
   }, [setValue]);
 
   return (
@@ -182,12 +215,14 @@ export function OwnerSetupScreen() {
       onSubmit={handleSubmit(async ({ code, password }) => {
         setError(undefined);
         try {
-          await api('/auth/owner-setup', {
+          await api(reset ? '/auth/password-reset' : '/auth/owner-setup', {
             method: 'POST',
             body: { code, password },
             refresh: false,
           });
-          router.replace('/login?setup=complete');
+          router.replace(
+            reset ? '/login?reset=complete' : '/login?setup=complete',
+          );
         } catch (err) {
           setError(err);
         }
@@ -197,12 +232,18 @@ export function OwnerSetupScreen() {
         <span className="state-icon">
           <KeyRound />
         </span>
-        <h1>Set up your account</h1>
-        <p>Choose a password for your QMS owner account.</p>
+        <h1>{reset ? 'Choose a new password' : 'Set up your account'}</h1>
+        <p>
+          {reset
+            ? 'Enter a new password for your QMS account. You’ll be signed out everywhere else.'
+            : 'Choose a password for your QMS owner account.'}
+        </p>
       </div>
       {error != null && <ErrorNotice error={error} />}
       <div className="field" hidden={fromLink}>
-        <label htmlFor="setup-code">Setup code</label>
+        <label htmlFor="setup-code">
+          {reset ? 'Reset code' : 'Setup code'}
+        </label>
         <input
           id="setup-code"
           className="input mono"
@@ -217,7 +258,9 @@ export function OwnerSetupScreen() {
           className={errors.code ? 'field-error' : 'field-hint'}
         >
           {errors.code?.message ??
-            'Codes expire 24 hours after they are issued.'}
+            (reset
+              ? 'Reset links expire 1 hour after they are sent.'
+              : 'Codes expire 24 hours after they are issued.')}
         </p>
       </div>
       <PasswordField
@@ -225,6 +268,7 @@ export function OwnerSetupScreen() {
         autoComplete="new-password"
         binding={register('password')}
         message={errors.password?.message}
+        hint={passwordHint}
       />
       <PasswordField
         label="Confirm password"
@@ -312,6 +356,12 @@ export function OrganizationPicker() {
           No organizations match your search.
         </p>
       )}
+      {session.data.suspended.map(({ organization }) => (
+        <p className="muted" key={organization.id} role="status">
+          <strong>{organization.name}</strong> is suspended. Contact the
+          platform administrator to restore access.
+        </p>
+      ))}
       {user.platformRole === 'SUPER_ADMIN' && (
         <Link className="btn" href="/admin/dashboard">
           <Building2 />
@@ -338,5 +388,83 @@ export function OrganizationPicker() {
         {busy ? 'Signing out…' : 'Sign out'}
       </button>
     </div>
+  );
+}
+
+export function ForgotPasswordScreen() {
+  const [sent, setSent] = useState(false);
+  const [error, setError] = useState<unknown>();
+  const {
+    register,
+    handleSubmit,
+    formState: { errors, isSubmitting },
+  } = useForm({
+    resolver: zodResolver(forgotPasswordSchema),
+    defaultValues: { email: '' },
+  });
+  return (
+    <form
+      className="auth-card"
+      noValidate
+      onSubmit={handleSubmit(async ({ email }) => {
+        setError(undefined);
+        try {
+          await api('/auth/password-reset/request', {
+            method: 'POST',
+            body: { email },
+            refresh: false,
+          });
+          setSent(true);
+        } catch (err) {
+          setError(err);
+        }
+      })}
+    >
+      <div className="auth-title">
+        <span className="state-icon">
+          <KeyRound />
+        </span>
+        <h1>Reset your password</h1>
+        <p>We’ll email you a link to choose a new password.</p>
+      </div>
+      {sent ? (
+        <div className="notice notice-success" role="status">
+          If an account uses that email, a reset link is on its way. The link
+          expires in 1 hour.
+        </div>
+      ) : (
+        <>
+          {error != null && <ErrorNotice error={error} />}
+          <div className="field">
+            <label htmlFor="forgot-email">Email address</label>
+            <input
+              id="forgot-email"
+              className="input"
+              type="email"
+              autoComplete="username"
+              aria-required="true"
+              aria-invalid={!!errors.email}
+              aria-describedby={errors.email ? 'forgot-email-error' : undefined}
+              {...register('email')}
+            />
+            {errors.email && (
+              <p id="forgot-email-error" className="field-error">
+                {errors.email.message}
+              </p>
+            )}
+          </div>
+          <button
+            type="submit"
+            className="btn btn-primary btn-large"
+            disabled={isSubmitting}
+          >
+            {isSubmitting ? 'Sending…' : 'Send reset link'}
+          </button>
+        </>
+      )}
+      <p className="auth-foot">
+        <Link href="/login">Back to sign in</Link>
+      </p>
+    </form>
   );
 }

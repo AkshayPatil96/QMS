@@ -16,6 +16,8 @@ export type Field = {
   hint?: string;
   options?: Option[];
   validation?: z.ZodString;
+  // Fills this field from another one until the user edits it, e.g. a slug from a name.
+  derivedFrom?: { field: string; transform: (value: string) => string };
 };
 export type FormValues = Record<string, string>;
 
@@ -58,6 +60,8 @@ export function RecordForm({
   const {
     register,
     handleSubmit,
+    setValue,
+    getFieldState,
     formState: { errors, isSubmitting },
   } = useForm<FormValues>({
     resolver: zodResolver(schema),
@@ -88,13 +92,28 @@ export function RecordForm({
             {fields.map((field) => {
               const controlId = `${id}-${field.name}`;
               const message = errors[field.name]?.message;
+              const registered = register(field.name);
+              const dependents = fields.filter(
+                ({ name, derivedFrom }) =>
+                  derivedFrom?.field === field.name && !initial[name],
+              );
               const props = {
                 id: controlId,
                 'aria-invalid': !!message,
                 'aria-required': field.required || undefined,
                 'aria-describedby':
                   message || field.hint ? `${controlId}-help` : undefined,
-                ...register(field.name),
+                ...registered,
+                onChange: async (event: { target: { value: string } }) => {
+                  await registered.onChange(event);
+                  for (const dependent of dependents)
+                    if (!getFieldState(dependent.name).isDirty)
+                      setValue(
+                        dependent.name,
+                        dependent.derivedFrom?.transform(event.target.value) ??
+                          '',
+                      );
+                },
               };
               return (
                 <div

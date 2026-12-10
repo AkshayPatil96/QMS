@@ -33,6 +33,7 @@ const availability = {
   CLOSED: 'Closed',
   PAUSED: 'Paused',
   FULL: 'Full',
+  UNAVAILABLE: 'No one available',
 };
 
 function bookingKey() {
@@ -94,6 +95,14 @@ export function CustomerBooking({
       );
       return { confirmation, offering };
     },
+    onSuccess({ confirmation }) {
+      // Keep the private link in the address bar so a reload or bookmark finds it.
+      window.history.replaceState(
+        window.history.state,
+        '',
+        `#token=${confirmation.trackingCredential}`,
+      );
+    },
     onError(error) {
       if (error instanceof ApiError && error.status === 409) {
         void catalog.refetch();
@@ -118,6 +127,7 @@ export function CustomerBooking({
     offering?.availability === 'OPEN' &&
     Boolean(offering.sessionId);
   const labels = organization?.settings;
+  const savedToken = new URLSearchParams(location.split('#')[1]).get('token');
 
   function send(request: Intent) {
     if (sending.current) return;
@@ -184,6 +194,17 @@ export function CustomerBooking({
             <h1>Join the queue</h1>
             <p className="muted">Get a token for the current session.</p>
           </div>
+          {savedToken && (
+            <div className="alert alert-info" role="status">
+              <CircleCheck aria-hidden="true" />
+              <div>
+                <strong>You already booked a token on this page</strong>
+                <p>
+                  <Link href={`/t#token=${savedToken}`}>Track my token</Link>
+                </p>
+              </div>
+            </div>
+          )}
           {catalog.isError && (
             <ErrorState
               error={catalog.error}

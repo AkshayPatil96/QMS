@@ -3,7 +3,11 @@ import { FlaskConical, type LucideIcon } from 'lucide-react';
 import type { ReactNode } from 'react';
 
 // Marks screens that show sample data until their API exists.
-export function SampleBadge({ label = 'Sample data' }: { label?: string }) {
+export function SampleBadge({
+  label = 'Preview · example data',
+}: {
+  label?: string;
+}) {
   return (
     <span
       className="sample-badge"
@@ -297,5 +301,21 @@ export function LineChart({
         </figcaption>
       )}
     </figure>
+  );
+}
+
+// Page-level warning for screens whose data is not live yet.
+export function PreviewNotice() {
+  return (
+    <div className="alert alert-warning" role="note">
+      <FlaskConical aria-hidden="true" />
+      <div>
+        <strong>Preview with example data</strong>
+        <p>
+          This screen isn’t connected to live data yet. Names, numbers and
+          actions here are examples, and nothing is saved.
+        </p>
+      </div>
+    </div>
   );
 }

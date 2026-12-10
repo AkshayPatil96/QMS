@@ -161,14 +161,14 @@ export function BranchOfferingsScreen({ branchId }: { branchId: string }) {
             />
           ) : services.data.length === 0 ? (
             <EmptyState
-              title="No active services"
-              description="Create or activate a service before assigning it to this branch."
+              title={`No active ${terms.services.toLowerCase()}`}
+              description={`Create or activate a ${terms.service.toLowerCase()} before assigning it to this branch.`}
             />
           ) : (
             <RecordForm
               groups={[{ fields: [serviceField, statusField] }]}
               initial={{ status: 'ACTIVE' }}
-              submitLabel="Assign service"
+              submitLabel={`Assign ${terms.service.toLowerCase()}`}
               onCancel={() => setEditing(undefined)}
               onSave={async (values) => {
                 await save(`${path}/${values.serviceId}`, values);
@@ -186,10 +186,12 @@ function NewProviderAssignment({
   base,
   branches,
   submit,
+  cancel,
 }: {
   base: string;
   branches: Branch[];
   submit: (branchId: string, values: FormValues) => Promise<void>;
+  cancel: () => void;
 }) {
   const { terms } = useWorkspace();
   const inputId = useId();
@@ -205,7 +207,7 @@ function NewProviderAssignment({
     return (
       <EmptyState
         title="No active branches"
-        description="Create or activate a branch to add a provider assignment."
+        description={`Create or activate a branch to add a ${terms.provider.toLowerCase()} assignment.`}
       />
     );
   return (
@@ -257,9 +259,17 @@ function NewProviderAssignment({
                 ],
               },
             ]}
+            onCancel={cancel}
             onSave={(values) => submit(branchId, values)}
           />
         ))}
+      {(!branchId || query.isPending || !services?.length) && (
+        <div className="form-actions">
+          <button type="button" className="btn" onClick={cancel}>
+            Cancel
+          </button>
+        </div>
+      )}
     </div>
   );
 }
@@ -291,14 +301,22 @@ export function ProviderAssignmentsScreen({
     {
       label: 'Branch',
       cell: (item) =>
-        branches.data?.find((branch) => branch.id === item.branchId)?.name ??
-        '—',
+        branches.isPending ? (
+          <span className="skeleton" style={{ width: '60%' }} />
+        ) : (
+          (branches.data?.find((branch) => branch.id === item.branchId)?.name ??
+          'Unknown branch')
+        ),
     },
     {
       label: terms.service,
       cell: (item) =>
-        services.data?.find((service) => service.id === item.serviceId)?.name ??
-        '—',
+        services.isPending ? (
+          <span className="skeleton" style={{ width: '60%' }} />
+        ) : (
+          (services.data?.find((service) => service.id === item.serviceId)
+            ?.name ?? `Unknown ${terms.service.toLowerCase()}`)
+        ),
     },
     {
       label: 'Assignment',
@@ -404,6 +422,7 @@ export function ProviderAssignmentsScreen({
               branches={branches.data.filter(
                 (branch) => branch.status === 'ACTIVE',
               )}
+              cancel={() => setEditing(undefined)}
               submit={async (branchId, values) => {
                 await save(`${path}/${branchId}/${values.serviceId}`, values);
                 setEditing(undefined);

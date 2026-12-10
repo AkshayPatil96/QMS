@@ -18,7 +18,6 @@ import {
   staffEmailMaxLength,
   staffInviteRoles,
   staffNameMaxLength,
-  staffPasswordLimits,
 } from '@qms/validation';
 import { Transform } from 'class-transformer';
 import {
@@ -39,6 +38,7 @@ import {
 } from '../../common/access.js';
 import { RequireTrustedOrigin } from '../../common/csrf.js';
 import { ListRecordsDto, trim } from '../../common/dto.js';
+import { StrongPassword } from '../../common/password-policy.js';
 import { AuthRateLimitService } from '../auth/auth-rate-limit.service.js';
 import type { AuthenticatedUser } from '../auth/auth.service.js';
 import { StaffInvitationsService } from './staff-invitations.service.js';
@@ -79,7 +79,7 @@ class SetupInvitationDto extends InvitationCodeDto {
 
   @ApiProperty({ writeOnly: true, format: 'password' })
   @IsString()
-  @Length(staffPasswordLimits.minimum, staffPasswordLimits.maximum)
+  @StrongPassword()
   password!: string;
 }
 

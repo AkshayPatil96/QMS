@@ -8,7 +8,12 @@ import {
   Length,
   Matches,
 } from 'class-validator';
-import { ifProvided, slugPattern, trim } from '../../common/dto.js';
+import {
+  ifProvided,
+  PhoneNumber,
+  slugPattern,
+  trim,
+} from '../../common/dto.js';
 
 export class CreateBranchDto {
   @ApiProperty()
@@ -63,9 +68,7 @@ export class CreateBranchDto {
 
   @ApiPropertyOptional({ type: String, nullable: true })
   @IsOptional()
-  @trim()
-  @IsString()
-  @Length(1, 32)
+  @PhoneNumber()
   phone?: string | null;
 
   @ApiPropertyOptional({ description: 'Defaults to the organization timezone' })

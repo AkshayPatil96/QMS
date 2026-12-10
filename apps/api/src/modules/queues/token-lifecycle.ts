@@ -112,3 +112,48 @@ export async function nextWaitingTime(
     Math.max(Date.now(), (_max.waitingSince?.getTime() ?? 0) + 1),
   );
 }
+
+// Online bookings need someone who can serve them, and one live token per phone.
+export async function requireBookableSession(
+  tx: Prisma.TransactionClient,
+  {
+    id: sessionId,
+    organizationId,
+    branchId,
+    serviceId,
+  }: {
+    id: string;
+    organizationId: string;
+    branchId: string;
+    serviceId: string;
+  },
+  customerPhone: string | null,
+) {
+  const providers = await tx.providerAssignment.count({
+    where: {
+      organizationId,
+      branchId,
+      serviceId,
+      status: 'ACTIVE',
+      provider: { status: 'ACTIVE' },
+    },
+  });
+  if (!providers)
+    throw new ConflictException(
+      'No one is available to serve this queue right now',
+    );
+  if (!customerPhone) return;
+  const existing = await tx.token.findFirst({
+    where: {
+      organizationId,
+      sessionId,
+      customerPhone,
+      status: { in: ['WAITING', 'CALLED', 'IN_SERVICE'] },
+    },
+    select: { displayLabel: true },
+  });
+  if (existing)
+    throw new ConflictException(
+      `This phone number already has token ${existing.displayLabel} in this queue`,
+    );
+}

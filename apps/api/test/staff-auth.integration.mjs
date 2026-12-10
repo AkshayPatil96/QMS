@@ -292,6 +292,7 @@ test('staff sessions rotate and revoke, browser mutations require a trusted orig
         name: org.name,
         slug: org.slug,
         businessCategory: 'OTHER',
+        status: 'ACTIVE',
       },
     },
   ]);
@@ -300,8 +301,10 @@ test('staff sessions rotate and revoke, browser mutations require a trusted orig
     data: { status: 'INACTIVE' },
   });
   assert.deepEqual(
-    await (await request('memberships', { cookies: staffCookies })).json(),
-    [],
+    (
+      await (await request('memberships', { cookies: staffCookies })).json()
+    ).map(({ organization }) => organization.status),
+    ['INACTIVE'],
   );
   await prisma.user.update({
     where: { id: receptionist.userId },

@@ -24,10 +24,13 @@ export function SessionTokens({
   session,
   terms,
   onToken,
+  providerOptions,
 }: {
   session: QueueSession;
   terms: Terms;
   onToken: (id: string) => void;
+  // Live sessions pass the queue's own providers; history falls back to all.
+  providerOptions?: { id: string; displayName: string }[];
 }) {
   const [status, setStatus] = useState<QueueTokenStatus | ''>(
     session.status === 'CLOSED' ? '' : 'WAITING',
@@ -62,7 +65,7 @@ export function SessionTokens({
             }}
           >
             <option value="">All {terms.providers.toLowerCase()}</option>
-            {providers.data?.map(({ id, displayName }) => (
+            {(providerOptions ?? providers.data)?.map(({ id, displayName }) => (
               <option key={id} value={id}>
                 {displayName}
               </option>

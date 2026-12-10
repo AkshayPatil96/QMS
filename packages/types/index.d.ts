@@ -38,7 +38,10 @@ export type Organization = {
 };
 export type SessionMembership = {
   role: OrganizationRole;
-  organization: Pick<Organization, 'id' | 'name' | 'slug' | 'businessCategory'>;
+  organization: Pick<
+    Organization,
+    'id' | 'name' | 'slug' | 'businessCategory' | 'status'
+  >;
 };
 export type BusinessSettings = {
   customerLabel: string;
@@ -166,7 +169,7 @@ export type PublicBookingListing = {
       | 'timezone'
     >;
     service: { id: string; name: string };
-    availability: QueueSessionStatus | 'FULL';
+    availability: QueueSessionStatus | 'FULL' | 'UNAVAILABLE';
     sessionId: string | null;
     providers: { id: string; displayName: string }[];
   }[];
@@ -188,6 +191,7 @@ export type PublicTrackingSnapshot = {
   branch: PublicBookingListing['offerings'][number]['branch'];
   service: { id: string; name: string };
   providerLabel: string | null;
+  organization: { name: string; logoUrl: string | null };
 };
 export type PublicDisplaySnapshot = {
   organizationName: string;

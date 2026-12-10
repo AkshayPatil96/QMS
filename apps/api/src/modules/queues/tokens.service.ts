@@ -29,6 +29,7 @@ import type {
 } from './token.dto.js';
 import {
   nextWaitingTime,
+  requireBookableSession,
   requireEligibleProvider,
   tokenSelect,
   tokenTransitions,
@@ -206,6 +207,7 @@ export class TokensService {
       }
       if (booking && !allowPublicBooking)
         throw new ConflictException('Public booking is unavailable');
+      if (booking) await requireBookableSession(tx, session, customerPhone);
       const number = session.nextTokenNumber;
       if (number > (session.maxTokens ?? queueMaxTokenCapacity))
         throw new ConflictException('Session token capacity has been reached');

@@ -11,7 +11,7 @@ import { ConfirmDialog, Dialog } from '@/components/dialog';
 import { Card, ErrorNotice, LoadingState } from '@/components/ui';
 import { SetupLink } from '@/features/auth/setup-link';
 import { api, listOptions } from '@/lib/api';
-import { roleLabels } from '@/lib/presentation';
+import { dateTimeLabel, roleLabels } from '@/lib/presentation';
 
 export function StaffInvitations({
   path,
@@ -78,7 +78,7 @@ export function StaffInvitations({
                   <tr key={invite.id}>
                     <td>{invite.email}</td>
                     <td>{roleLabels[invite.role]}</td>
-                    <td>{new Date(invite.expiresAt).toLocaleString()}</td>
+                    <td>{dateTimeLabel(invite.expiresAt)}</td>
                     <td>
                       {(manager === 'OWNER' || invite.role !== 'ADMIN') && (
                         <div className="row wrap">
@@ -147,10 +147,7 @@ export function StaffInvitations({
                 from Staff to issue a new link.
               </p>
             ) : (
-              <p>
-                The invitation expires{' '}
-                {new Date(result.expiresAt).toLocaleString()}.
-              </p>
+              <p>The invitation expires {dateTimeLabel(result.expiresAt)}.</p>
             )}
             <div className="form-actions">
               <button

@@ -3,6 +3,7 @@
 import type { OwnerSetup } from '@qms/types';
 import { Copy } from 'lucide-react';
 import { useId, useRef, useState } from 'react';
+import { dateTimeLabel } from '@/lib/presentation';
 import { useToast } from '@/providers/query-provider';
 
 export function SetupLink({
@@ -26,7 +27,7 @@ export function SetupLink({
       <p>
         Share this single-use link privately with the{' '}
         {kind === 'owner' ? 'owner' : 'staff member'}. It expires{' '}
-        {new Date(setup.expiresAt).toLocaleString()}.
+        {dateTimeLabel(setup.expiresAt)}.
       </p>
       <div className="field">
         <label htmlFor={id}>

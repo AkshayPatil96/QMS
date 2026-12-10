@@ -66,18 +66,21 @@ export class MembershipsService {
     });
   }
 
+  // Suspended organizations are listed too, so staff can see why access stopped.
+  // Tenant authorization still goes through findActiveTenant.
   listActive(userId: string): Promise<SessionMembership[]> {
     return this.prisma.membership.findMany({
-      where: {
-        userId,
-        status: 'ACTIVE',
-        user: { status: 'ACTIVE' },
-        organization: { status: 'ACTIVE' },
-      },
+      where: { userId, status: 'ACTIVE', user: { status: 'ACTIVE' } },
       select: {
         role: true,
         organization: {
-          select: { id: true, name: true, slug: true, businessCategory: true },
+          select: {
+            id: true,
+            name: true,
+            slug: true,
+            businessCategory: true,
+            status: true,
+          },
         },
       },
       orderBy: [{ organization: { name: 'asc' } }, { organizationId: 'asc' }],

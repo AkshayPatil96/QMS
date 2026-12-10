@@ -9,8 +9,9 @@ export default function NotFound() {
         title="Page not found"
         description="Check the address or return to your workspace."
       />
-      <Link className="btn btn-primary" href="/organizations">
-        Choose workspace
+      {/* Sign-in sends each user to their own workspace, admin or tenant. */}
+      <Link className="btn btn-primary" href="/login">
+        Go to your workspace
       </Link>
     </main>
   );

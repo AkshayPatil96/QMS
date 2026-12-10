@@ -1,17 +1,17 @@
 'use client';
 
-import {
-  Copy,
-  ExternalLink,
-  Laptop,
-  MessageCircle,
-  Smartphone,
-  Tablet,
-} from 'lucide-react';
+import { zodResolver } from '@hookform/resolvers/zod';
+import { changePasswordSchema } from '@qms/validation';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { Copy, ExternalLink, Laptop, MessageCircle } from 'lucide-react';
 import Link from 'next/link';
-import { useId, type FormEvent, type ReactNode } from 'react';
+import { useId, useState, type FormEvent, type ReactNode } from 'react';
+import { useForm } from 'react-hook-form';
 import { SampleBadge, Switch } from '@/components/kit';
-import { ErrorState, LoadingState } from '@/components/ui';
+import { ErrorNotice, ErrorState, LoadingState } from '@/components/ui';
+import { PasswordField, passwordHint } from '@/features/auth/auth-screens';
+import { api } from '@/lib/api';
+import { dateTimeLabel } from '@/lib/presentation';
 import { BookingShareButton } from '@/features/queue/booking-share';
 import { useQueues } from '@/features/queue/queue-data';
 import { useWorkspace } from '@/features/auth/workspace';
@@ -245,64 +245,92 @@ export function NotificationSettingsTab() {
   );
 }
 
+type AuthSession = {
+  id: string;
+  signedInAt: string;
+  lastActiveAt: string;
+  current: boolean;
+};
+
 export function SecurityTab() {
   const toast = useToast();
-  const devices: [typeof Laptop, string, string, boolean][] = [
-    [Laptop, 'Chrome on Windows', 'Pune · This device', true],
-    [Tablet, 'Safari on iPad', 'Pune · 2 hours ago', false],
-    [Smartphone, 'Chrome on Android', 'Mumbai · 3 days ago', false],
-  ];
+  const client = useQueryClient();
+  const [error, setError] = useState<unknown>();
+  const {
+    register,
+    handleSubmit,
+    reset,
+    formState: { errors, isSubmitting },
+  } = useForm({
+    resolver: zodResolver(changePasswordSchema),
+    defaultValues: { currentPassword: '', password: '', confirmPassword: '' },
+  });
+  const sessions = useQuery({
+    queryKey: ['auth', 'sessions'],
+    queryFn: ({ signal }) => api<AuthSession[]>('/auth/sessions', { signal }),
+  });
+  const revoke = useMutation({
+    mutationFn: (id?: string) =>
+      api(id ? `/auth/sessions/${id}/revoke` : '/auth/sessions/revoke-others', {
+        method: 'POST',
+      }),
+    onSuccess: (_, id) => {
+      toast(id ? 'Session signed out' : 'Signed out of all other sessions');
+      void client.invalidateQueries({ queryKey: ['auth', 'sessions'] });
+    },
+  });
+  const others = (sessions.data ?? []).filter(({ current }) => !current);
+
   return (
     <div className="grid-2">
       <form
-        onSubmit={(e) => {
-          e.preventDefault();
-          const form = new FormData(e.currentTarget);
-          if (form.get('next') !== form.get('confirm'))
-            return toast('The new passwords don’t match.');
-          toast('Password changes are available when the account API ships.');
-        }}
+        noValidate
+        onSubmit={handleSubmit(async ({ currentPassword, password }) => {
+          setError(undefined);
+          try {
+            await api('/auth/password', {
+              method: 'POST',
+              body: { currentPassword, password },
+            });
+            reset();
+            toast('Password updated. Other sessions were signed out.');
+            void client.invalidateQueries({ queryKey: ['auth', 'sessions'] });
+          } catch (err) {
+            setError(err);
+          }
+        })}
       >
-        <Section title="Change password" action={<SampleBadge />}>
-          <Field label="Current password" full>
-            {(id) => (
-              <input
-                className="input"
-                id={id}
-                name="current"
-                type="password"
-                autoComplete="current-password"
-                required
-              />
-            )}
-          </Field>
-          <Field label="New password" hint="At least 12 characters.">
-            {(id) => (
-              <input
-                className="input"
-                id={id}
-                name="next"
-                type="password"
-                autoComplete="new-password"
-                minLength={12}
-                required
-              />
-            )}
-          </Field>
-          <Field label="Confirm new password">
-            {(id) => (
-              <input
-                className="input"
-                id={id}
-                name="confirm"
-                type="password"
-                autoComplete="new-password"
-                required
-              />
-            )}
-          </Field>
+        <Section title="Change password">
+          {error != null && (
+            <div className="field-full">
+              <ErrorNotice error={error} />
+            </div>
+          )}
           <div className="field-full">
-            <button className="btn btn-primary">Update password</button>
+            <PasswordField
+              label="Current password"
+              autoComplete="current-password"
+              binding={register('currentPassword')}
+              message={errors.currentPassword?.message}
+            />
+          </div>
+          <PasswordField
+            label="New password"
+            autoComplete="new-password"
+            binding={register('password')}
+            message={errors.password?.message}
+            hint={passwordHint}
+          />
+          <PasswordField
+            label="Confirm new password"
+            autoComplete="new-password"
+            binding={register('confirmPassword')}
+            message={errors.confirmPassword?.message}
+          />
+          <div className="field-full">
+            <button className="btn btn-primary" disabled={isSubmitting}>
+              {isSubmitting ? 'Updating…' : 'Update password'}
+            </button>
           </div>
         </Section>
       </form>
@@ -310,48 +338,69 @@ export function SecurityTab() {
         <header className="card-header">
           <div>
             <h2>Active sessions</h2>
-            <p>Devices signed in to your account</p>
+            <p>Browsers signed in to your account</p>
           </div>
           <button
             type="button"
             className="btn btn-sm btn-danger-outline"
-            onClick={() => toast('Signed out of all other devices.')}
+            disabled={!others.length || revoke.isPending}
+            onClick={() => revoke.mutate(undefined)}
           >
             Sign out others
           </button>
         </header>
-        <div className="table-scroll">
-          <table className="data-table">
-            <tbody>
-              {devices.map(([Icon, device, meta, current]) => (
-                <tr key={device}>
-                  <td>
-                    <div className="row">
-                      <Icon aria-hidden="true" />
-                      <div>
-                        <strong>{device}</strong>
-                        <small>{meta}</small>
+        {revoke.isError && (
+          <div className="card-body">
+            <ErrorNotice error={revoke.error} />
+          </div>
+        )}
+        {sessions.isPending ? (
+          <LoadingState label="Loading sessions…" />
+        ) : sessions.isError ? (
+          <ErrorState
+            error={sessions.error}
+            retry={() => void sessions.refetch()}
+          />
+        ) : (
+          <div className="table-scroll">
+            <table className="data-table">
+              <tbody>
+                {sessions.data.map((session) => (
+                  <tr key={session.id}>
+                    <td>
+                      <div className="row">
+                        <Laptop aria-hidden="true" />
+                        <div>
+                          <strong>
+                            {session.current ? 'This browser' : 'Other browser'}
+                          </strong>
+                          <small>
+                            Signed in {dateTimeLabel(session.signedInAt)} · Last
+                            active {dateTimeLabel(session.lastActiveAt)}
+                          </small>
+                        </div>
                       </div>
-                    </div>
-                  </td>
-                  <td style={{ textAlign: 'right' }}>
-                    {current ? (
-                      <span className="badge badge-success">Current</span>
-                    ) : (
-                      <button
-                        type="button"
-                        className="btn btn-sm"
-                        onClick={() => toast('Session revoked.')}
-                      >
-                        Revoke
-                      </button>
-                    )}
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
+                    </td>
+                    <td style={{ textAlign: 'right' }}>
+                      {session.current ? (
+                        <span className="badge badge-success">Current</span>
+                      ) : (
+                        <button
+                          type="button"
+                          className="btn btn-sm"
+                          disabled={revoke.isPending}
+                          onClick={() => revoke.mutate(session.id)}
+                        >
+                          Sign out
+                        </button>
+                      )}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
       </section>
     </div>
   );
@@ -372,7 +421,7 @@ export function QrTab() {
     >
       <div className="field-full stack">
         {queues.isPending ? (
-          <LoadingState label="Loading queues?" />
+          <LoadingState label="Loading queues…" />
         ) : queues.isError ? (
           <ErrorState
             error={queues.error}
@@ -384,7 +433,7 @@ export function QrTab() {
               <div className="grow">
                 <strong>{queue.name}</strong>
                 <p className="small muted">
-                  {queue.branch.name} ? {queue.service.name}
+                  {queue.branch.name} · {queue.service.name}
                 </p>
               </div>
               <BookingShareButton
