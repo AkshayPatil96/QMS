@@ -157,7 +157,9 @@ export class AuthController {
   ) {
     await this.limiter.consume('reset-ip', clientIp(request), 10, 900);
     await this.limiter.consume('reset-email', input.email, 3, 3600);
-    await this.setup.requestReset(input.email);
+    // Not awaited: the response must take the same time whether or not the
+    // account exists, so lookup and email delivery run after replying.
+    this.setup.requestReset(input.email);
   }
 
   @Public()

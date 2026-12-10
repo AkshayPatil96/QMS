@@ -85,7 +85,13 @@ export class StaffCredentialSetupService {
   }
 
   // Always resolves, so the response never reveals whether an account exists.
-  async requestReset(email: string) {
+  requestReset(email: string): void {
+    this.sendReset(email).catch((error: unknown) =>
+      this.logger.error('Password reset request failed', error),
+    );
+  }
+
+  private async sendReset(email: string) {
     const user = await this.prisma.user.findUnique({
       where: { email },
       select: { id: true, status: true, passwordHash: true },

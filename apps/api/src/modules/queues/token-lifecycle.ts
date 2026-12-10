@@ -150,10 +150,12 @@ export async function requireBookableSession(
       customerPhone,
       status: { in: ['WAITING', 'CALLED', 'IN_SERVICE'] },
     },
-    select: { displayLabel: true },
+    select: { id: true },
   });
+  // Generic on purpose: this runs for unauthenticated bookings, so it must not
+  // reveal another person's token.
   if (existing)
     throw new ConflictException(
-      `This phone number already has token ${existing.displayLabel} in this queue`,
+      'This phone number already has an active booking in this queue',
     );
 }
