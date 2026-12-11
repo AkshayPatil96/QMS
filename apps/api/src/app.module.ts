@@ -8,6 +8,7 @@ import { AuthModule } from './modules/auth/auth.module.js';
 import { BranchesModule } from './modules/branches/branches.module.js';
 import { HealthModule } from './modules/health/health.module.js';
 import { MembershipsModule } from './modules/memberships/memberships.module.js';
+import { WhatsAppTestModule } from './modules/notifications/whatsapp-test.module.js';
 import { OrganizationsModule } from './modules/organizations/organizations.module.js';
 import { ProvidersModule } from './modules/providers/providers.module.js';
 import { QueuesModule } from './modules/queues/queues.module.js';
@@ -27,6 +28,7 @@ import { UsersModule } from './modules/users/users.module.js';
     OrganizationsModule,
     MembershipsModule,
     StaffInvitationsModule,
+    WhatsAppTestModule,
     BranchesModule,
     ServicesModule,
     ProvidersModule,

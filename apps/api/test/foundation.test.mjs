@@ -10,6 +10,8 @@ import {
 } from '../dist/common/access.js';
 import { serviceDateAt } from '../dist/modules/queues/queue-session.js';
 import { isPastServiceDate } from '../dist/modules/queues/token-lifecycle.js';
+import { WhatsAppTestController } from '../dist/modules/notifications/whatsapp-test.module.js';
+import { WhatsAppTestService } from '../dist/modules/notifications/whatsapp-test.service.js';
 
 test('the queue service date uses the branch time zone at midnight', () => {
   const opening = new Date('2026-12-06T19:00:00Z');
@@ -77,6 +79,11 @@ test('the API serves liveness and OpenAPI with safe errors and restricted CORS',
   const { paths } = await docs.json();
   assert.ok(paths['/api/v1/health/ready']);
   assert.ok(paths['/api/v1/auth/login']);
+  const whatsAppTest = await fetch(
+    `${base}/admin/notifications/whatsapp-test`,
+    { method: 'POST' },
+  );
+  assert.equal(whatsAppTest.status, 401);
   const queueSession =
     '/api/v1/organizations/{organizationId}/queue-sessions/{sessionId}';
   const issuance = paths[`${queueSession}/tokens`].post;
@@ -97,6 +104,60 @@ test('the API serves liveness and OpenAPI with safe errors and restricted CORS',
     message: 'Service Unavailable',
     requestId: ready.headers.get('x-request-id'),
   });
+});
+
+test('only a platform superadmin can access the WhatsApp test route', async () => {
+  const guard = new TenantAccessGuard(new Reflector(), {
+    findActiveTenant: async () => assert.fail('Unexpected tenant lookup'),
+  });
+  const request = { params: {}, user: { platformRole: 'USER' } };
+  const context = {
+    getHandler: () => WhatsAppTestController.prototype.send,
+    getClass: () => WhatsAppTestController,
+    switchToHttp: () => ({ getRequest: () => request }),
+  };
+  await assert.rejects(guard.canActivate(context), { status: 403 });
+  request.user.platformRole = 'SUPER_ADMIN';
+  assert.equal(await guard.canActivate(context), true);
+});
+
+test('WhatsApp test sends only the fixed template to the configured recipient', async (t) => {
+  const values = {
+    WHATSAPP_TEST_PHONE_NUMBER_ID: '12345678',
+    WHATSAPP_TEST_ACCESS_TOKEN: 'example-test-token',
+  };
+  const service = new WhatsAppTestService({ get: (key) => values[key] });
+  const provider = t.mock.method(globalThis, 'fetch', async () =>
+    globalThis.Response.json({ messages: [{ id: 'wamid.example' }] }),
+  );
+  assert.equal(service.enabled, false);
+  await assert.rejects(service.send(), { status: 409 });
+  assert.equal(provider.mock.callCount(), 0);
+
+  values.WHATSAPP_TEST_RECIPIENT = '+15550123456';
+  assert.equal(service.enabled, true);
+  await service.send();
+  const [url, options] = provider.mock.calls[0].arguments;
+  assert.match(
+    url,
+    /^https:\/\/graph\.facebook\.com\/v\d+\.\d+\/12345678\/messages$/,
+  );
+  assert.equal(options.method, 'POST');
+  assert.equal(options.headers.Authorization, 'Bearer example-test-token');
+  assert.deepEqual(JSON.parse(options.body), {
+    messaging_product: 'whatsapp',
+    to: '15550123456',
+    type: 'template',
+    template: { name: 'hello_world', language: { code: 'en_US' } },
+  });
+
+  provider.mock.mockImplementation(async () =>
+    globalThis.Response.json(
+      { error: { message: 'private details' } },
+      { status: 400 },
+    ),
+  );
+  await assert.rejects(service.send(), { status: 502, message: 'Bad Gateway' });
 });
 
 test('the guards require an authenticated session and enforce tenant access and roles', async () => {
