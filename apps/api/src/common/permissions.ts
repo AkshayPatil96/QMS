@@ -1,6 +1,7 @@
 import type { OrganizationRole, PlatformRole } from '@qms/database';
 
-export type PlatformPermission = 'platform:organizations:manage';
+export type PlatformPermission =
+  'platform:organizations:manage' | 'platform:notifications:test';
 export type OrganizationPermission =
   | 'organization:read'
   | 'organization:manage'
@@ -11,7 +12,7 @@ export type OrganizationPermission =
   | 'provider:assignments:read-own';
 
 const platform: Record<PlatformRole, readonly PlatformPermission[]> = {
-  SUPER_ADMIN: ['platform:organizations:manage'],
+  SUPER_ADMIN: ['platform:organizations:manage', 'platform:notifications:test'],
   USER: [],
 };
 
