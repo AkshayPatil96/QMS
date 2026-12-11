@@ -7,7 +7,7 @@ import { Copy, ExternalLink, Laptop, MessageCircle } from 'lucide-react';
 import Link from 'next/link';
 import { useId, useState, type FormEvent, type ReactNode } from 'react';
 import { useForm } from 'react-hook-form';
-import { SampleBadge, Switch } from '@/components/kit';
+import { SampleBadge } from '@/components/kit';
 import { ErrorNotice, ErrorState, LoadingState } from '@/components/ui';
 import { PasswordField, passwordHint } from '@/features/auth/auth-screens';
 import { api } from '@/lib/api';
@@ -15,7 +15,7 @@ import { dateTimeLabel } from '@/lib/presentation';
 import { BookingShareButton } from '@/features/queue/booking-share';
 import { useQueues } from '@/features/queue/queue-data';
 import { useWorkspace } from '@/features/auth/workspace';
-import { notificationRules, sampleOrg } from '@/features/sample/data';
+import { sampleOrg } from '@/features/sample/data';
 import { useToast } from '@/providers/query-provider';
 
 function Section({
@@ -195,53 +195,17 @@ export function BookingTab() {
 }
 
 export function NotificationSettingsTab() {
-  const { org, terms, save } = useSampleSettings();
+  const { org } = useSampleSettings();
   return (
-    <form className="stack" onSubmit={save}>
-      <Section title="Notifications">
-        <div className="field-full">
-          <Link className="btn" href={`/dashboard/${org.id}/notifications`}>
-            <MessageCircle />
-            WhatsApp configuration
-          </Link>
-        </div>
-        <Field
-          label="First reminder at"
-          hint={`${terms.customers.toLowerCase()} ahead`}
-        >
-          {(id) => (
-            <input
-              className="input"
-              id={id}
-              type="number"
-              min={1}
-              defaultValue={5}
-            />
-          )}
-        </Field>
-        <Field
-          label="Second reminder at"
-          hint={`${terms.customers.toLowerCase()} ahead`}
-        >
-          {(id) => (
-            <input
-              className="input"
-              id={id}
-              type="number"
-              min={1}
-              defaultValue={3}
-            />
-          )}
-        </Field>
-        <div className="field-full stack-small">
-          <span className="strong small">Message types</span>
-          {notificationRules.slice(0, 7).map(([name, , , on]) => (
-            <Switch key={name} label={name} defaultChecked={on} />
-          ))}
-        </div>
-      </Section>
-      {saveBar}
-    </form>
+    <Section title="Notifications">
+      <p className="muted">Try queue updates with a fictional token.</p>
+      <div className="field-full">
+        <Link className="btn" href={`/dashboard/${org.id}/notifications`}>
+          <MessageCircle aria-hidden="true" />
+          Open WhatsApp demo
+        </Link>
+      </div>
+    </Section>
   );
 }
 

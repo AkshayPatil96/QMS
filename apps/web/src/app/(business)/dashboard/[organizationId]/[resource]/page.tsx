@@ -6,10 +6,8 @@ import {
   SettingsScreen,
   StaffScreen,
 } from '@/features/management/business';
-import {
-  AnalyticsScreen,
-  NotificationsScreen,
-} from '@/features/queue/insights';
+import { AnalyticsScreen } from '@/features/queue/insights';
+import { NotificationsScreen } from '@/features/queue/notifications-demo';
 import { DisplaysScreen } from '@/features/queue/display-settings';
 import { LiveQueueScreen } from '@/features/queue/live-queue';
 import { QueueSettingsScreen } from '@/features/queue/queue-settings';
