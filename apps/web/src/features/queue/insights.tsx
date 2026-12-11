@@ -18,7 +18,7 @@ import {
   SampleBadge,
 } from '@/components/kit';
 import { PageHeading } from '@/components/ui';
-import { dailyTokens, days14, hours } from '@/features/sample/data';
+import { dailyTokens, days14, hours, peakHours } from '@/features/sample/data';
 import { useTenantQueue } from '@/features/sample/queue-preview';
 
 export function AnalyticsScreen() {
