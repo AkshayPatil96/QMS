@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { plural, termsFrom } from '../src/lib/presentation.ts';
+import { brandStyle } from '../src/lib/utils.ts';
 
 test('pluralizes organization terminology', () => {
   assert.equal(plural('Doctor'), 'Doctors');
@@ -23,4 +24,14 @@ test('pluralizes organization terminology', () => {
       services: 'Consultations',
     },
   );
+});
+
+test('brand colors pick readable text and ignore bad values', () => {
+  assert.deepEqual(brandStyle('#0f766e'), {
+    '--primary': '#0f766e',
+    '--primary-foreground': '#ffffff',
+  });
+  assert.equal(brandStyle('#fde047')['--primary-foreground'], '#0f172a');
+  assert.equal(brandStyle(null), undefined);
+  assert.equal(brandStyle('red'), undefined);
 });

@@ -5,6 +5,7 @@ import { QRCodeCanvas } from 'qrcode.react';
 import { useSyncExternalStore, type ReactNode, type Ref } from 'react';
 import { Avatar } from '@/components/ui';
 import { ApiError, publicApi } from '@/lib/api';
+import { brandStyle } from '@/lib/utils';
 import { useToast } from '@/providers/query-provider';
 
 export function bookingHref(slug: string, queueId: string, qr = false) {
@@ -57,17 +58,31 @@ export function unusableLink(error: unknown) {
 }
 
 export function CustomerShell({
-  name = 'QMS',
+  organization,
+  pending,
   children,
 }: {
-  name?: string;
+  organization?: {
+    name: string;
+    logoUrl: string | null;
+    brandColor: string | null;
+  };
+  pending?: boolean;
   children: ReactNode;
 }) {
+  // Show nothing while loading so customers never see a flash of the QMS name.
+  const name = organization?.name ?? (pending ? '' : 'QMS');
   return (
-    <div className="cx-wrap">
+    <div className="cx-wrap" style={brandStyle(organization?.brandColor)}>
       <div className="cx">
         <header className="cx-head">
-          <Avatar name={name} />
+          {organization?.logoUrl ? (
+            // Logos are hosted by each business, so next/image can't list their domains.
+            // eslint-disable-next-line @next/next/no-img-element
+            <img className="cx-logo" src={organization.logoUrl} alt="" />
+          ) : (
+            name && <Avatar name={name} />
+          )}
           <strong>{name}</strong>
         </header>
         <main id="main-content" tabIndex={-1} className="cx-body">

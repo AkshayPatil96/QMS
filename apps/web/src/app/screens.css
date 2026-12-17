@@ -1013,6 +1013,13 @@
   background: var(--primary-foreground);
   color: var(--primary);
 }
+.cx-logo {
+  width: 42px;
+  height: 42px;
+  border-radius: 8px;
+  background: #fff;
+  object-fit: contain;
+}
 .cx-head small {
   display: block;
   opacity: 0.85;

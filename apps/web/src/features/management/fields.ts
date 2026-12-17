@@ -28,6 +28,13 @@ const slug = z
     /^[a-z0-9]+(?:-[a-z0-9]+)*$/,
     'Use lowercase letters, numbers and hyphens',
   );
+const brandColor = z
+  .string()
+  .trim()
+  .refine(
+    (value) => !value || /^#[0-9a-f]{6}$/i.test(value),
+    'Enter a hex color such as #0F766E',
+  );
 const timeZone = z
   .string()
   .trim()
@@ -76,6 +83,12 @@ export const profileFields: Field[] = [
     hint: '7–15 digits. Spaces and dashes are fine.',
   },
   { name: 'logoUrl', label: 'Logo URL', type: 'url', full: true },
+  {
+    name: 'brandColor',
+    label: 'Brand color',
+    validation: brandColor,
+    hint: 'Hex code such as #0F766E. Used on the booking and tracking pages.',
+  },
 ];
 
 export const branchFields: Field[] = [
@@ -138,11 +151,17 @@ export function initialValues(fields: Field[], source: object): FormValues {
   );
 }
 
-export function profilePayload({ timezone, logoUrl, ...fields }: FormValues) {
+export function profilePayload({
+  timezone,
+  logoUrl,
+  brandColor,
+  ...fields
+}: FormValues) {
   return {
     ...fields,
     timezone: timezone || undefined,
     logoUrl: logoUrl || null,
+    brandColor: brandColor || null,
   };
 }
 
