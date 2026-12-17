@@ -23,7 +23,7 @@ import { useState, type ReactNode } from 'react';
 import { Dialog } from '@/components/dialog';
 import { Kpi, PreviewNotice, SampleBadge } from '@/components/kit';
 import { Avatar, PageHeading } from '@/components/ui';
-import { categoryLabels } from '@/lib/presentation';
+import { categoryLabels, showPreviews } from '@/lib/presentation';
 import { SecurityTab } from '@/features/management/settings-tabs';
 import { WhatsAppTest } from '@/features/platform/whatsapp-test';
 import { useToast } from '@/providers/query-provider';
@@ -199,6 +199,14 @@ export function Notifications() {
         description="WhatsApp test and delivery overview."
       />
       <WhatsAppTest />
+      {showPreviews && <DeliveryOverview />}
+    </>
+  );
+}
+
+function DeliveryOverview() {
+  return (
+    <>
       <PreviewNotice />
       <div className="grid-3">
         <Kpi label="Messages today" value="1,906" />
