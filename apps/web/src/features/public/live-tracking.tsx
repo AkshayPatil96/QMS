@@ -45,7 +45,10 @@ export function LiveTracking() {
   const stale = snapshot.isError || snapshot.fetchStatus === 'paused';
 
   return (
-    <CustomerShell name={data?.organization.name}>
+    <CustomerShell
+      organization={data?.organization}
+      pending={!ready || (enabled && snapshot.isPending)}
+    >
       <section className="stack">
         <h1>Track your token</h1>
         {unavailable ? (

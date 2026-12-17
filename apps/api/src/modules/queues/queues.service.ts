@@ -20,6 +20,7 @@ import type {
 } from './queue.dto.js';
 import {
   activeTokenStatuses,
+  endDayOutcome,
   lockSession,
   requireActiveOffering,
   serviceDateAt,
@@ -269,6 +270,41 @@ export class QueuesService {
           'Action is unavailable in the current session state',
         );
       }
+      let resolved = 0;
+      if (action === 'END_DAY') {
+        const leftovers = await tx.token.findMany({
+          where: {
+            organizationId,
+            sessionId: id,
+            status: { in: [...unresolvedTokenStatuses] },
+          },
+          select: { id: true, status: true },
+          orderBy: [{ waitingSince: 'asc' }, { number: 'asc' }],
+        });
+        const now = new Date();
+        for (const [index, token] of leftovers.entries()) {
+          const nextStatus =
+            endDayOutcome[token.status as keyof typeof endDayOutcome];
+          await tx.token.update({
+            where: { organizationId, sessionId: id, id: token.id },
+            data: { status: nextStatus, resolvedAt: now },
+          });
+          await tx.tokenEvent.create({
+            data: {
+              organizationId,
+              actorUserId,
+              tokenId: token.id,
+              action: nextStatus,
+              previousStatus: token.status,
+              nextStatus,
+              reason: 'DAY_ENDED',
+              revision: session.revision + index + 1,
+              createdAt: now,
+            },
+          });
+        }
+        resolved = leftovers.length;
+      }
       if (action === 'CLOSE') {
         const pending = await tx.token.findFirst({
           where: {
@@ -287,13 +323,15 @@ export class QueuesService {
         PAUSE: 'PAUSED',
         RESUME: 'OPEN',
         CLOSE: 'CLOSED',
+        END_DAY: 'CLOSED',
       } as const;
+      const closing = status[action] === 'CLOSED';
       const updated = await tx.queueSession.update({
         where: { organizationId, id },
         data: {
           status: status[action],
-          closedAt: action === 'CLOSE' ? new Date() : null,
-          revision: { increment: 1 },
+          closedAt: closing ? new Date() : null,
+          revision: { increment: resolved + 1 },
         },
       });
       await tx.auditLog.create({
@@ -303,6 +341,8 @@ export class QueuesService {
           action: `queue_session.${action.toLowerCase()}`,
           entityType: 'QueueSession',
           entityId: id,
+          metadata:
+            action === 'END_DAY' ? { resolvedTokens: resolved } : undefined,
         },
       });
       return sessionView(updated);

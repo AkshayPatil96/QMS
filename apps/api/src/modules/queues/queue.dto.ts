@@ -116,6 +116,7 @@ const sessionActions = [
   'PAUSE',
   'RESUME',
   'CLOSE',
+  'END_DAY',
 ] satisfies QueueSessionAction[];
 
 export class QueueSessionActionDto {

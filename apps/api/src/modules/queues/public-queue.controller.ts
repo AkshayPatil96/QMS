@@ -96,6 +96,7 @@ export class PublicQueueController {
           name: 'City Care Clinic',
           slug: 'city-care',
           logoUrl: null,
+          brandColor: null,
           settings: {
             customerLabel: 'Patient',
             serviceLabel: 'Consultation',

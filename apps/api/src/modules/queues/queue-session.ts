@@ -9,6 +9,17 @@ export const unresolvedTokenStatuses = [
   'SKIPPED',
 ] as const;
 
+// End day resolves what reception would otherwise close one token at a time:
+// people being served are done, people called but absent are no-shows, and
+// people never called are cancelled because the business stopped serving.
+// Each outcome is both the token status and its event action.
+export const endDayOutcome = {
+  WAITING: 'CANCELLED',
+  CALLED: 'NO_SHOW',
+  SKIPPED: 'NO_SHOW',
+  IN_SERVICE: 'COMPLETED',
+} as const satisfies Record<(typeof unresolvedTokenStatuses)[number], string>;
+
 type Offering = { organizationId: string; branchId: string; serviceId: string };
 
 export async function requireActiveOffering(

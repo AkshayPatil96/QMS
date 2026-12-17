@@ -16,6 +16,14 @@ const schema = z.object({
   REDIS_URL: z.url({ protocol: /^rediss?$/ }),
   RESEND_API_KEY: optional(z.string().trim().min(1)),
   STAFF_INVITE_FROM_EMAIL: optional(z.email()),
+  WHATSAPP_TEST_PHONE_NUMBER_ID: optional(z.string().trim().regex(/^\d+$/)),
+  WHATSAPP_TEST_ACCESS_TOKEN: optional(z.string().trim().min(1)),
+  WHATSAPP_TEST_RECIPIENT: optional(
+    z
+      .string()
+      .trim()
+      .regex(/^\+?[1-9]\d{6,14}$/),
+  ),
   APP_WEB_URL: optional(
     z.url({ protocol: /^https$/ }).transform((value) => new URL(value).origin),
   ),

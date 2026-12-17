@@ -343,11 +343,11 @@ function ActiveDesk({
             <button
               type="button"
               className="btn btn-danger-outline"
-              aria-describedby={unresolved ? 'queue-close-help' : undefined}
-              disabled={busy || unresolved > 0}
+              disabled={busy}
               onClick={() => setClosing(true)}
             >
-              <Square aria-hidden="true" /> Close session
+              <Square aria-hidden="true" />{' '}
+              {unresolved ? 'End day' : 'Close session'}
             </button>
             <button
               type="button"
@@ -367,12 +367,6 @@ function ActiveDesk({
               session.
             </div>
           )}
-        {unresolved > 0 && (
-          <p className="small muted queue-session-foot" id="queue-close-help">
-            Resolve {unresolved} outstanding{' '}
-            {unresolved === 1 ? 'token' : 'tokens'} before closing.
-          </p>
-        )}
       </section>
       {session.status === 'PAUSED' && (
         <div className="alert alert-warning" role="status">
@@ -497,18 +491,48 @@ function ActiveDesk({
       )}
       {closing && (
         <ConfirmDialog
-          title="Close this session?"
-          text="Staff can review its tokens in history after it closes."
-          confirm="Close session"
+          title={unresolved ? 'End the day?' : 'Close this session?'}
+          text={
+            unresolved
+              ? `${endDaySummary(session.counts, terms.customers.toLowerCase())} The session then closes, and staff can review it in history.`
+              : 'Staff can review its tokens in history after it closes.'
+          }
+          confirm={unresolved ? 'End day' : 'Close session'}
           danger
           onClose={() => setClosing(false)}
           onConfirm={() =>
-            mutation.mutate({ type: 'session', action: 'CLOSE' })
+            mutation.mutate({
+              type: 'session',
+              action: unresolved ? 'END_DAY' : 'CLOSE',
+            })
           }
         />
       )}
     </div>
   );
+}
+
+// Mirrors the API's end-of-day rules so staff know what will happen first.
+function endDaySummary(
+  counts: QueueSessionSnapshot['counts'],
+  customers: string,
+) {
+  const parts = [
+    [counts.WAITING, `waiting ${customers} will be cancelled`],
+    [
+      counts.CALLED + counts.SKIPPED,
+      'called or skipped will be marked no-show',
+    ],
+    [counts.IN_SERVICE, 'in service will be marked completed'],
+  ] as const;
+  const text = parts
+    .filter(([count]) => count > 0)
+    .map(([count, outcome]) => `${count} ${outcome}`);
+  const list =
+    text.length > 1
+      ? `${text.slice(0, -1).join(', ')} and ${text.at(-1)}`
+      : (text[0] ?? '');
+  return `${list.charAt(0).toUpperCase()}${list.slice(1)}.`;
 }
 
 function ServingCard({

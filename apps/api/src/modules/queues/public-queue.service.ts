@@ -56,6 +56,7 @@ export class PublicQueueService {
             name: true,
             slug: true,
             logoUrl: true,
+            brandColor: true,
             settings: {
               select: {
                 customerLabel: true,
@@ -339,7 +340,12 @@ export class PublicQueueService {
                       select: {
                         ...branchSelect,
                         organization: {
-                          select: { status: true, name: true, logoUrl: true },
+                          select: {
+                            status: true,
+                            name: true,
+                            logoUrl: true,
+                            brandColor: true,
+                          },
                         },
                       },
                     },

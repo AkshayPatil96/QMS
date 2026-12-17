@@ -1,4 +1,5 @@
 import { notFound } from 'next/navigation';
+import { previewAdminSections, showPreviews } from '@/lib/presentation';
 import {
   AccountSecurity,
   Audit,
@@ -36,7 +37,11 @@ export async function generateMetadata({ params }: Props) {
 
 export default async function AdminSectionPage({ params }: Props) {
   const { section } = await params;
-  if (!Object.hasOwn(adminSections, section)) notFound();
+  if (
+    !Object.hasOwn(adminSections, section) ||
+    (!showPreviews && previewAdminSections.includes(section))
+  )
+    notFound();
   const [Screen] = adminSections[section as keyof typeof adminSections];
   return <Screen />;
 }
