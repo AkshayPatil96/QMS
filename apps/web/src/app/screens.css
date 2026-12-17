@@ -530,6 +530,11 @@
   min-width: 0;
   width: min(100%, 16rem);
 }
+.queue-row-actions {
+  flex-wrap: nowrap;
+  justify-content: flex-end;
+  gap: 6px;
+}
 .grid-3.queue-stats {
   grid-template-columns: repeat(3, minmax(0, 1fr));
 }

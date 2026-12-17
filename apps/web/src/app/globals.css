@@ -218,6 +218,46 @@ svg {
   width: 36px;
   flex: none;
 }
+/* Icon-only buttons already carry an aria-label, so show it as their tooltip. */
+.btn-icon[aria-label] {
+  position: relative;
+}
+.btn-icon[aria-label]::after {
+  position: absolute;
+  top: calc(100% + 6px);
+  left: 50%;
+  z-index: 50;
+  padding: 4px 8px;
+  border-radius: var(--radius-sm);
+  background: var(--foreground);
+  color: var(--background);
+  content: attr(aria-label);
+  font-size: 12px;
+  font-weight: 500;
+  line-height: 1.3;
+  white-space: nowrap;
+  pointer-events: none;
+  opacity: 0;
+  transform: translateX(-50%);
+  transition: opacity 120ms;
+}
+@media (hover: hover) {
+  .btn-icon[aria-label]:hover::after {
+    opacity: 1;
+    transition-delay: 300ms;
+  }
+}
+.btn-icon[aria-label]:focus-visible::after {
+  opacity: 1;
+}
+/* Table rows open upward and to the left so the scroll area never clips them. */
+.data-table .btn-icon[aria-label]::after {
+  top: auto;
+  right: 0;
+  bottom: calc(100% + 6px);
+  left: auto;
+  transform: none;
+}
 .brand {
   display: inline-flex;
   gap: 8px;
