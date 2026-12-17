@@ -471,6 +471,10 @@ function ActiveDesk({
         session={session}
         terms={terms}
         onToken={setTokenId}
+        onAction={(tokenId, action) =>
+          mutation.mutate({ type: 'token', tokenId, action })
+        }
+        actionDisabled={busy}
         providerOptions={providers}
       />
       {walkInOpen && (

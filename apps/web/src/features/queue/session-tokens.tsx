@@ -1,13 +1,23 @@
 'use client';
 
-import type { QueueSession, QueueTokenStatus } from '@qms/types';
+import type {
+  QueueSession,
+  QueueTokenAction,
+  QueueTokenStatus,
+} from '@qms/types';
 import { ListOrdered, PanelRightOpen } from 'lucide-react';
 import { useState } from 'react';
 import { EmptyState, ErrorState, LoadingState } from '@/components/ui';
 import { CheckInBadge } from '@/features/sample/badges';
 import type { Terms } from '@/lib/presentation';
 import { accessLost, useQueueProviders, useQueueTokens } from './queue-data';
-import { LiveTokenBadge, QueuePager, QueueStale, queueTime } from './queue-ui';
+import {
+  LiveTokenBadge,
+  QueuePager,
+  QueueStale,
+  queueTime,
+  tokenQuickActions,
+} from './queue-ui';
 
 const filters = [
   ['WAITING', 'Waiting'],
@@ -24,11 +34,16 @@ export function SessionTokens({
   session,
   terms,
   onToken,
+  onAction,
+  actionDisabled,
   providerOptions,
 }: {
   session: QueueSession;
   terms: Terms;
   onToken: (id: string) => void;
+  // Only live sessions pass this; history rows stay read-only.
+  onAction?: (id: string, action: QueueTokenAction) => void;
+  actionDisabled?: boolean;
   // Live sessions pass the queue's own providers; history falls back to all.
   providerOptions?: { id: string; displayName: string }[];
 }) {
@@ -132,7 +147,7 @@ export function SessionTokens({
                       Issued
                     </th>
                     <th scope="col">
-                      <span className="sr-only">Details</span>
+                      <span className="sr-only">Actions</span>
                     </th>
                   </tr>
                 </thead>
@@ -179,14 +194,31 @@ export function SessionTokens({
                         {queueTime(token.createdAt, session.timezone)}
                       </td>
                       <td>
-                        <button
-                          type="button"
-                          className="btn btn-icon"
-                          aria-label={`View ${token.displayLabel}`}
-                          onClick={() => onToken(token.id)}
-                        >
-                          <PanelRightOpen aria-hidden="true" />
-                        </button>
+                        <div className="row queue-row-actions">
+                          {onAction &&
+                            tokenQuickActions(token).map(
+                              ([action, label, Icon]) => (
+                                <button
+                                  key={action}
+                                  type="button"
+                                  className="btn btn-icon"
+                                  aria-label={`${label} ${token.displayLabel}`}
+                                  disabled={actionDisabled}
+                                  onClick={() => onAction(token.id, action)}
+                                >
+                                  <Icon aria-hidden="true" />
+                                </button>
+                              ),
+                            )}
+                          <button
+                            type="button"
+                            className="btn btn-icon"
+                            aria-label={`View ${token.displayLabel}`}
+                            onClick={() => onToken(token.id)}
+                          >
+                            <PanelRightOpen aria-hidden="true" />
+                          </button>
+                        </div>
                       </td>
                     </tr>
                   ))}

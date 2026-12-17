@@ -1,11 +1,48 @@
 'use client';
 
-import { CircleAlert } from 'lucide-react';
+import {
+  CircleAlert,
+  CircleCheck,
+  MapPinCheck,
+  Megaphone,
+  Play,
+  SkipForward,
+  Undo2,
+  type LucideIcon,
+} from 'lucide-react';
 import Link from 'next/link';
-import type { QueueSummary, QueueTokenStatus } from '@qms/types';
+import type {
+  QueueToken,
+  QueueSummary,
+  QueueTokenAction,
+  QueueTokenStatus,
+} from '@qms/types';
 import { EmptyState } from '@/components/ui';
 import { TokenBadge } from '@/features/sample/badges';
 import { errorMessage } from '@/lib/api';
+
+// Actions that need no reason or provider choice, shared by the token drawer
+// and the quick buttons on each token row.
+export function tokenQuickActions(
+  token?: Pick<QueueToken, 'status' | 'checkedInAt'>,
+): [QueueTokenAction, string, LucideIcon][] {
+  switch (token?.status) {
+    case 'WAITING':
+      return token.checkedInAt ? [] : [['CHECK_IN', 'Check in', MapPinCheck]];
+    case 'CALLED':
+      return [
+        ['START', 'Start service', Play],
+        ['RECALL', 'Recall', Megaphone],
+        ['SKIP', 'Skip', SkipForward],
+      ];
+    case 'IN_SERVICE':
+      return [['COMPLETE', 'Complete', CircleCheck]];
+    case 'SKIPPED':
+      return [['REQUEUE', 'Return to queue', Undo2]];
+    default:
+      return [];
+  }
+}
 
 export function QueuePicker({
   queues,
