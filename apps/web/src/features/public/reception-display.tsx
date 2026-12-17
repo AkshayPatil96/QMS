@@ -1,8 +1,9 @@
 'use client';
 
 import type { PublicDisplaySnapshot } from '@qms/types';
-import { Clock, Monitor } from 'lucide-react';
-import { useEffect, useState } from 'react';
+import { Clock, Monitor, Volume2, VolumeX } from 'lucide-react';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { tokenAnnouncement } from '@/lib/presentation';
 import {
   BookingQr,
   bookingHref,
@@ -11,6 +12,58 @@ import {
 } from './public-queue-ui';
 
 const labels = { OPEN: 'Open', PAUSED: 'Paused', CLOSED: 'Closed' };
+const soundKey = 'qms-display-sound';
+
+// Browsers only allow speech after someone taps the page, so the display
+// remembers the choice but staff tap once after each reload.
+function useAnnouncer(serving?: PublicDisplaySnapshot['serving']) {
+  const [supported, setSupported] = useState(false);
+  const [sound, setSound] = useState(false);
+  const called = useRef<Set<string>>(undefined);
+
+  useEffect(() => {
+    const restore = () => {
+      if (!('speechSynthesis' in window)) return;
+      setSupported(true);
+      setSound(localStorage.getItem(soundKey) === 'on');
+    };
+    restore();
+  }, []);
+
+  const speak = useCallback((text: string) => {
+    const utterance = new SpeechSynthesisUtterance(text);
+    utterance.lang = 'en-IN';
+    utterance.rate = 0.9;
+    utterance.onerror = ({ error }) => {
+      if (error === 'not-allowed') setSound(false);
+    };
+    window.speechSynthesis.speak(utterance);
+  }, []);
+
+  useEffect(() => {
+    if (!serving) return;
+    const before = called.current;
+    called.current = new Set(
+      serving
+        .filter(({ status }) => status === 'CALLED')
+        .map(({ displayLabel }) => displayLabel),
+    );
+    // The first snapshot only records what is already on screen.
+    if (!before || !sound) return;
+    for (const token of serving)
+      if (token.status === 'CALLED' && !before.has(token.displayLabel))
+        speak(tokenAnnouncement(token.displayLabel, token.providerLabel));
+  }, [serving, sound, speak]);
+
+  const toggle = () => {
+    const next = !sound;
+    setSound(next);
+    localStorage.setItem(soundKey, next ? 'on' : 'off');
+    window.speechSynthesis.cancel();
+    if (next) speak('Announcements on.');
+  };
+  return { supported, sound, toggle };
+}
 
 export function ReceptionDisplay() {
   const { snapshot, enabled, ready } =
@@ -26,6 +79,7 @@ export function ReceptionDisplay() {
   const unavailable = ready && (!enabled || unusableLink(snapshot.error));
   const data = unavailable ? undefined : snapshot.data;
   const stale = snapshot.isError || snapshot.fetchStatus === 'paused';
+  const announcer = useAnnouncer(data?.serving);
   return (
     <main id="main-content" className="tv" aria-label="Reception display">
       <header className="tv-head">
@@ -58,6 +112,21 @@ export function ReceptionDisplay() {
               }).format(time)}
             </b>
           </div>
+        )}
+        {data && announcer.supported && (
+          <button
+            type="button"
+            className="btn tv-sound"
+            aria-pressed={announcer.sound}
+            onClick={announcer.toggle}
+          >
+            {announcer.sound ? (
+              <Volume2 aria-hidden="true" />
+            ) : (
+              <VolumeX aria-hidden="true" />
+            )}
+            {announcer.sound ? 'Sound on' : 'Turn on sound'}
+          </button>
         )}
       </header>
       {data && stale && (

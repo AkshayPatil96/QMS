@@ -143,3 +143,15 @@ export const previewAdminSections = [
 ];
 export const previewResources = ['workspace', 'notifications', 'analytics'];
 export const previewSettingsTabs = ['branding', 'notifications'];
+
+// Spell the prefix so a TV reads "GC1-012" as "G C 1, 12" rather than a word.
+const spell = (text: string) => text.split('').join(' ');
+export function tokenAnnouncement(label: string, counter: string | null) {
+  const dash = label.lastIndexOf('-');
+  const tail = label.slice(dash + 1);
+  const spoken =
+    dash < 0
+      ? spell(label)
+      : `${spell(label.slice(0, dash))}, ${/^\d+$/.test(tail) ? Number(tail) : spell(tail)}`;
+  return `Token ${spoken}. Please go to ${counter ?? 'reception'}.`;
+}

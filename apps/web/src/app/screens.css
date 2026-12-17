@@ -867,6 +867,12 @@
   text-align: right;
   font-variant-numeric: tabular-nums;
 }
+.tv-sound {
+  margin-left: 1.5em;
+  border-color: #334155;
+  background: transparent;
+  color: inherit;
+}
 .tv-clock b {
   display: block;
   font-size: 2em;
