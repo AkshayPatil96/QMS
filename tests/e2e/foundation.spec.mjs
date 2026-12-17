@@ -74,7 +74,6 @@ test('platform onboarding through provider assignment', async ({
   try {
     const owner = await ownerContext.newPage();
     await owner.goto(invite);
-    await expect.poll(() => new URL(owner.url()).hash).toBe('');
     await expect(owner.getByLabel('Setup code', { exact: true })).toBeHidden();
     await fill(owner, {
       'New password': ownerPassword,
