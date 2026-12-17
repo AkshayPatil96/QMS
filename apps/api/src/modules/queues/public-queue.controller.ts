@@ -108,6 +108,7 @@ export class PublicQueueController {
             id: 'b82b782b-f0d1-4406-81f2-23b379dcb542',
             name: 'Walk-ins',
             availability: 'CLOSED',
+            onlineBookingMessage: null,
             sessionId: null,
             schedule: {
               weeklyHours: [

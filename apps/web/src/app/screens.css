@@ -551,6 +551,27 @@
   display: grid;
   gap: 6px;
 }
+.choice {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 10px 12px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  cursor: pointer;
+}
+.choice:has(input:checked) {
+  border-color: var(--primary);
+}
+.choice > span {
+  display: grid;
+  gap: 2px;
+}
+.booking-paused {
+  padding: 10px 12px;
+  border-radius: var(--radius-sm);
+  background: var(--muted);
+}
 .special-day-notices {
   margin-top: 6px;
   font-size: 13px;

@@ -229,7 +229,13 @@ export function SpecialDays({
     } catch {
       return false; // shown by the ErrorNotice below
     }
-    toast(closed ? 'Closed days saved' : 'Special hours saved');
+    toast(
+      closed && from <= first && first <= body.to && queue.activeSession
+        ? 'Closed day saved. The open session continues for walk-ins; online booking is now off.'
+        : closed
+          ? 'Closed days saved'
+          : 'Special hours saved',
+    );
     setNote('');
     setAdding(false);
     return true;

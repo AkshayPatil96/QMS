@@ -280,11 +280,11 @@ test('queues open and close on their opening hours', async (t) => {
       });
       await assert.rejects(book(session.id, '+919800000005'), {
         status: 409,
-        message: /closed today/,
+        message: /paused/,
       });
       const listing = await publicQueues.listing(organization.slug);
       const shown = listing.offerings.find(({ id }) => id === queue.id);
-      assert.equal(shown.availability, 'CLOSED');
+      assert.equal(shown.availability, 'ONLINE_OFF');
       assert.deepEqual(shown.schedule.specialDays, [
         { date: today, slots: [], note: 'Vacation' },
       ]);
@@ -297,8 +297,84 @@ test('queues open and close on their opening hours', async (t) => {
         })
       ).items.find(({ id }) => id === queue.id);
       assert.equal(summary.specialDays[0].note, 'Vacation');
+      assert.equal(summary.activeSession.onlineBooking, false);
+      // Removing the day doesn't silently reopen booking; staff turn it on.
       await queues.removeSpecialDay(user.id, tenant, queue.id, day.id);
+      await assert.rejects(book(session.id, '+919800000006'), { status: 409 });
+      const on = await queues.setOnlineBooking(
+        user.id,
+        tenant,
+        session.id,
+        true,
+      );
+      assert.equal(on.onlineBooking, true);
       assert.ok((await book(session.id, '+919800000006')).displayLabel);
+    },
+  );
+
+  await t.test(
+    'staff can pause online booking with a message, and a quota caps it',
+    async () => {
+      const session = await active();
+      const off = await queues.setOnlineBooking(
+        user.id,
+        tenant,
+        session.id,
+        false,
+        'Doctor running late',
+      );
+      assert.equal(off.onlineBookingMessage, 'Doctor running late');
+      let shown = (
+        await publicQueues.listing(organization.slug)
+      ).offerings.find(({ id }) => id === queue.id);
+      assert.equal(shown.availability, 'ONLINE_OFF');
+      assert.equal(shown.onlineBookingMessage, 'Doctor running late');
+      await assert.rejects(book(session.id, '+919800000007'), { status: 409 });
+      const on = await queues.setOnlineBooking(
+        user.id,
+        tenant,
+        session.id,
+        true,
+        'ignored',
+      );
+      assert.equal(on.onlineBookingMessage, null);
+
+      const taken = await prisma.token.count({
+        where: { sessionId: session.id, source: 'ONLINE_BOOKING' },
+      });
+      await queues.update(user.id, tenant, queue.id, {
+        onlineBookingQuota: taken + 1,
+      });
+      assert.ok((await book(session.id, '+919800000007')).displayLabel);
+      await assert.rejects(book(session.id, '+919800000008'), {
+        status: 409,
+        message: /full/,
+      });
+      shown = (await publicQueues.listing(organization.slug)).offerings.find(
+        ({ id }) => id === queue.id,
+      );
+      assert.equal(shown.availability, 'ONLINE_FULL');
+      const summary = (
+        await queues.list(tenant, {
+          page: 1,
+          limit: 10,
+          sortBy: 'name',
+          sortOrder: 'asc',
+        })
+      ).items.find(({ id }) => id === queue.id);
+      assert.equal(summary.activeSession.onlineTokens, taken + 1);
+      await queues.update(user.id, tenant, queue.id, {
+        onlineBookingQuota: null,
+      });
+      const audits = await prisma.auditLog.findMany({
+        where: { organizationId, entityId: session.id },
+        select: { action: true },
+      });
+      assert.ok(
+        audits.some(
+          ({ action }) => action === 'queue_session.online_booking_off',
+        ),
+      );
     },
   );
 
@@ -411,6 +487,43 @@ test('queues open and close on their opening hours', async (t) => {
         (await queues.get(tenant, elsewhere.id)).autoSchedule,
         false,
       );
+    },
+  );
+
+  await t.test(
+    'opening on a closed day is walk-ins only unless staff choose online',
+    async () => {
+      const today = new Intl.DateTimeFormat('en-CA', { timeZone }).format(
+        new Date(),
+      );
+      await queues.setSpecialDays(user.id, tenant, sibling.id, {
+        from: today,
+        to: today,
+        slots: [],
+      });
+      const walkIns = await queues.openSession(user.id, tenant, sibling.id);
+      assert.equal(walkIns.onlineBooking, false);
+      const audit = await prisma.auditLog.findFirst({
+        where: {
+          organizationId,
+          entityId: walkIns.id,
+          action: 'queue_session.opened',
+        },
+      });
+      assert.equal(audit.metadata.openedOnClosedDay, true);
+      await queues.changeSession(user.id, tenant, walkIns.id, 'CLOSE');
+      const both = await queues.openSession(
+        user.id,
+        tenant,
+        sibling.id,
+        undefined,
+        true,
+      );
+      assert.equal(both.onlineBooking, true);
+      await queues.changeSession(user.id, tenant, both.id, 'CLOSE');
+      // A manual session on a normal day takes online bookings as before.
+      const normal = await queues.openSession(user.id, tenant, elsewhere.id);
+      assert.equal(normal.onlineBooking, true);
     },
   );
 });

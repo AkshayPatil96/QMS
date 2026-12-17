@@ -39,6 +39,7 @@ import {
   useQueues,
 } from './queue-data';
 import { QueueStale } from './queue-ui';
+import { OnlineBookingSwitch } from './online-booking';
 
 type Configuration = z.infer<typeof queueConfigurationFormSchema>;
 
@@ -135,8 +136,32 @@ export function QueueSettingsScreen({
                       </div>
                       <div>
                         <dt>Online booking</dt>
-                        <dd>{queue.allowPublicBooking ? 'Allowed' : 'Off'}</dd>
+                        <dd>
+                          {!queue.allowPublicBooking
+                            ? 'Off'
+                            : queue.onlineBookingQuota === null
+                              ? 'Allowed'
+                              : `Up to ${queue.onlineBookingQuota} a session`}
+                        </dd>
                       </div>
+                      {queue.allowPublicBooking && (
+                        <div className="detail-wide">
+                          <dt>This session</dt>
+                          <dd className="small">
+                            {queue.activeSession ? (
+                              <OnlineBookingSwitch
+                                queue={queue}
+                                sessionId={queue.activeSession.id}
+                                enabled={queue.activeSession.onlineBooking}
+                              />
+                            ) : (
+                              <span className="muted">
+                                Online booking opens with the next session
+                              </span>
+                            )}
+                          </dd>
+                        </div>
+                      )}
                       <div className="detail-wide">
                         <dt>Opening hours</dt>
                         <dd>
@@ -266,6 +291,10 @@ function QueueForm({
       name: values.name,
       tokenPrefix: values.tokenPrefix,
       maxTokens: values.maxTokens ? Number(values.maxTokens) : null,
+      onlineBookingQuota:
+        values.allowPublicBooking && values.onlineBookingQuota
+          ? Number(values.onlineBookingQuota)
+          : null,
       requiresCheckIn: values.requiresCheckIn,
       allowPublicBooking: values.allowPublicBooking,
       autoSchedule: values.autoSchedule,
@@ -298,6 +327,7 @@ function QueueForm({
       name: queue?.name ?? '',
       tokenPrefix: queue?.tokenPrefix ?? '',
       maxTokens: queue?.maxTokens?.toString() ?? '',
+      onlineBookingQuota: queue?.onlineBookingQuota?.toString() ?? '',
       requiresCheckIn: queue?.requiresCheckIn ?? true,
       allowPublicBooking: queue?.allowPublicBooking ?? false,
       autoSchedule: queue?.autoSchedule ?? false,
@@ -308,6 +338,7 @@ function QueueForm({
     },
   });
   const automatic = useWatch({ control, name: 'autoSchedule' });
+  const online = useWatch({ control, name: 'allowPublicBooking' });
   return (
     <Dialog
       drawer
@@ -467,6 +498,33 @@ function QueueForm({
             />{' '}
             Allow public booking
           </label>
+          {online && (
+            <div className="field">
+              <label htmlFor={`${field}-quota`}>
+                Online bookings per session
+              </label>
+              <input
+                className="input"
+                id={`${field}-quota`}
+                inputMode="numeric"
+                placeholder="No limit"
+                {...register('onlineBookingQuota')}
+                aria-invalid={!!errors.onlineBookingQuota}
+                aria-describedby={`${field}-quota-hint`}
+              />
+              <span
+                className={
+                  errors.onlineBookingQuota
+                    ? 'small field-error'
+                    : 'small muted'
+                }
+                id={`${field}-quota-hint`}
+              >
+                {errors.onlineBookingQuota?.message ??
+                  'Keeps room for walk-ins. Online booking stops once this many have booked.'}
+              </span>
+            </div>
+          )}
           <fieldset className="form-section stack-small">
             <legend>Opening hours</legend>
             <label className="switch">

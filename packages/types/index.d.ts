@@ -147,6 +147,8 @@ export type Queue = {
   autoSchedule: boolean;
   weeklyHours: WeeklyHours;
   onlineBookingCutoffMinutes: number;
+  /** Most online bookings a session takes; null for no limit. */
+  onlineBookingQuota: number | null;
   id: string;
   organizationId: string;
   branchId: string;
@@ -188,7 +190,18 @@ export type PublicBookingListing = {
       | 'timezone'
     >;
     service: { id: string; name: string };
-    availability: QueueSessionStatus | 'FULL' | 'UNAVAILABLE';
+    /**
+     * ONLINE_OFF: staff turned online booking off for this session (walk-ins
+     * continue). ONLINE_FULL: the session took its online booking quota.
+     */
+    availability:
+      | QueueSessionStatus
+      | 'FULL'
+      | 'UNAVAILABLE'
+      | 'ONLINE_OFF'
+      | 'ONLINE_FULL';
+    /** Staff message shown while online booking is off. */
+    onlineBookingMessage: string | null;
     sessionId: string | null;
     /** Present when the queue opens on a schedule. */
     schedule: {
@@ -247,6 +260,10 @@ export type QueueSummary = Queue & {
     status: Exclude<QueueSessionStatus, 'CLOSED'>;
     waiting: number;
     scheduledEnd: string | null;
+    onlineBooking: boolean;
+    onlineBookingMessage: string | null;
+    /** Online bookings taken this session, for the quota. */
+    onlineTokens: number;
   } | null;
   /** Next scheduled opening, when the queue opens on a schedule. */
   opensAt: string | null;
@@ -272,6 +289,9 @@ export type QueueSession = {
   closedAt: string | null;
   scheduledStart: string | null;
   scheduledEnd: string | null;
+  /** Whether this session takes online bookings; walk-ins are unaffected. */
+  onlineBooking: boolean;
+  onlineBookingMessage: string | null;
 };
 export type QueueTokenStatus =
   | 'WAITING'

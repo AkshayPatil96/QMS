@@ -63,6 +63,12 @@ import {
 import { SessionTokens } from './session-tokens';
 import { TokenDrawer } from './token-drawer';
 import { WalkInDrawer } from './walk-in-drawer';
+import {
+  closedDayToday,
+  OnlineBookingNotice,
+  OnlineBookingSwitch,
+  OpenOnClosedDay,
+} from './online-booking';
 
 export function LiveQueueScreen({ initialQueue }: { initialQueue?: string }) {
   const { membership, terms } = useWorkspace();
@@ -175,13 +181,20 @@ function ClosedDesk({
   queue: QueueSummary;
   staleQueue: boolean;
 }) {
-  const opening = useQueueMutation(queue.organizationId, () =>
-    api<QueueSession>(
-      `${queueApi(queue.organizationId)}/queues/${queue.id}/sessions`,
-      { method: 'POST' },
-    ),
+  const [confirming, setConfirming] = useState(false);
+  const opening = useQueueMutation(
+    queue.organizationId,
+    (onlineBooking?: boolean) =>
+      api<QueueSession>(
+        `${queueApi(queue.organizationId)}/queues/${queue.id}/sessions`,
+        {
+          method: 'POST',
+          body: onlineBooking === undefined ? {} : { onlineBooking },
+        },
+      ),
   );
   const accepts = queueAcceptsIntake(queue);
+  const closedDay = closedDayToday(queue);
   return (
     <section className="card">
       {opening.isError && (
@@ -195,11 +208,13 @@ function ClosedDesk({
         description={
           !accepts
             ? 'The queue and its branch offering must be active to open a session.'
-            : queue.autoSchedule
-              ? queue.opensAt
-                ? `Opens automatically ${openingLabel(queue.opensAt, queue.branch.timezone)}. You can also open it now.`
-                : 'No opening hours in the next two weeks. Open it now, or add hours in Queue settings.'
-              : `Open the next session at ${queue.branch.name} to start issuing walk-in tokens.`
+            : closedDay
+              ? `Today is marked closed${closedDay.note ? ` (${closedDay.note})` : ''}. You can still open the queue for today.`
+              : queue.autoSchedule
+                ? queue.opensAt
+                  ? `Opens automatically ${openingLabel(queue.opensAt, queue.branch.timezone)}. You can also open it now.`
+                  : 'No opening hours in the next two weeks. Open it now, or add hours in Queue settings.'
+                : `Open the next session at ${queue.branch.name} to start issuing walk-in tokens.`
         }
         action={
           accepts && (
@@ -207,7 +222,9 @@ function ClosedDesk({
               type="button"
               className="btn btn-primary btn-large"
               disabled={opening.isPending || staleQueue}
-              onClick={() => opening.mutate()}
+              onClick={() =>
+                closedDay ? setConfirming(true) : opening.mutate(undefined)
+              }
             >
               <CirclePlay aria-hidden="true" />{' '}
               {opening.isPending ? 'Opening…' : 'Open queue'}
@@ -215,6 +232,18 @@ function ClosedDesk({
           )
         }
       />
+      {confirming && (
+        <OpenOnClosedDay
+          queue={queue}
+          pending={opening.isPending}
+          onOpen={(onlineBooking) =>
+            opening.mutate(onlineBooking, {
+              onSettled: () => setConfirming(false),
+            })
+          }
+          onClose={() => setConfirming(false)}
+        />
+      )}
     </section>
   );
 }
@@ -331,6 +360,21 @@ function ActiveDesk({
               </>
             )}
           </p>
+          {queue.allowPublicBooking && session.status !== 'CLOSED' && (
+            <div className="row wrap small">
+              <OnlineBookingSwitch
+                queue={queue}
+                sessionId={session.id}
+                enabled={session.onlineBooking}
+              />
+              {queue.onlineBookingQuota !== null && (
+                <span className="muted">
+                  {queue.activeSession?.onlineTokens ?? 0} of{' '}
+                  {queue.onlineBookingQuota} online slots taken
+                </span>
+              )}
+            </div>
+          )}
         </div>
         {session.status !== 'CLOSED' && (
           <div className="row wrap queue-action-row">
@@ -338,6 +382,11 @@ function ActiveDesk({
               type="button"
               className="btn"
               disabled={busy}
+              title={
+                session.status === 'PAUSED'
+                  ? undefined
+                  : 'Stops walk-ins, calling and online booking until you resume. To stop only online booking, use the Online booking switch.'
+              }
               onClick={() =>
                 mutation.mutate({
                   type: 'session',
@@ -380,14 +429,17 @@ function ActiveDesk({
             </div>
           )}
       </section>
+      {session.status !== 'CLOSED' && (
+        <OnlineBookingNotice queue={queue} session={session} />
+      )}
       {session.status === 'PAUSED' && (
         <div className="alert alert-warning" role="status">
           <CirclePause aria-hidden="true" />
           <div>
             <strong>Queue paused</strong>
             <p>
-              Resume the queue to add walk-ins or call the next token. You can
-              finish visits already called.
+              Walk-ins, calling and online booking are stopped. Resume the queue
+              to carry on. You can finish visits already called.
             </p>
           </div>
         </div>

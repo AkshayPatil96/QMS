@@ -359,6 +359,7 @@ model Queue {
   autoSchedule               Boolean @default(false) @map("auto_schedule")
   weeklyHours                Json    @default("[[],[],[],[],[],[],[]]") @map("weekly_hours")
   onlineBookingCutoffMinutes Int     @default(0) @map("online_booking_cutoff_minutes")
+  onlineBookingQuota         Int?    @map("online_booking_quota")
 
   branchService BranchService     @relation(fields: [organizationId, branchId, serviceId], references: [organizationId, branchId, serviceId], onDelete: Restrict)
   sessions      QueueSession[]
@@ -395,25 +396,27 @@ model QueueDisplay {
 }
 
 model QueueSession {
-  id              String             @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  organizationId  String             @map("organization_id") @db.Uuid
-  queueId         String             @map("queue_id") @db.Uuid
-  branchId        String             @map("branch_id") @db.Uuid
-  serviceId       String             @map("service_id") @db.Uuid
-  serviceDate     DateTime           @map("service_date") @db.Date
-  ordinal         Int
-  status          QueueSessionStatus @default(OPEN)
-  timezone        String
-  tokenPrefix     String             @map("token_prefix")
-  maxTokens       Int?               @map("max_tokens")
-  requiresCheckIn Boolean            @map("requires_check_in")
-  nextTokenNumber Int                @default(1) @map("next_token_number")
-  revision        Int                @default(0)
-  openedAt        DateTime           @default(now()) @map("opened_at") @db.Timestamptz(3)
-  closedAt        DateTime?          @map("closed_at") @db.Timestamptz(3)
+  id                   String             @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  organizationId       String             @map("organization_id") @db.Uuid
+  queueId              String             @map("queue_id") @db.Uuid
+  branchId             String             @map("branch_id") @db.Uuid
+  serviceId            String             @map("service_id") @db.Uuid
+  serviceDate          DateTime           @map("service_date") @db.Date
+  ordinal              Int
+  status               QueueSessionStatus @default(OPEN)
+  timezone             String
+  tokenPrefix          String             @map("token_prefix")
+  maxTokens            Int?               @map("max_tokens")
+  requiresCheckIn      Boolean            @map("requires_check_in")
+  nextTokenNumber      Int                @default(1) @map("next_token_number")
+  revision             Int                @default(0)
+  openedAt             DateTime           @default(now()) @map("opened_at") @db.Timestamptz(3)
+  closedAt             DateTime?          @map("closed_at") @db.Timestamptz(3)
   // The opening-hours slot this session covers, when the queue runs on a schedule.
-  scheduledStart  DateTime?          @map("scheduled_start") @db.Timestamptz(3)
-  scheduledEnd    DateTime?          @map("scheduled_end") @db.Timestamptz(3)
+  scheduledStart       DateTime?          @map("scheduled_start") @db.Timestamptz(3)
+  scheduledEnd         DateTime?          @map("scheduled_end") @db.Timestamptz(3)
+  onlineBooking        Boolean            @default(true) @map("online_booking")
+  onlineBookingMessage String?            @map("online_booking_message")
 
   queue  Queue   @relation(fields: [organizationId, queueId, branchId, serviceId], references: [organizationId, id, branchId, serviceId], onDelete: Restrict)
   tokens Token[]

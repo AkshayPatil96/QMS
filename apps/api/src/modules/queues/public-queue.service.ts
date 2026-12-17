@@ -19,12 +19,11 @@ import {
 import type { OpeningSlot } from '@qms/types';
 import {
   bookingClosesAt,
-  closedToday,
   nextOpening,
   upcomingSpecialDays,
 } from './opening-hours.js';
 import type { PublicBookingDto } from './public-queue.controller.js';
-import { schedulesFor } from './queue-session.js';
+import { onlineQuotaTokens, schedulesFor } from './queue-session.js';
 import { isPastServiceDate } from './token-lifecycle.js';
 import { TokensService } from './tokens.service.js';
 
@@ -95,6 +94,7 @@ export class PublicQueueService {
             autoSchedule: true,
             weeklyHours: true,
             onlineBookingCutoffMinutes: true,
+            onlineBookingQuota: true,
             branchService: {
               select: {
                 branch: { select: branchSelect },
@@ -122,6 +122,9 @@ export class PublicQueueService {
                 serviceDate: true,
                 timezone: true,
                 scheduledEnd: true,
+                onlineBooking: true,
+                onlineBookingMessage: true,
+                _count: { select: { tokens: { where: onlineQuotaTokens } } },
               },
             },
           },
@@ -148,6 +151,7 @@ export class PublicQueueService {
               name,
               weeklyHours,
               onlineBookingCutoffMinutes,
+              onlineBookingQuota,
               branchService,
               sessions: [session],
             }) => {
@@ -159,7 +163,6 @@ export class PublicQueueService {
               );
               const availability =
                 !session ||
-                (schedule && closedToday(now, schedule)) ||
                 isPastServiceDate(session.serviceDate, session.timezone) ||
                 (closesAt && closesAt <= now)
                   ? 'CLOSED'
@@ -170,12 +173,21 @@ export class PublicQueueService {
                       : session.nextTokenNumber >
                           (session.maxTokens ?? queueMaxTokenCapacity)
                         ? 'FULL'
-                        : 'OPEN';
+                        : !session.onlineBooking
+                          ? 'ONLINE_OFF'
+                          : onlineBookingQuota !== null &&
+                              session._count.tokens >= onlineBookingQuota
+                            ? 'ONLINE_FULL'
+                            : 'OPEN';
               return {
                 id,
                 name,
                 ...offering,
                 availability,
+                onlineBookingMessage:
+                  (session?.onlineBooking === false &&
+                    session.onlineBookingMessage) ||
+                  null,
                 sessionId: session?.id ?? null,
                 schedule: schedule
                   ? {

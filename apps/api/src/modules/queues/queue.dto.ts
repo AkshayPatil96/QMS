@@ -8,6 +8,8 @@ import { QueueSessionStatus, RecordStatus } from '@qms/database';
 import type { OpeningSlot, QueueSessionAction } from '@qms/types';
 import {
   onlineBookingCutoffOptions,
+  onlineBookingMessageMax,
+  onlineBookingQuotaMax,
   queueMaxTokenCapacity,
   queueServiceDatePattern,
   queueTokenPrefixPattern,
@@ -77,6 +79,19 @@ export class CreateQueueDto {
   @ifProvided()
   @IsBoolean()
   allowPublicBooking?: boolean;
+
+  @ApiPropertyOptional({
+    type: Number,
+    nullable: true,
+    minimum: 1,
+    maximum: onlineBookingQuotaMax,
+    description: 'Most online bookings one session takes; null for no limit',
+  })
+  @IsOptional()
+  @IsInt()
+  @Min(1)
+  @Max(onlineBookingQuotaMax)
+  onlineBookingQuota?: number | null;
 
   @ApiPropertyOptional({
     default: false,
@@ -160,6 +175,32 @@ export class QueueSessionActionDto {
   @ApiProperty({ enum: sessionActions })
   @IsIn(sessionActions)
   action!: QueueSessionAction;
+}
+
+export class OpenQueueSessionDto {
+  @ApiPropertyOptional({
+    description:
+      'Take online bookings in this session. Defaults to on, or off when today is marked closed.',
+  })
+  @ifProvided()
+  @IsBoolean()
+  onlineBooking?: boolean;
+}
+
+export class SessionOnlineBookingDto {
+  @ApiProperty()
+  @IsBoolean()
+  enabled!: boolean;
+
+  @ApiPropertyOptional({
+    maxLength: onlineBookingMessageMax,
+    description: 'Shown on the booking page while online booking is off',
+  })
+  @IsOptional()
+  @trim()
+  @IsString()
+  @Length(0, onlineBookingMessageMax)
+  message?: string;
 }
 
 export class QueueSpecialDaysDto {

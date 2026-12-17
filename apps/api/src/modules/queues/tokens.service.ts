@@ -19,6 +19,7 @@ import {
 import {
   activeTokenStatuses,
   lockSession,
+  onlineQuotaTokens,
   requireActiveOffering,
 } from './queue-session.js';
 import type {
@@ -178,7 +179,7 @@ export class TokensService {
         queueStatus,
         allowPublicBooking,
         bookingCutoffMinutes,
-        closedToday,
+        onlineBookingQuota,
       } = await this.lockIntakeSession(tx, organizationId, sessionId);
       const prior = await tx.token.findUnique({
         where: {
@@ -212,11 +213,22 @@ export class TokensService {
       }
       if (booking && !allowPublicBooking)
         throw new ConflictException('Public booking is unavailable');
-      // A session opened before the day was marked closed keeps serving its
-      // tokens, but takes no more online bookings.
-      if (booking && closedToday)
+      // Staff can stop online booking while walk-ins continue, and it is off
+      // by default on a day marked closed.
+      if (booking && !session.onlineBooking)
         throw new ConflictException(
-          'Online booking is closed today. Please check the opening hours.',
+          'Online booking is paused right now. Please check back later.',
+        );
+      // The session row is locked, so concurrent bookings count in turn.
+      if (
+        booking &&
+        onlineBookingQuota !== null &&
+        (await tx.token.count({
+          where: { organizationId, sessionId, ...onlineQuotaTokens },
+        })) >= onlineBookingQuota
+      )
+        throw new ConflictException(
+          'Online slots are full for this session. You can still visit the reception.',
         );
       if (booking)
         await requireBookableSession(
@@ -500,17 +512,12 @@ export class TokensService {
         status: RecordStatus;
         allowPublicBooking: boolean;
         onlineBookingCutoffMinutes: number;
-        closedToday: boolean;
+        onlineBookingQuota: number | null;
       }[]
     >`
       SELECT q.status, q.allow_public_booking AS "allowPublicBooking",
         q.online_booking_cutoff_minutes AS "onlineBookingCutoffMinutes",
-        q.auto_schedule AND EXISTS (
-          SELECT 1 FROM queue_special_days d
-          WHERE d.organization_id = q.organization_id AND d.queue_id = q.id
-            AND d.date = (now() AT TIME ZONE s.timezone)::date
-            AND d.slots = '[]'::jsonb
-        ) AS "closedToday"
+        q.online_booking_quota AS "onlineBookingQuota"
       FROM queue_sessions s
       JOIN queues q ON q.organization_id = s.organization_id AND q.id = s.queue_id
       WHERE s.organization_id = ${organizationId}::uuid AND s.id = ${sessionId}::uuid
@@ -523,7 +530,7 @@ export class TokensService {
       queueStatus: queue.status,
       allowPublicBooking: queue.allowPublicBooking,
       bookingCutoffMinutes: queue.onlineBookingCutoffMinutes,
-      closedToday: queue.closedToday,
+      onlineBookingQuota: queue.onlineBookingQuota,
     };
   }
 

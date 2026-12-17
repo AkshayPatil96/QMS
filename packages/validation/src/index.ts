@@ -94,6 +94,9 @@ export const walkInFormSchema = z.object({
   checkIn: z.boolean(),
 });
 
+export const onlineBookingQuotaMax = 9999;
+export const onlineBookingMessageMax = 120;
+
 export const queueConfigurationFormSchema = z.object({
   name: z.string().trim().min(1, 'Enter a queue name').max(120),
   tokenPrefix: z
@@ -116,6 +119,17 @@ export const queueConfigurationFormSchema = z.object({
   allowPublicBooking: z.boolean(),
   autoSchedule: z.boolean(),
   onlineBookingCutoffMinutes: z.enum(['0', '15', '30', '60']),
+  onlineBookingQuota: z
+    .string()
+    .trim()
+    .refine(
+      (value) =>
+        !value ||
+        (/^\d+$/.test(value) &&
+          Number(value) >= 1 &&
+          Number(value) <= onlineBookingQuotaMax),
+      `Enter a whole number from 1 to ${onlineBookingQuotaMax}`,
+    ),
   status: z.enum(['ACTIVE', 'INACTIVE']),
 });
 

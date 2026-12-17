@@ -41,6 +41,8 @@ const availability = {
   PAUSED: 'Paused',
   FULL: 'Full',
   UNAVAILABLE: 'No one available',
+  ONLINE_OFF: 'Online booking paused',
+  ONLINE_FULL: 'Online slots full',
 };
 
 function bookingKey() {
@@ -133,6 +135,18 @@ export function CustomerBooking({
     !catalog.isError &&
     offering?.availability === 'OPEN' &&
     Boolean(offering.sessionId);
+  // Staff stopped online booking or its quota is taken; walk-ins continue,
+  // so the form is hidden rather than shown disabled.
+  const paused =
+    offering?.availability === 'ONLINE_OFF' ||
+    offering?.availability === 'ONLINE_FULL';
+  const overridden =
+    Boolean(offering?.sessionId) && offering?.availability !== 'ONLINE_OFF';
+  const closedToday = offering?.schedule?.specialDays.some(
+    (day) =>
+      !day.slots.length &&
+      dayLabel(day.date, offering.branch.timezone) === 'Today',
+  );
   const labels = organization?.settings;
   const savedToken = new URLSearchParams(location.split('#')[1]).get('token');
 
@@ -293,13 +307,34 @@ export function CustomerBooking({
                           .join(', ')}
                       </p>
                     )}
+                    {paused && (
+                      <div className="booking-paused" role="status">
+                        <p className="strong">
+                          {offering.availability === 'ONLINE_FULL'
+                            ? 'Online slots are full for this session'
+                            : closedToday
+                              ? 'Online booking is off today'
+                              : 'Online booking is paused right now'}
+                        </p>
+                        {offering.onlineBookingMessage && (
+                          <p>{offering.onlineBookingMessage}</p>
+                        )}
+                        <p className="small muted">
+                          {offering.availability === 'ONLINE_FULL'
+                            ? 'You can still visit the reception.'
+                            : 'Please check back later or visit the reception.'}
+                        </p>
+                      </div>
+                    )}
                     {offering.schedule && (
                       <>
                         {offering.schedule.specialDays
                           .filter(
                             (day) =>
                               dayLabel(day.date, offering.branch.timezone) ===
-                              'Today',
+                                'Today' &&
+                              // Staff opened online booking despite the closed day.
+                              !(overridden && !day.slots.length),
                           )
                           .map((day) => (
                             <p className="strong" key={day.date}>
@@ -307,15 +342,16 @@ export function CustomerBooking({
                               {day.note && ` · ${day.note}`}
                             </p>
                           ))}
-                        {!intake && offering.schedule.opensAt && (
-                          <p className="strong">
-                            Opens{' '}
-                            {openingLabel(
-                              offering.schedule.opensAt,
-                              offering.branch.timezone,
-                            )}
-                          </p>
-                        )}
+                        {offering.availability === 'CLOSED' &&
+                          offering.schedule.opensAt && (
+                            <p className="strong">
+                              Opens{' '}
+                              {openingLabel(
+                                offering.schedule.opensAt,
+                                offering.branch.timezone,
+                              )}
+                            </p>
+                          )}
                         <ul
                           className="hours-summary small muted"
                           aria-label="Opening hours"
@@ -339,7 +375,7 @@ export function CustomerBooking({
                   </div>
                 </div>
               )}
-              {offering && offering.providers.length > 0 && (
+              {offering && !paused && offering.providers.length > 0 && (
                 <label className="field">
                   <span>{labels?.providerLabel ?? 'Provider'}</span>
                   <select className="input" {...register('providerId')}>
@@ -352,43 +388,47 @@ export function CustomerBooking({
                   </select>
                 </label>
               )}
-              <label className="field">
-                <span>{labels?.customerLabel ?? 'Customer'} name</span>
-                <input
-                  className="input"
-                  autoComplete="name"
-                  {...register('customerName')}
-                  aria-invalid={Boolean(errors.customerName)}
-                  aria-describedby={
-                    errors.customerName ? `${field}-name` : undefined
-                  }
-                />
-                {errors.customerName && (
-                  <small id={`${field}-name`} className="field-error">
-                    {errors.customerName.message}
-                  </small>
-                )}
-              </label>
-              <label className="field">
-                <span>
-                  Phone number <span className="muted">(optional)</span>
-                </span>
-                <input
-                  className="input"
-                  type="tel"
-                  autoComplete="tel"
-                  {...register('customerPhone')}
-                  aria-invalid={Boolean(errors.customerPhone)}
-                  aria-describedby={
-                    errors.customerPhone ? `${field}-phone` : undefined
-                  }
-                />
-                {errors.customerPhone && (
-                  <small id={`${field}-phone`} className="field-error">
-                    {errors.customerPhone.message}
-                  </small>
-                )}
-              </label>
+              {!paused && (
+                <>
+                  <label className="field">
+                    <span>{labels?.customerLabel ?? 'Customer'} name</span>
+                    <input
+                      className="input"
+                      autoComplete="name"
+                      {...register('customerName')}
+                      aria-invalid={Boolean(errors.customerName)}
+                      aria-describedby={
+                        errors.customerName ? `${field}-name` : undefined
+                      }
+                    />
+                    {errors.customerName && (
+                      <small id={`${field}-name`} className="field-error">
+                        {errors.customerName.message}
+                      </small>
+                    )}
+                  </label>
+                  <label className="field">
+                    <span>
+                      Phone number <span className="muted">(optional)</span>
+                    </span>
+                    <input
+                      className="input"
+                      type="tel"
+                      autoComplete="tel"
+                      {...register('customerPhone')}
+                      aria-invalid={Boolean(errors.customerPhone)}
+                      aria-describedby={
+                        errors.customerPhone ? `${field}-phone` : undefined
+                      }
+                    />
+                    {errors.customerPhone && (
+                      <small id={`${field}-phone`} className="field-error">
+                        {errors.customerPhone.message}
+                      </small>
+                    )}
+                  </label>
+                </>
+              )}
             </fieldset>
             {booking.error && <ErrorNotice error={booking.error} />}
             {uncertain ? (
@@ -406,7 +446,7 @@ export function CustomerBooking({
                   Retry booking
                 </button>
               </>
-            ) : (
+            ) : paused ? null : (
               <button
                 className="btn btn-primary btn-block"
                 type="submit"

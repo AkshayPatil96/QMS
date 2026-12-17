@@ -32,7 +32,9 @@ import {
   CreateQueueDto,
   ListQueuesDto,
   ListQueueSessionsDto,
+  OpenQueueSessionDto,
   QueueSessionActionDto,
+  SessionOnlineBookingDto,
   QueueSpecialDaysDto,
   UpdateQueueDto,
 } from './queue.dto.js';
@@ -207,8 +209,15 @@ export class QueuesController {
     @CurrentTenant() tenant: TenantContext,
     @CurrentUser() user: AuthenticatedUser,
     @Param('queueId', ParseUUIDPipe) queueId: string,
+    @Body() { onlineBooking }: OpenQueueSessionDto,
   ) {
-    return this.queues.openSession(user.id, tenant, queueId);
+    return this.queues.openSession(
+      user.id,
+      tenant,
+      queueId,
+      undefined,
+      onlineBooking,
+    );
   }
 
   @Get('queue-sessions/:sessionId')
@@ -237,5 +246,27 @@ export class QueuesController {
     @Body() { action }: QueueSessionActionDto,
   ) {
     return this.queues.changeSession(user.id, tenant, sessionId, action);
+  }
+
+  @Post('queue-sessions/:sessionId/online-booking')
+  @HttpCode(200)
+  @Header('Cache-Control', 'no-store')
+  @ApiOperation({
+    summary: 'Turn online booking on or off for a session; walk-ins continue',
+  })
+  @ApiConflictResponse({ description: 'The session is closed' })
+  setOnlineBooking(
+    @CurrentTenant() tenant: TenantContext,
+    @CurrentUser() user: AuthenticatedUser,
+    @Param('sessionId', ParseUUIDPipe) sessionId: string,
+    @Body() { enabled, message }: SessionOnlineBookingDto,
+  ) {
+    return this.queues.setOnlineBooking(
+      user.id,
+      tenant,
+      sessionId,
+      enabled,
+      message,
+    );
   }
 }

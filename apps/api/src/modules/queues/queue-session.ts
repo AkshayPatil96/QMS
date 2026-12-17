@@ -78,6 +78,12 @@ export function serviceDateAt(time: Date, timeZone: string) {
   return new Date(`${date.year}-${date.month}-${date.day}T00:00:00Z`);
 }
 
+/** Online bookings that count toward a session's quota. */
+export const onlineQuotaTokens = {
+  source: 'ONLINE_BOOKING',
+  status: { not: 'CANCELLED' },
+} satisfies Prisma.TokenWhereInput;
+
 export function sessionView(
   session: Prisma.QueueSessionGetPayload<object>,
 ): QueueSession {
@@ -99,6 +105,8 @@ export function sessionView(
     closedAt: session.closedAt?.toISOString() ?? null,
     scheduledStart: session.scheduledStart?.toISOString() ?? null,
     scheduledEnd: session.scheduledEnd?.toISOString() ?? null,
+    onlineBooking: session.onlineBooking,
+    onlineBookingMessage: session.onlineBookingMessage,
   };
 }
 

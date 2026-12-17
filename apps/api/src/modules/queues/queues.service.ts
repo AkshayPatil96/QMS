@@ -21,10 +21,12 @@ import {
 } from '../../infrastructure/infrastructure.module.js';
 import {
   addDays,
+  closedToday,
   localDate,
   nextOpening,
   upcomingSpecialDays,
   slotFor,
+  type Schedule,
   type Slot,
 } from './opening-hours.js';
 import type {
@@ -38,6 +40,7 @@ import {
   activeTokenStatuses,
   endDayOutcome,
   lockSession,
+  onlineQuotaTokens,
   requireActiveOffering,
   schedulesFor,
   serviceDateAt,
@@ -112,6 +115,8 @@ export class QueuesService {
                 id: true,
                 status: true,
                 scheduledEnd: true,
+                onlineBooking: true,
+                onlineBookingMessage: true,
                 _count: {
                   select: { tokens: { where: { status: 'WAITING' } } },
                 },
@@ -133,6 +138,24 @@ export class QueuesService {
         timezone: branchService.branch.timezone,
       })),
     );
+    const sessionIds = items.flatMap(({ sessions }) =>
+      sessions.map(({ id }) => id),
+    );
+    const online = new Map(
+      sessionIds.length
+        ? (
+            await this.prisma.token.groupBy({
+              by: ['sessionId'],
+              where: {
+                organizationId,
+                sessionId: { in: sessionIds },
+                ...onlineQuotaTokens,
+              },
+              _count: { _all: true },
+            })
+          ).map(({ sessionId, _count }) => [sessionId, _count._all])
+        : [],
+    );
     const now = new Date();
     return {
       items: items.map(({ branchService, sessions: [session], ...queue }) => {
@@ -149,6 +172,9 @@ export class QueuesService {
                   status: session.status,
                   waiting: session._count.tokens,
                   scheduledEnd: session.scheduledEnd?.toISOString() ?? null,
+                  onlineBooking: session.onlineBooking,
+                  onlineBookingMessage: session.onlineBookingMessage,
+                  onlineTokens: online.get(session.id) ?? 0,
                 }
               : null,
           opensAt: schedule
@@ -269,6 +295,7 @@ export class QueuesService {
     { organizationId }: Tenant,
     queueId: string,
     slot?: Slot,
+    onlineBooking?: boolean,
   ) {
     try {
       return await this.prisma.$transaction(async (tx) => {
@@ -284,11 +311,25 @@ export class QueuesService {
         const { timezone } = await requireActiveOffering(tx, queue);
         const openedAt = new Date();
         const serviceDate = serviceDateAt(openedAt, timezone);
+        const schedule = queue.autoSchedule
+          ? (
+              await schedulesFor(
+                tx,
+                [organizationId],
+                [{ ...queue, timezone }],
+                openedAt,
+              )
+            ).get(queue.id)
+          : undefined;
         const scheduledSlot =
           slot ??
-          (queue.autoSchedule
-            ? await this.unopenedSlot(tx, queue, timezone, openedAt)
+          (schedule
+            ? await this.unopenedSlot(tx, queue, schedule, openedAt)
             : undefined);
+        // Opening on a day marked closed keeps online booking off unless
+        // staff chose otherwise.
+        const dayClosed = !!schedule && closedToday(openedAt, schedule);
+        const takesOnline = onlineBooking ?? !dayClosed;
         const { _max } = await tx.queueSession.aggregate({
           where: { organizationId, queueId, serviceDate },
           _max: { ordinal: true },
@@ -310,6 +351,7 @@ export class QueuesService {
             openedAt,
             scheduledStart: scheduledSlot?.start,
             scheduledEnd: scheduledSlot?.end,
+            onlineBooking: takesOnline,
           },
         });
         await tx.auditLog.create({
@@ -319,9 +361,13 @@ export class QueuesService {
             action: 'queue_session.opened',
             entityType: 'QueueSession',
             entityId: session.id,
-            metadata: scheduledSlot
-              ? { scheduledEnd: scheduledSlot.end.toISOString() }
-              : undefined,
+            metadata: {
+              onlineBooking: takesOnline,
+              ...(scheduledSlot
+                ? { scheduledEnd: scheduledSlot.end.toISOString() }
+                : {}),
+              ...(dayClosed ? { openedOnClosedDay: true } : {}),
+            },
           },
         });
         return sessionView(session);
@@ -430,25 +476,49 @@ export class QueuesService {
     });
   }
 
+  // Walk-ins carry on either way; this only stops or restarts the booking page.
+  setOnlineBooking(
+    actorUserId: string,
+    { organizationId }: Tenant,
+    id: string,
+    enabled: boolean,
+    message?: string,
+  ) {
+    return this.prisma.$transaction(async (tx) => {
+      const session = await lockSession(tx, organizationId, id);
+      if (session.status === 'CLOSED')
+        throw new ConflictException('Queue session is closed');
+      const updated = await tx.queueSession.update({
+        where: { organizationId, id },
+        data: {
+          onlineBooking: enabled,
+          onlineBookingMessage: enabled ? null : message || null,
+          revision: { increment: 1 },
+        },
+      });
+      await tx.auditLog.create({
+        data: {
+          organizationId,
+          actorUserId,
+          action: enabled
+            ? 'queue_session.online_booking_on'
+            : 'queue_session.online_booking_off',
+          entityType: 'QueueSession',
+          entityId: id,
+          metadata: !enabled && message ? { message } : undefined,
+        },
+      });
+      return sessionView(updated);
+    });
+  }
+
   private async unopenedSlot(
     tx: Prisma.TransactionClient,
-    queue: {
-      id: string;
-      organizationId: string;
-      weeklyHours: Prisma.JsonValue;
-    },
-    timezone: string,
+    queue: { id: string; organizationId: string },
+    schedule: Schedule,
     now: Date,
   ) {
-    const schedule = (
-      await schedulesFor(
-        tx,
-        [queue.organizationId],
-        [{ ...queue, timezone }],
-        now,
-      )
-    ).get(queue.id);
-    const slot = schedule && slotFor(now, schedule);
+    const slot = slotFor(now, schedule);
     if (!slot) return undefined;
     const used = await tx.queueSession.findFirst({
       where: {
@@ -503,7 +573,8 @@ export class QueuesService {
       input,
     );
     const queue = await this.queueWithTimezone(organizationId, queueId);
-    if (to < localDate(new Date(), queue.timezone))
+    const today = localDate(new Date(), queue.timezone);
+    if (to < today)
       throw new BadRequestException('Choose today or a later date');
     const targets = applyToBranch
       ? await this.prisma.queue.findMany({
@@ -553,6 +624,18 @@ export class QueuesService {
           },
         },
       });
+      // A session already running on a day just marked closed keeps serving
+      // walk-ins but stops taking online bookings.
+      if (!slots.length && from <= today && today <= to)
+        await tx.queueSession.updateMany({
+          where: {
+            organizationId,
+            queueId: { in: targets.map(({ id }) => id) },
+            status: { in: ['OPEN', 'PAUSED'] },
+            onlineBooking: true,
+          },
+          data: { onlineBooking: false, revision: { increment: 1 } },
+        });
     });
     return this.listSpecialDays(context, queueId);
   }
