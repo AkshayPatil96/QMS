@@ -25,6 +25,7 @@ import { Kpi, PreviewNotice, SampleBadge } from '@/components/kit';
 import { Avatar, PageHeading } from '@/components/ui';
 import { categoryLabels } from '@/lib/presentation';
 import { SecurityTab } from '@/features/management/settings-tabs';
+import { WhatsAppTest } from '@/features/platform/whatsapp-test';
 import { useToast } from '@/providers/query-provider';
 import {
   auditEntries,
@@ -193,7 +194,12 @@ export function Usage() {
 export function Notifications() {
   return (
     <>
-      {heading('Notifications', 'WhatsApp delivery across the platform.')}
+      <PageHeading
+        title="Notifications"
+        description="WhatsApp test and delivery overview."
+      />
+      <WhatsAppTest />
+      <PreviewNotice />
       <div className="grid-3">
         <Kpi label="Messages today" value="1,906" />
         <Kpi label="Delivered" value="97.6%" />

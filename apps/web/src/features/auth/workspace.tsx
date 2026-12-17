@@ -57,7 +57,10 @@ import { api, ApiError, changeSession } from '@/lib/api';
 import {
   canManage,
   categoryLabels,
+  previewAdminSections,
+  previewResources,
   roleLabels,
+  showPreviews,
   termsFrom,
   type Terms,
 } from '@/lib/presentation';
@@ -134,12 +137,15 @@ const tenantSoon: [string, LucideIcon][] = [
 ];
 const platformSoon: [string, LucideIcon][] = [['Subscriptions', CreditCard]];
 
+const visible = (previews: string[]) => (item: NavItem) =>
+  showPreviews || !previews.includes(item.href.split('/').pop() ?? '');
+
 function navItems(
   membership?: SessionMembership,
   terms?: Terms,
   waiting = 0,
 ): NavItem[] {
-  if (!membership) return adminNav;
+  if (!membership) return adminNav.filter(visible(previewAdminSections));
   const base = `/dashboard/${membership.organization.id}`;
   const role = membership.role;
   const manager = canManage(role);
@@ -189,7 +195,9 @@ function navItems(
     },
     manager && { label: 'Settings', href: `${base}/settings`, icon: Settings },
   ];
-  return items.filter((item): item is NavItem => !!item);
+  return items
+    .filter((item): item is NavItem => !!item)
+    .filter(visible(previewResources));
 }
 
 function TopbarMeta({

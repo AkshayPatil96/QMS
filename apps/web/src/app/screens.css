@@ -530,8 +530,10 @@
   min-width: 0;
   width: min(100%, 16rem);
 }
-.queue-session-foot {
-  flex-basis: 100%;
+.queue-row-actions {
+  flex-wrap: nowrap;
+  justify-content: flex-end;
+  gap: 6px;
 }
 .grid-3.queue-stats {
   grid-template-columns: repeat(3, minmax(0, 1fr));
@@ -867,6 +869,12 @@
   text-align: right;
   font-variant-numeric: tabular-nums;
 }
+.tv-sound {
+  margin-left: 1.5em;
+  border-color: #334155;
+  background: transparent;
+  color: inherit;
+}
 .tv-clock b {
   display: block;
   font-size: 2em;
@@ -1012,6 +1020,13 @@
   height: 42px;
   background: var(--primary-foreground);
   color: var(--primary);
+}
+.cx-logo {
+  width: 42px;
+  height: 42px;
+  border-radius: 8px;
+  background: #fff;
+  object-fit: contain;
 }
 .cx-head small {
   display: block;

@@ -136,7 +136,7 @@ export function CustomerBooking({
   }
 
   return (
-    <CustomerShell name={organization?.name}>
+    <CustomerShell organization={organization} pending={catalog.isPending}>
       {booking.data ? (
         <section className="stack" aria-live="polite">
           <h1>Token confirmed</h1>

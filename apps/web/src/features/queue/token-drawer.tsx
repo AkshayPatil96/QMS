@@ -23,7 +23,12 @@ import {
   useQueueProviders,
   useQueueToken,
 } from './queue-data';
-import { LiveTokenBadge, QueueStale, queueTime } from './queue-ui';
+import {
+  LiveTokenBadge,
+  QueueStale,
+  queueTime,
+  tokenQuickActions,
+} from './queue-ui';
 
 const eventLabels: Record<QueueTokenEvent['action'], string> = {
   ISSUED: 'Token issued',
@@ -86,17 +91,7 @@ export function TokenDrawer({
     session.status !== 'CLOSED' &&
     eligibleProviders !== undefined &&
     !query.isError;
-  const actions: [QueueTokenAction, string][] = [];
-  if (token?.status === 'WAITING' && !token.checkedInAt)
-    actions.push(['CHECK_IN', 'Check in']);
-  if (token?.status === 'CALLED')
-    actions.push(
-      ['START', 'Start service'],
-      ['RECALL', 'Recall'],
-      ['SKIP', 'Skip'],
-    );
-  if (token?.status === 'IN_SERVICE') actions.push(['COMPLETE', 'Complete']);
-  if (token?.status === 'SKIPPED') actions.push(['REQUEUE', 'Return to queue']);
+  const actions = tokenQuickActions(token);
   const canCancel =
     !!token && ['WAITING', 'CALLED', 'SKIPPED'].includes(token.status);
   const canNoShow = token?.status === 'CALLED' || token?.status === 'SKIPPED';
@@ -312,7 +307,7 @@ export function TokenDrawer({
                 label: eventLabels[event.action],
                 detail: event.reason
                   ? (reasons[event.reason as QueueTokenResolutionReason] ??
-                    event.reason)
+                    (event.reason === 'DAY_ENDED' ? 'Day ended' : event.reason))
                   : undefined,
                 time: queueTime(event.createdAt, session.timezone),
               }))}

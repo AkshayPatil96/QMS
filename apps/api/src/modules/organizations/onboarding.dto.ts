@@ -97,6 +97,17 @@ class OrganizationProfileDto {
   @IsUrl({ protocols: ['https', 'http'], require_protocol: true })
   @MaxLength(2048)
   logoUrl?: string | null;
+
+  @ApiPropertyOptional({ type: String, nullable: true, example: '#0f766e' })
+  @IsOptional()
+  @trim()
+  @Transform(({ value }: { value: unknown }) =>
+    typeof value === 'string' ? value.toLowerCase() : value,
+  )
+  @Matches(/^#[0-9a-f]{6}$/, {
+    message: 'brandColor must be a hex color such as #0f766e',
+  })
+  brandColor?: string | null;
 }
 
 export class UpdateBusinessSettingsDto {

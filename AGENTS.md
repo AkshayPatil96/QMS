@@ -12,6 +12,8 @@ QMS is a multi-tenant queue management system for service businesses. Work from 
 
 Preserve unrelated changes and keep each PR focused. Avoid force-pushing shared branches or rewriting published history. Review what is staged before committing.
 
+Keep commit messages to 1–2 simple lines with no detailed explanation, and never mention AI, models, assistants, or `Co-Authored-By` trailers.
+
 ## Workspace conventions
 
 - Use the Node version in `.nvmrc`, the pnpm version in the root `package.json`, and the existing Turborepo tasks. Use `workspace:*` for internal `@qms/*` dependencies.
