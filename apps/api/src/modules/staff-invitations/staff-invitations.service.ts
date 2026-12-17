@@ -60,8 +60,24 @@ export class StaffInvitationsService {
     private readonly config: ConfigService<Environment, true>,
   ) {}
 
-  async list(organizationId: string, page: number, limit: number) {
-    const where = { organizationId };
+  async list(tenant: TenantContext, page: number, limit: number) {
+    const { organizationId, branchIds } = tenant;
+    // A member limited to some branches sees only invitations inside them.
+    const outside = branchIds
+      ? (
+          await this.prisma.branch.findMany({
+            where: { organizationId, id: { notIn: branchIds } },
+            select: { id: true },
+          })
+        ).map(({ id }) => id)
+      : [];
+    const where: Prisma.StaffInvitationWhereInput = {
+      organizationId,
+      ...(branchIds && {
+        branchIds: { isEmpty: false },
+        NOT: { branchIds: { hasSome: outside } },
+      }),
+    };
     const [items, total] = await this.prisma.$transaction(
       [
         this.prisma.staffInvitation.findMany({
@@ -178,7 +194,8 @@ export class StaffInvitationsService {
     return { ...result.invite, delivery: status };
   }
 
-  async revoke(organizationId: string, actorId: string, id: string) {
+  async revoke(tenant: TenantContext, actorId: string, id: string) {
+    const { organizationId, branchIds } = tenant;
     await this.prisma.$transaction(async (tx) => {
       const actor = await this.memberships.lockManager(
         tx,
@@ -186,6 +203,12 @@ export class StaffInvitationsService {
         actorId,
       );
       const invite = await this.getById(tx, organizationId, id);
+      if (
+        branchIds &&
+        (!invite.branchIds.length ||
+          invite.branchIds.some((branchId) => !branchIds.includes(branchId)))
+      )
+        throw new NotFoundException('Staff invitation not found');
       requireRoleManagement(actor, invite.role);
       await tx.staffInvitation.delete({ where: { id, organizationId } });
       await tx.auditLog.create({

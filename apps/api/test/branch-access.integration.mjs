@@ -351,4 +351,44 @@ test('staff limited to some branches only reach those branches', async (t) => {
       assert.deepEqual(membership.branches, [{ branchId: north.id }]);
     },
   );
+
+  await t.test(
+    'a limited admin sees only staff in their branches',
+    async () => {
+      const wide = await expect(201, 'staff-invitations', ownerCookie, 'POST', {
+        email: `wide-${key}@example.test`,
+        role: 'ADMIN',
+      });
+      const narrow = await expect(
+        201,
+        'staff-invitations',
+        ownerCookie,
+        'POST',
+        {
+          email: `narrow-${key}@example.test`,
+          role: 'RECEPTIONIST',
+          branchIds: [north.id],
+        },
+      );
+      const members = await expect(200, 'memberships?limit=50', adminCookie);
+      const ids = members.items.map(({ id }) => id);
+      assert.ok(ids.includes(northAdmin.membership.id));
+      assert.ok(!ids.includes(owner.membership.id));
+      assert.ok(!ids.includes(anyDesk.membership.id));
+      // northDesk now covers South too, so it is outside this admin.
+      assert.ok(!ids.includes(northDesk.membership.id));
+      const invites = await expect(200, 'staff-invitations', adminCookie);
+      assert.deepEqual(
+        invites.items.map(({ id }) => id),
+        [narrow.id],
+      );
+      await expect(404, `staff-invitations/${wide.id}`, adminCookie, 'DELETE');
+      await expect(
+        204,
+        `staff-invitations/${narrow.id}`,
+        adminCookie,
+        'DELETE',
+      );
+    },
+  );
 });

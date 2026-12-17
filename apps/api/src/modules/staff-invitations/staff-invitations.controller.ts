@@ -129,7 +129,7 @@ export class StaffInvitationsController {
     @CurrentTenant() tenant: TenantContext,
     @Query() query: InvitationPageDto,
   ) {
-    return this.invites.list(tenant.organizationId, query.page, query.limit);
+    return this.invites.list(tenant, query.page, query.limit);
   }
 
   @Post()
@@ -163,7 +163,7 @@ export class StaffInvitationsController {
     @CurrentUser() actor: AuthenticatedUser,
     @Param('invitationId', ParseUUIDPipe) id: string,
   ) {
-    return this.invites.revoke(tenant.organizationId, actor.id, id);
+    return this.invites.revoke(tenant, actor.id, id);
   }
 }
 

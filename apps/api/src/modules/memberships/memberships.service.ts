@@ -163,10 +163,18 @@ export class MembershipsService {
   }
 
   async list(
-    { organizationId }: TenantContext,
+    { organizationId, branchIds }: TenantContext,
     { page, limit, status, role, sortBy, sortOrder }: ListMembershipsDto,
   ) {
-    const where = { organizationId, status, role };
+    // A member limited to some branches sees only staff inside those branches.
+    const where: Prisma.MembershipWhereInput = {
+      organizationId,
+      status,
+      role,
+      ...(branchIds && {
+        branches: { some: {}, every: { branchId: { in: branchIds } } },
+      }),
+    };
     const orderBy: Prisma.MembershipOrderByWithRelationInput[] =
       sortBy === 'name'
         ? [
