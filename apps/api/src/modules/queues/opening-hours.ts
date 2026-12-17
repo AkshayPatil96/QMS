@@ -5,6 +5,13 @@ export type Schedule = {
   weeklyHours: OpeningSlot[][];
   /** Date (YYYY-MM-DD) to the slots that replace that day's weekly hours. */
   specialDays: Map<string, OpeningSlot[]>;
+  /** Date (YYYY-MM-DD) to the special day's note for customers. */
+  notes?: Map<string, string | null>;
+};
+export type SpecialDayNotice = {
+  date: string;
+  slots: OpeningSlot[];
+  note: string | null;
 };
 export type Slot = { start: Date; end: Date };
 
@@ -55,6 +62,30 @@ export function zonedTime(date: string, time: string, timeZone: string) {
   let instant = wall - (wallClock(wall, timeZone) - seconds(wall));
   instant = wall - (wallClock(instant, timeZone) - seconds(instant));
   return new Date(instant);
+}
+
+/** Special days from today through the next two weeks, earliest first. */
+export function upcomingSpecialDays(
+  now: Date,
+  schedule: Schedule,
+): SpecialDayNotice[] {
+  const today = localDate(now, schedule.timeZone);
+  const last = addDays(today, lookaheadDays - 1);
+  return [...schedule.specialDays]
+    .filter(([date]) => date >= today && date <= last)
+    .sort(([a], [b]) => a.localeCompare(b))
+    .map(([date, slots]) => ({
+      date,
+      slots,
+      note: schedule.notes?.get(date) ?? null,
+    }));
+}
+
+/** True when today is a special day with no hours. */
+export function closedToday(now: Date, schedule: Schedule) {
+  return (
+    schedule.specialDays.get(localDate(now, schedule.timeZone))?.length === 0
+  );
 }
 
 export function slotsOn(date: string, schedule: Schedule): Slot[] {

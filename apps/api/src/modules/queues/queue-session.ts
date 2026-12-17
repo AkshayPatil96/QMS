@@ -137,24 +137,24 @@ export async function schedulesFor(
             lte: new Date(now.getTime() + specialDayWindowMs),
           },
         },
-        select: { queueId: true, date: true, slots: true },
+        select: { queueId: true, date: true, slots: true, note: true },
       })
     : [];
   return new Map(
-    queues.map(({ id, weeklyHours, timezone }): [string, Schedule] => [
-      id,
-      {
-        timeZone: timezone,
-        weeklyHours: weeklyHours as OpeningSlot[][],
-        specialDays: new Map(
-          days
-            .filter(({ queueId }) => queueId === id)
-            .map(({ date, slots }) => [
-              date.toISOString().slice(0, 10),
-              slots as OpeningSlot[],
-            ]),
-        ),
-      },
-    ]),
+    queues.map(({ id, weeklyHours, timezone }): [string, Schedule] => {
+      const own = days.filter(({ queueId }) => queueId === id);
+      const key = (date: Date) => date.toISOString().slice(0, 10);
+      return [
+        id,
+        {
+          timeZone: timezone,
+          weeklyHours: weeklyHours as OpeningSlot[][],
+          specialDays: new Map(
+            own.map(({ date, slots }) => [key(date), slots as OpeningSlot[]]),
+          ),
+          notes: new Map(own.map(({ date, note }) => [key(date), note])),
+        },
+      ];
+    }),
   );
 }

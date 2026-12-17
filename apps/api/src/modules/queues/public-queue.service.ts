@@ -17,7 +17,12 @@ import {
   PRISMA,
 } from '../../infrastructure/infrastructure.module.js';
 import type { OpeningSlot } from '@qms/types';
-import { bookingClosesAt, localDate, nextOpening } from './opening-hours.js';
+import {
+  bookingClosesAt,
+  closedToday,
+  nextOpening,
+  upcomingSpecialDays,
+} from './opening-hours.js';
 import type { PublicBookingDto } from './public-queue.controller.js';
 import { schedulesFor } from './queue-session.js';
 import { isPastServiceDate } from './token-lifecycle.js';
@@ -135,20 +140,6 @@ export class PublicQueueService {
           })),
           now,
         );
-        const notes = scheduled.length
-          ? await tx.queueSpecialDay.findMany({
-              where: {
-                organizationId,
-                queueId: { in: scheduled.map(({ id }) => id) },
-                note: { not: null },
-                date: {
-                  gte: new Date(now.getTime() - 86_400_000),
-                  lte: new Date(now.getTime() + 86_400_000),
-                },
-              },
-              select: { queueId: true, date: true, note: true },
-            })
-          : [];
         return {
           organization: branding,
           offerings: queues.map(
@@ -166,9 +157,9 @@ export class PublicQueueService {
                 session?.scheduledEnd ?? null,
                 onlineBookingCutoffMinutes,
               );
-              const today = localDate(now, offering.branch.timezone);
               const availability =
                 !session ||
+                (schedule && closedToday(now, schedule)) ||
                 isPastServiceDate(session.serviceDate, session.timezone) ||
                 (closesAt && closesAt <= now)
                   ? 'CLOSED'
@@ -191,12 +182,7 @@ export class PublicQueueService {
                       weeklyHours: weeklyHours as OpeningSlot[][],
                       opensAt:
                         nextOpening(now, schedule)?.toISOString() ?? null,
-                      todayNote:
-                        notes.find(
-                          (day) =>
-                            day.queueId === id &&
-                            day.date.toISOString().slice(0, 10) === today,
-                        )?.note ?? null,
+                      specialDays: upcomingSpecialDays(now, schedule),
                     }
                   : null,
                 providers: assignments.map(({ provider }) => provider),

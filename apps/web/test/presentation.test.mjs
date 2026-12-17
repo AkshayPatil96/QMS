@@ -3,6 +3,7 @@ import { test } from 'node:test';
 import {
   clockLabel,
   hoursSummary,
+  dayLabel,
   openingLabel,
   plural,
   termsFrom,
@@ -84,4 +85,13 @@ test('the next opening reads as today, tomorrow or a date', () => {
     openingLabel('2026-12-24T03:30:00Z', zone, now),
     /^Thu, 24 Dec at 9:00 AM$/,
   );
+});
+
+test('special days read as today, tomorrow or a date in the branch zone', () => {
+  // 20:00 UTC on 20 Dec is already 21 Dec in India.
+  const now = new Date('2026-12-20T20:00:00Z');
+  const zone = 'Asia/Kolkata';
+  assert.equal(dayLabel('2026-12-21', zone, now), 'Today');
+  assert.equal(dayLabel('2026-12-22', zone, now), 'Tomorrow');
+  assert.match(dayLabel('2026-12-25', zone, now), /25/);
 });

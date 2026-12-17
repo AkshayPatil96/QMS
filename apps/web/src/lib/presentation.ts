@@ -204,6 +204,15 @@ export function hoursSummary(weeklyHours: { open: string; close: string }[][]) {
   return rows;
 }
 
+/** "Today", "Tomorrow" or a short date for a YYYY-MM-DD day in the zone. */
+export function dayLabel(date: string, timeZone: string, now = new Date()) {
+  const today = new Intl.DateTimeFormat('en-CA', { timeZone }).format(now);
+  const days = Math.round((Date.parse(date) - Date.parse(today)) / 86_400_000);
+  if (days === 0) return 'Today';
+  if (days === 1) return 'Tomorrow';
+  return serviceDateLabel(date);
+}
+
 export function openingLabel(
   instant: string,
   timeZone: string,

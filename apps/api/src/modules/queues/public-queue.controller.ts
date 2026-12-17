@@ -120,7 +120,13 @@ export class PublicQueueController {
                 [],
               ],
               opensAt: '2026-12-08T03:30:00.000Z',
-              todayNote: null,
+              specialDays: [
+                {
+                  date: '2026-12-25',
+                  slots: [],
+                  note: 'Closed for Christmas',
+                },
+              ],
             },
             branch: { name: 'Main Branch' },
             service: { name: 'General Practice' },

@@ -23,6 +23,7 @@ import {
   addDays,
   localDate,
   nextOpening,
+  upcomingSpecialDays,
   slotFor,
   type Slot,
 } from './opening-hours.js';
@@ -153,6 +154,7 @@ export class QueuesService {
           opensAt: schedule
             ? (nextOpening(now, schedule)?.toISOString() ?? null)
             : null,
+          specialDays: schedule ? upcomingSpecialDays(now, schedule) : [],
         };
       }),
       total,

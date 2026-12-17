@@ -26,6 +26,7 @@ import { BookingShareButton } from './booking-share';
 import {
   closedWeek,
   CopySchedule,
+  SpecialDayNotices,
   SpecialDays,
   type SpecialDayDraft,
   WeeklyHoursEditor,
@@ -140,14 +141,20 @@ export function QueueSettingsScreen({
                         <dt>Opening hours</dt>
                         <dd>
                           {queue.autoSchedule ? (
-                            <ul className="hours-summary">
-                              {hoursSummary(queue.weeklyHours).map((row) => (
-                                <li key={row.days}>
-                                  <span className="strong">{row.days}</span>{' '}
-                                  {row.hours}
-                                </li>
-                              ))}
-                            </ul>
+                            <>
+                              <ul className="hours-summary">
+                                {hoursSummary(queue.weeklyHours).map((row) => (
+                                  <li key={row.days}>
+                                    <span className="strong">{row.days}</span>{' '}
+                                    {row.hours}
+                                  </li>
+                                ))}
+                              </ul>
+                              <SpecialDayNotices
+                                days={queue.specialDays}
+                                timeZone={queue.branch.timezone}
+                              />
+                            </>
                           ) : (
                             'Opened and closed by staff'
                           )}

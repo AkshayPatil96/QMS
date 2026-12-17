@@ -173,8 +173,13 @@ export class TokensService {
       .digest('hex');
     return this.prisma.$transaction(async (tx) => {
       if (booking) await this.lockActiveOrganization(tx, organizationId);
-      const { session, queueStatus, allowPublicBooking, bookingCutoffMinutes } =
-        await this.lockIntakeSession(tx, organizationId, sessionId);
+      const {
+        session,
+        queueStatus,
+        allowPublicBooking,
+        bookingCutoffMinutes,
+        closedToday,
+      } = await this.lockIntakeSession(tx, organizationId, sessionId);
       const prior = await tx.token.findUnique({
         where: {
           organizationId_sessionId_source_issuanceKey: {
@@ -207,6 +212,12 @@ export class TokensService {
       }
       if (booking && !allowPublicBooking)
         throw new ConflictException('Public booking is unavailable');
+      // A session opened before the day was marked closed keeps serving its
+      // tokens, but takes no more online bookings.
+      if (booking && closedToday)
+        throw new ConflictException(
+          'Online booking is closed today. Please check the opening hours.',
+        );
       if (booking)
         await requireBookableSession(
           tx,
@@ -489,10 +500,18 @@ export class TokensService {
         status: RecordStatus;
         allowPublicBooking: boolean;
         onlineBookingCutoffMinutes: number;
+        closedToday: boolean;
       }[]
     >`
       SELECT q.status, q.allow_public_booking AS "allowPublicBooking",
-        q.online_booking_cutoff_minutes AS "onlineBookingCutoffMinutes" FROM queue_sessions s
+        q.online_booking_cutoff_minutes AS "onlineBookingCutoffMinutes",
+        q.auto_schedule AND EXISTS (
+          SELECT 1 FROM queue_special_days d
+          WHERE d.organization_id = q.organization_id AND d.queue_id = q.id
+            AND d.date = (now() AT TIME ZONE s.timezone)::date
+            AND d.slots = '[]'::jsonb
+        ) AS "closedToday"
+      FROM queue_sessions s
       JOIN queues q ON q.organization_id = s.organization_id AND q.id = s.queue_id
       WHERE s.organization_id = ${organizationId}::uuid AND s.id = ${sessionId}::uuid
       FOR SHARE OF q
@@ -504,6 +523,7 @@ export class TokensService {
       queueStatus: queue.status,
       allowPublicBooking: queue.allowPublicBooking,
       bookingCutoffMinutes: queue.onlineBookingCutoffMinutes,
+      closedToday: queue.closedToday,
     };
   }
 

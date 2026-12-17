@@ -14,7 +14,13 @@ import { useForm } from 'react-hook-form';
 import type { z } from 'zod';
 import { ErrorNotice, ErrorState, LoadingState } from '@/components/ui';
 import { ApiError, publicApi } from '@/lib/api';
-import { hoursSummary, openingLabel } from '@/lib/presentation';
+import { SpecialDayNotices } from '@/features/queue/opening-hours';
+import {
+  dayLabel,
+  hoursSummary,
+  openingLabel,
+  slotsLabel,
+} from '@/lib/presentation';
 import {
   CustomerShell,
   LinkField,
@@ -289,11 +295,18 @@ export function CustomerBooking({
                     )}
                     {offering.schedule && (
                       <>
-                        {offering.schedule.todayNote && (
-                          <p className="strong">
-                            {offering.schedule.todayNote}
-                          </p>
-                        )}
+                        {offering.schedule.specialDays
+                          .filter(
+                            (day) =>
+                              dayLabel(day.date, offering.branch.timezone) ===
+                              'Today',
+                          )
+                          .map((day) => (
+                            <p className="strong" key={day.date}>
+                              Today: {slotsLabel(day.slots)}
+                              {day.note && ` · ${day.note}`}
+                            </p>
+                          ))}
                         {!intake && offering.schedule.opensAt && (
                           <p className="strong">
                             Opens{' '}
@@ -316,6 +329,11 @@ export function CustomerBooking({
                             ),
                           )}
                         </ul>
+                        <SpecialDayNotices
+                          days={offering.schedule.specialDays}
+                          timeZone={offering.branch.timezone}
+                          label="Holidays and changed hours"
+                        />
                       </>
                     )}
                   </div>

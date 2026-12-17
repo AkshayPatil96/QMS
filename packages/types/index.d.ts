@@ -141,6 +141,7 @@ export type QueueSpecialDay = {
   slots: OpeningSlot[];
   note: string | null;
 };
+export type SpecialDayNotice = Pick<QueueSpecialDay, 'date' | 'slots' | 'note'>;
 export type Queue = {
   allowPublicBooking: boolean;
   autoSchedule: boolean;
@@ -193,7 +194,8 @@ export type PublicBookingListing = {
     schedule: {
       weeklyHours: WeeklyHours;
       opensAt: string | null;
-      todayNote: string | null;
+      /** Special days in the next two weeks, earliest first. */
+      specialDays: SpecialDayNotice[];
     } | null;
     providers: { id: string; displayName: string }[];
   }[];
@@ -248,6 +250,8 @@ export type QueueSummary = Queue & {
   } | null;
   /** Next scheduled opening, when the queue opens on a schedule. */
   opensAt: string | null;
+  /** Special days in the next two weeks, earliest first. */
+  specialDays: SpecialDayNotice[];
 };
 export type QueueSessionAction = 'PAUSE' | 'RESUME' | 'CLOSE' | 'END_DAY';
 export type QueueSession = {

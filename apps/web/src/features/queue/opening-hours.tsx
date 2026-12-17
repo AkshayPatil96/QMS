@@ -3,6 +3,7 @@
 import { useQuery } from '@tanstack/react-query';
 import type {
   OpeningSlot,
+  SpecialDayNotice,
   QueueSpecialDay,
   QueueSummary,
   WeeklyHours,
@@ -23,6 +24,7 @@ import {
 import { ErrorNotice, LoadingState } from '@/components/ui';
 import { api } from '@/lib/api';
 import {
+  dayLabel,
   mondayFirst,
   serviceDateLabel,
   slotsLabel,
@@ -30,6 +32,35 @@ import {
 } from '@/lib/presentation';
 import { useToast } from '@/providers/query-provider';
 import { queueApi, useQueueMutation } from './queue-data';
+
+/** Upcoming special days, folded away so they don't lengthen the page. */
+export function SpecialDayNotices({
+  days,
+  timeZone,
+  label = 'Special days',
+}: {
+  days: SpecialDayNotice[];
+  timeZone: string;
+  label?: string;
+}) {
+  if (!days.length) return null;
+  return (
+    <details className="special-day-notices">
+      <summary>
+        {label} ({days.length})
+      </summary>
+      <ul className="special-days">
+        {days.map((day) => (
+          <li key={day.date}>
+            <span className="strong">{dayLabel(day.date, timeZone)}</span>{' '}
+            {slotsLabel(day.slots)}
+            {day.note && <span className="muted"> · {day.note}</span>}
+          </li>
+        ))}
+      </ul>
+    </details>
+  );
+}
 
 export const closedWeek: WeeklyHours = [[], [], [], [], [], [], []];
 

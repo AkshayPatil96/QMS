@@ -551,6 +551,19 @@
   display: grid;
   gap: 6px;
 }
+.special-day-notices {
+  margin-top: 6px;
+  font-size: 13px;
+}
+.special-day-notices summary {
+  width: fit-content;
+  color: var(--primary);
+  font-weight: 600;
+  cursor: pointer;
+}
+.special-day-notices[open] summary {
+  margin-bottom: 6px;
+}
 .hours-grid {
   display: grid;
   gap: 10px;

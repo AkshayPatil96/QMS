@@ -2,10 +2,12 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import {
   bookingClosesAt,
+  closedToday,
   nextOpening,
   scheduleSteps,
   slotFor,
   slotsOn,
+  upcomingSpecialDays,
   zonedTime,
 } from '../dist/modules/queues/opening-hours.js';
 
@@ -188,4 +190,25 @@ test('online booking closes the chosen minutes before the slot ends', () => {
     ist('2026-12-21', '12:30'),
   );
   assert.equal(bookingClosesAt(null, 30), null);
+});
+
+test('upcoming special days cover today through two weeks', () => {
+  const half = [{ open: '09:00', close: '13:00' }];
+  const special = schedule(
+    new Map([
+      ['2026-12-20', []],
+      ['2026-12-21', []],
+      ['2026-12-23', half],
+      ['2027-01-04', []],
+    ]),
+  );
+  special.notes = new Map([['2026-12-21', 'Vacation']]);
+  const now = ist('2026-12-21', '08:00');
+  assert.deepEqual(upcomingSpecialDays(now, special), [
+    { date: '2026-12-21', slots: [], note: 'Vacation' },
+    { date: '2026-12-23', slots: half, note: null },
+  ]);
+  assert.equal(closedToday(now, special), true);
+  assert.equal(closedToday(ist('2026-12-23', '08:00'), special), false);
+  assert.equal(closedToday(ist('2026-12-22', '08:00'), special), false);
 });

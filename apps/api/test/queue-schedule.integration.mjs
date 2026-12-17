@@ -266,6 +266,43 @@ test('queues open and close on their opening hours', async (t) => {
   );
 
   await t.test(
+    'a day marked closed stops online booking for the open session',
+    async () => {
+      const session = await active();
+      const today = new Intl.DateTimeFormat('en-CA', { timeZone }).format(
+        new Date(),
+      );
+      const [day] = await queues.setSpecialDays(user.id, tenant, queue.id, {
+        from: today,
+        to: today,
+        slots: [],
+        note: 'Vacation',
+      });
+      await assert.rejects(book(session.id, '+919800000005'), {
+        status: 409,
+        message: /closed today/,
+      });
+      const listing = await publicQueues.listing(organization.slug);
+      const shown = listing.offerings.find(({ id }) => id === queue.id);
+      assert.equal(shown.availability, 'CLOSED');
+      assert.deepEqual(shown.schedule.specialDays, [
+        { date: today, slots: [], note: 'Vacation' },
+      ]);
+      const summary = (
+        await queues.list(tenant, {
+          page: 1,
+          limit: 10,
+          sortBy: 'name',
+          sortOrder: 'asc',
+        })
+      ).items.find(({ id }) => id === queue.id);
+      assert.equal(summary.specialDays[0].note, 'Vacation');
+      await queues.removeSpecialDay(user.id, tenant, queue.id, day.id);
+      assert.ok((await book(session.id, '+919800000006')).displayLabel);
+    },
+  );
+
+  await t.test(
     'after closing time the session waits for the line to clear',
     async () => {
       const late = new Date(slotA.end.getTime() + minute);
