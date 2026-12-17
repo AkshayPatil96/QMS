@@ -154,3 +154,86 @@ export function tokenAnnouncement(label: string, counter: string | null) {
       : `${spell(label.slice(0, dash))}, ${/^\d+$/.test(tail) ? Number(tail) : spell(tail)}`;
   return `Token ${spoken}. Please go to ${counter ?? 'reception'}.`;
 }
+
+const weekdayShort = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+export const weekdayNames = [
+  'Sunday',
+  'Monday',
+  'Tuesday',
+  'Wednesday',
+  'Thursday',
+  'Friday',
+  'Saturday',
+];
+// Indian business weeks read Monday first.
+export const mondayFirst = [1, 2, 3, 4, 5, 6, 0];
+
+export function clockLabel(time: string) {
+  const [hours = 0, minutes = 0] = time.split(':').map(Number);
+  return `${hours % 12 || 12}:${String(minutes).padStart(2, '0')} ${hours < 12 ? 'AM' : 'PM'}`;
+}
+
+export function slotsLabel(slots: { open: string; close: string }[]) {
+  return (
+    slots
+      .map(({ open, close }) => `${clockLabel(open)}–${clockLabel(close)}`)
+      .join(', ') || 'Closed'
+  );
+}
+
+/** Consecutive days with the same hours share a row: Mon–Fri, Sat, Sun. */
+export function hoursSummary(weeklyHours: { open: string; close: string }[][]) {
+  const rows: { days: string; hours: string }[] = [];
+  let first = mondayFirst[0]!;
+  let last = first;
+  const hours = (day: number) => slotsLabel(weeklyHours[day] ?? []);
+  for (const day of [...mondayFirst.slice(1), undefined]) {
+    if (day !== undefined && hours(day) === hours(last)) {
+      last = day;
+      continue;
+    }
+    rows.push({
+      days:
+        first === last
+          ? weekdayShort[first]!
+          : `${weekdayShort[first]}–${weekdayShort[last]}`,
+      hours: hours(last),
+    });
+    if (day !== undefined) first = last = day;
+  }
+  return rows;
+}
+
+/** "Today", "Tomorrow" or a short date for a YYYY-MM-DD day in the zone. */
+export function dayLabel(date: string, timeZone: string, now = new Date()) {
+  const today = new Intl.DateTimeFormat('en-CA', { timeZone }).format(now);
+  const days = Math.round((Date.parse(date) - Date.parse(today)) / 86_400_000);
+  if (days === 0) return 'Today';
+  if (days === 1) return 'Tomorrow';
+  return serviceDateLabel(date);
+}
+
+export function openingLabel(
+  instant: string,
+  timeZone: string,
+  now = new Date(),
+) {
+  const at = new Date(instant);
+  const day = (time: Date) =>
+    Date.parse(new Intl.DateTimeFormat('en-CA', { timeZone }).format(time));
+  const days = Math.round((day(at) - day(now)) / 86_400_000);
+  const time = new Intl.DateTimeFormat('en-US', {
+    timeZone,
+    hour: 'numeric',
+    minute: '2-digit',
+  }).format(at);
+  if (days === 0) return `today at ${time}`;
+  if (days === 1) return `tomorrow at ${time}`;
+  const date = new Intl.DateTimeFormat('en-IN', {
+    timeZone,
+    weekday: 'short',
+    day: 'numeric',
+    month: 'short',
+  }).format(at);
+  return `${date} at ${time}`;
+}

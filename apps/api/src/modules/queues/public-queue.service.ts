@@ -16,7 +16,14 @@ import {
   type DatabaseClient,
   PRISMA,
 } from '../../infrastructure/infrastructure.module.js';
+import type { OpeningSlot } from '@qms/types';
+import {
+  bookingClosesAt,
+  nextOpening,
+  upcomingSpecialDays,
+} from './opening-hours.js';
 import type { PublicBookingDto } from './public-queue.controller.js';
+import { onlineQuotaTokens, schedulesFor } from './queue-session.js';
 import { isPastServiceDate } from './token-lifecycle.js';
 import { TokensService } from './tokens.service.js';
 
@@ -84,6 +91,10 @@ export class PublicQueueService {
           select: {
             id: true,
             name: true,
+            autoSchedule: true,
+            weeklyHours: true,
+            onlineBookingCutoffMinutes: true,
+            onlineBookingQuota: true,
             branchService: {
               select: {
                 branch: { select: branchSelect },
@@ -110,20 +121,50 @@ export class PublicQueueService {
                 maxTokens: true,
                 serviceDate: true,
                 timezone: true,
+                scheduledEnd: true,
+                onlineBooking: true,
+                onlineBookingMessage: true,
+                _count: { select: { tokens: { where: onlineQuotaTokens } } },
               },
             },
           },
         });
         if (!queues.length)
           throw new NotFoundException('Public booking is unavailable');
+        const scheduled = queues.filter(({ autoSchedule }) => autoSchedule);
+        const now = new Date();
+        const schedules = await schedulesFor(
+          tx,
+          [organizationId],
+          scheduled.map(({ id, weeklyHours, branchService }) => ({
+            id,
+            weeklyHours,
+            timezone: branchService.branch.timezone,
+          })),
+          now,
+        );
         return {
           organization: branding,
           offerings: queues.map(
-            ({ id, name, branchService, sessions: [session] }) => {
+            ({
+              id,
+              name,
+              weeklyHours,
+              onlineBookingCutoffMinutes,
+              onlineBookingQuota,
+              branchService,
+              sessions: [session],
+            }) => {
               const { assignments, ...offering } = branchService;
+              const schedule = schedules.get(id);
+              const closesAt = bookingClosesAt(
+                session?.scheduledEnd ?? null,
+                onlineBookingCutoffMinutes,
+              );
               const availability =
                 !session ||
-                isPastServiceDate(session.serviceDate, session.timezone)
+                isPastServiceDate(session.serviceDate, session.timezone) ||
+                (closesAt && closesAt <= now)
                   ? 'CLOSED'
                   : !assignments.length
                     ? 'UNAVAILABLE'
@@ -132,13 +173,30 @@ export class PublicQueueService {
                       : session.nextTokenNumber >
                           (session.maxTokens ?? queueMaxTokenCapacity)
                         ? 'FULL'
-                        : 'OPEN';
+                        : !session.onlineBooking
+                          ? 'ONLINE_OFF'
+                          : onlineBookingQuota !== null &&
+                              session._count.tokens >= onlineBookingQuota
+                            ? 'ONLINE_FULL'
+                            : 'OPEN';
               return {
                 id,
                 name,
                 ...offering,
                 availability,
+                onlineBookingMessage:
+                  (session?.onlineBooking === false &&
+                    session.onlineBookingMessage) ||
+                  null,
                 sessionId: session?.id ?? null,
+                schedule: schedule
+                  ? {
+                      weeklyHours: weeklyHours as OpeningSlot[][],
+                      opensAt:
+                        nextOpening(now, schedule)?.toISOString() ?? null,
+                      specialDays: upcomingSpecialDays(now, schedule),
+                    }
+                  : null,
                 providers: assignments.map(({ provider }) => provider),
               };
             },

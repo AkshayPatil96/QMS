@@ -6,8 +6,8 @@ import type { Branch, BranchService, Queue, QueueSummary } from '@qms/types';
 import { queueConfigurationFormSchema } from '@qms/validation';
 import { ListOrdered, Plus } from 'lucide-react';
 import Link from 'next/link';
-import { useId, useState } from 'react';
-import { useForm } from 'react-hook-form';
+import { useId, useRef, useState } from 'react';
+import { useForm, useWatch } from 'react-hook-form';
 import type { z } from 'zod';
 import { Dialog } from '@/components/dialog';
 import {
@@ -20,9 +20,18 @@ import {
 } from '@/components/ui';
 import { useWorkspace } from '@/features/auth/workspace';
 import { api, listOptions } from '@/lib/api';
-import { canManage, type Terms } from '@/lib/presentation';
+import { canManage, hoursSummary, type Terms } from '@/lib/presentation';
 import { useToast } from '@/providers/query-provider';
 import { BookingShareButton } from './booking-share';
+import {
+  closedWeek,
+  CopySchedule,
+  SpecialDayNotices,
+  SpecialDays,
+  type SpecialDayDraft,
+  WeeklyHoursEditor,
+  weeklyHoursError,
+} from './opening-hours';
 import {
   accessLost,
   queueApi,
@@ -30,6 +39,7 @@ import {
   useQueues,
 } from './queue-data';
 import { QueueStale } from './queue-ui';
+import { OnlineBookingSwitch } from './online-booking';
 
 type Configuration = z.infer<typeof queueConfigurationFormSchema>;
 
@@ -126,7 +136,54 @@ export function QueueSettingsScreen({
                       </div>
                       <div>
                         <dt>Online booking</dt>
-                        <dd>{queue.allowPublicBooking ? 'Allowed' : 'Off'}</dd>
+                        <dd>
+                          {!queue.allowPublicBooking
+                            ? 'Off'
+                            : queue.onlineBookingQuota === null
+                              ? 'Allowed'
+                              : `Up to ${queue.onlineBookingQuota} a session`}
+                        </dd>
+                      </div>
+                      {queue.allowPublicBooking && (
+                        <div className="detail-wide">
+                          <dt>This session</dt>
+                          <dd className="small">
+                            {queue.activeSession ? (
+                              <OnlineBookingSwitch
+                                queue={queue}
+                                sessionId={queue.activeSession.id}
+                                enabled={queue.activeSession.onlineBooking}
+                              />
+                            ) : (
+                              <span className="muted">
+                                Online booking opens with the next session
+                              </span>
+                            )}
+                          </dd>
+                        </div>
+                      )}
+                      <div className="detail-wide">
+                        <dt>Opening hours</dt>
+                        <dd>
+                          {queue.autoSchedule ? (
+                            <>
+                              <ul className="hours-summary">
+                                {hoursSummary(queue.weeklyHours).map((row) => (
+                                  <li key={row.days}>
+                                    <span className="strong">{row.days}</span>{' '}
+                                    {row.hours}
+                                  </li>
+                                ))}
+                              </ul>
+                              <SpecialDayNotices
+                                days={queue.specialDays}
+                                timeZone={queue.branch.timezone}
+                              />
+                            </>
+                          ) : (
+                            'Opened and closed by staff'
+                          )}
+                        </dd>
                       </div>
                     </dl>
                   </div>
@@ -197,6 +254,9 @@ function QueueForm({
   const toast = useToast();
   const [branchId, setBranchId] = useState('');
   const [serviceId, setServiceId] = useState('');
+  const [hours, setHours] = useState(queue?.weeklyHours ?? closedWeek);
+  const [hoursError, setHoursError] = useState<string>();
+  const specialDayDraft = useRef<SpecialDayDraft | null>(null);
   const base = queueApi(organizationId);
   const branches = useQuery({
     queryKey: ['data', base, 'queue-branches'],
@@ -231,8 +291,15 @@ function QueueForm({
       name: values.name,
       tokenPrefix: values.tokenPrefix,
       maxTokens: values.maxTokens ? Number(values.maxTokens) : null,
+      onlineBookingQuota:
+        values.allowPublicBooking && values.onlineBookingQuota
+          ? Number(values.onlineBookingQuota)
+          : null,
       requiresCheckIn: values.requiresCheckIn,
       allowPublicBooking: values.allowPublicBooking,
+      autoSchedule: values.autoSchedule,
+      weeklyHours: hours,
+      onlineBookingCutoffMinutes: Number(values.onlineBookingCutoffMinutes),
     };
     return queue
       ? api<Queue>(`${base}/queues/${queue.id}`, {
@@ -252,6 +319,7 @@ function QueueForm({
   const {
     register,
     handleSubmit,
+    control,
     formState: { errors },
   } = useForm<Configuration>({
     resolver: zodResolver(queueConfigurationFormSchema),
@@ -259,11 +327,18 @@ function QueueForm({
       name: queue?.name ?? '',
       tokenPrefix: queue?.tokenPrefix ?? '',
       maxTokens: queue?.maxTokens?.toString() ?? '',
+      onlineBookingQuota: queue?.onlineBookingQuota?.toString() ?? '',
       requiresCheckIn: queue?.requiresCheckIn ?? true,
       allowPublicBooking: queue?.allowPublicBooking ?? false,
+      autoSchedule: queue?.autoSchedule ?? false,
+      onlineBookingCutoffMinutes: String(
+        queue?.onlineBookingCutoffMinutes ?? 0,
+      ) as Configuration['onlineBookingCutoffMinutes'],
       status: queue?.status ?? 'ACTIVE',
     },
   });
+  const automatic = useWatch({ control, name: 'autoSchedule' });
+  const online = useWatch({ control, name: 'allowPublicBooking' });
   return (
     <Dialog
       drawer
@@ -276,16 +351,25 @@ function QueueForm({
       }}
     >
       <form
-        className="stack"
+        className="stack queue-settings-form"
         noValidate
-        onSubmit={handleSubmit((values) =>
-          mutation.mutate(values, {
-            onSuccess: () => {
-              toast(queue ? 'Queue settings saved' : 'Queue created');
-              onClose();
-            },
-          }),
-        )}
+        onSubmit={(event) =>
+          void handleSubmit((values) => {
+            const problem = values.autoSchedule
+              ? weeklyHoursError(hours)
+              : undefined;
+            setHoursError(problem);
+            if (problem) return;
+            mutation.mutate(values, {
+              onSuccess: async () => {
+                toast(queue ? 'Queue settings saved' : 'Queue created');
+                // Keep the drawer open if the open special day could not be saved.
+                const pending = specialDayDraft.current;
+                if (!pending || (await pending())) onClose();
+              },
+            });
+          })(event)
+        }
       >
         <fieldset disabled={mutation.isPending} className="stack queue-fields">
           {!queue && (
@@ -414,6 +498,79 @@ function QueueForm({
             />{' '}
             Allow public booking
           </label>
+          {online && (
+            <div className="field">
+              <label htmlFor={`${field}-quota`}>
+                Online bookings per session
+              </label>
+              <input
+                className="input"
+                id={`${field}-quota`}
+                inputMode="numeric"
+                placeholder="No limit"
+                {...register('onlineBookingQuota')}
+                aria-invalid={!!errors.onlineBookingQuota}
+                aria-describedby={`${field}-quota-hint`}
+              />
+              <span
+                className={
+                  errors.onlineBookingQuota
+                    ? 'small field-error'
+                    : 'small muted'
+                }
+                id={`${field}-quota-hint`}
+              >
+                {errors.onlineBookingQuota?.message ??
+                  'Keeps room for walk-ins. Online booking stops once this many have booked.'}
+              </span>
+            </div>
+          )}
+          <fieldset className="form-section stack-small">
+            <legend>Opening hours</legend>
+            <label className="switch">
+              <input
+                type="checkbox"
+                role="switch"
+                {...register('autoSchedule')}
+              />{' '}
+              Open and close sessions automatically
+            </label>
+            {automatic && (
+              <>
+                <p className="small muted">
+                  A session opens at the start of each time slot. At closing
+                  time online booking stops, and the session closes once every{' '}
+                  {terms.customer.toLowerCase()} has been served. Anyone still
+                  waiting when the next slot starts, or at midnight, is cleared
+                  with End day.
+                </p>
+                <WeeklyHoursEditor
+                  value={hours}
+                  onChange={(next) => {
+                    setHours(next);
+                    setHoursError(undefined);
+                  }}
+                />
+                {hoursError && (
+                  <p className="small field-error" role="alert">
+                    {hoursError}
+                  </p>
+                )}
+                <label className="field">
+                  <span>Last online booking</span>
+                  <select
+                    className="input"
+                    {...register('onlineBookingCutoffMinutes')}
+                  >
+                    <option value="0">Until closing time</option>
+                    <option value="15">15 minutes before closing</option>
+                    <option value="30">30 minutes before closing</option>
+                    <option value="60">1 hour before closing</option>
+                  </select>
+                </label>
+              </>
+            )}
+          </fieldset>
           {queue && (
             <label className="field">
               <span>Status</span>
@@ -451,6 +608,20 @@ function QueueForm({
           </button>
         </div>
       </form>
+      {queue?.autoSchedule && (
+        <div className="stack queue-schedule-extras">
+          <SpecialDays
+            organizationId={organizationId}
+            queue={queue}
+            draftRef={specialDayDraft}
+          />
+          <CopySchedule
+            organizationId={organizationId}
+            queue={queue}
+            queues={queues}
+          />
+        </div>
+      )}
     </Dialog>
   );
 }

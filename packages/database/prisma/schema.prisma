@@ -269,7 +269,7 @@ model BusinessSettings {
 model AuditLog {
   id             String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
   organizationId String?  @map("organization_id") @db.Uuid
-  actorUserId    String   @map("actor_user_id") @db.Uuid
+  actorUserId    String?  @map("actor_user_id") @db.Uuid
   action         String
   entityType     String   @map("entity_type")
   entityId       String   @map("entity_id") @db.Uuid
@@ -277,7 +277,7 @@ model AuditLog {
   createdAt      DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
 
   organization Organization? @relation(fields: [organizationId], references: [id], onDelete: Restrict)
-  actor        User          @relation(fields: [actorUserId], references: [id], onDelete: Restrict)
+  actor        User?         @relation(fields: [actorUserId], references: [id], onDelete: Restrict)
 
   @@index([organizationId, createdAt])
   @@index([actorUserId, createdAt])
@@ -314,6 +314,7 @@ enum TokenSource {
 enum TokenEventActor {
   STAFF
   CUSTOMER
+  SYSTEM
 
   @@map("token_event_actor")
 }
@@ -353,15 +354,37 @@ model Queue {
   createdAt       DateTime     @default(now()) @map("created_at") @db.Timestamptz(3)
   updatedAt       DateTime     @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
 
-  allowPublicBooking Boolean @default(false) @map("allow_public_booking")
+  allowPublicBooking         Boolean @default(false) @map("allow_public_booking")
+  // Weekly opening hours, Sunday first: [[{ open: "09:00", close: "13:00" }], ...].
+  autoSchedule               Boolean @default(false) @map("auto_schedule")
+  weeklyHours                Json    @default("[[],[],[],[],[],[],[]]") @map("weekly_hours")
+  onlineBookingCutoffMinutes Int     @default(0) @map("online_booking_cutoff_minutes")
+  onlineBookingQuota         Int?    @map("online_booking_quota")
 
-  branchService BranchService  @relation(fields: [organizationId, branchId, serviceId], references: [organizationId, branchId, serviceId], onDelete: Restrict)
+  branchService BranchService     @relation(fields: [organizationId, branchId, serviceId], references: [organizationId, branchId, serviceId], onDelete: Restrict)
   sessions      QueueSession[]
   display       QueueDisplay?
+  specialDays   QueueSpecialDay[]
 
   @@unique([organizationId, branchId, serviceId])
   @@unique([organizationId, id, branchId, serviceId])
   @@map("queues")
+}
+
+// A date whose hours replace the weekly hours; no slots means closed all day.
+model QueueSpecialDay {
+  id             String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  organizationId String   @map("organization_id") @db.Uuid
+  queueId        String   @map("queue_id") @db.Uuid
+  date           DateTime @db.Date
+  slots          Json     @default("[]")
+  note           String?
+  createdAt      DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  queue Queue @relation(fields: [queueId], references: [id], onDelete: Cascade)
+
+  @@unique([organizationId, queueId, date])
+  @@map("queue_special_days")
 }
 
 model QueueDisplay {
@@ -373,28 +396,34 @@ model QueueDisplay {
 }
 
 model QueueSession {
-  id              String             @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  organizationId  String             @map("organization_id") @db.Uuid
-  queueId         String             @map("queue_id") @db.Uuid
-  branchId        String             @map("branch_id") @db.Uuid
-  serviceId       String             @map("service_id") @db.Uuid
-  serviceDate     DateTime           @map("service_date") @db.Date
-  ordinal         Int
-  status          QueueSessionStatus @default(OPEN)
-  timezone        String
-  tokenPrefix     String             @map("token_prefix")
-  maxTokens       Int?               @map("max_tokens")
-  requiresCheckIn Boolean            @map("requires_check_in")
-  nextTokenNumber Int                @default(1) @map("next_token_number")
-  revision        Int                @default(0)
-  openedAt        DateTime           @default(now()) @map("opened_at") @db.Timestamptz(3)
-  closedAt        DateTime?          @map("closed_at") @db.Timestamptz(3)
+  id                   String             @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  organizationId       String             @map("organization_id") @db.Uuid
+  queueId              String             @map("queue_id") @db.Uuid
+  branchId             String             @map("branch_id") @db.Uuid
+  serviceId            String             @map("service_id") @db.Uuid
+  serviceDate          DateTime           @map("service_date") @db.Date
+  ordinal              Int
+  status               QueueSessionStatus @default(OPEN)
+  timezone             String
+  tokenPrefix          String             @map("token_prefix")
+  maxTokens            Int?               @map("max_tokens")
+  requiresCheckIn      Boolean            @map("requires_check_in")
+  nextTokenNumber      Int                @default(1) @map("next_token_number")
+  revision             Int                @default(0)
+  openedAt             DateTime           @default(now()) @map("opened_at") @db.Timestamptz(3)
+  closedAt             DateTime?          @map("closed_at") @db.Timestamptz(3)
+  // The opening-hours slot this session covers, when the queue runs on a schedule.
+  scheduledStart       DateTime?          @map("scheduled_start") @db.Timestamptz(3)
+  scheduledEnd         DateTime?          @map("scheduled_end") @db.Timestamptz(3)
+  onlineBooking        Boolean            @default(true) @map("online_booking")
+  onlineBookingMessage String?            @map("online_booking_message")
 
   queue  Queue   @relation(fields: [organizationId, queueId, branchId, serviceId], references: [organizationId, id, branchId, serviceId], onDelete: Restrict)
   tokens Token[]
 
   @@unique([organizationId, queueId, serviceDate, ordinal], map: "queue_sessions_service_date_ordinal_key")
   @@unique([organizationId, id, branchId, serviceId], map: "queue_sessions_offering_key")
+  @@unique([organizationId, queueId, scheduledStart])
   @@map("queue_sessions")
 }
 

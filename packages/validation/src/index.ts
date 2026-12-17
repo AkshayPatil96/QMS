@@ -94,6 +94,9 @@ export const walkInFormSchema = z.object({
   checkIn: z.boolean(),
 });
 
+export const onlineBookingQuotaMax = 9999;
+export const onlineBookingMessageMax = 120;
+
 export const queueConfigurationFormSchema = z.object({
   name: z.string().trim().min(1, 'Enter a queue name').max(120),
   tokenPrefix: z
@@ -114,6 +117,19 @@ export const queueConfigurationFormSchema = z.object({
     ),
   requiresCheckIn: z.boolean(),
   allowPublicBooking: z.boolean(),
+  autoSchedule: z.boolean(),
+  onlineBookingCutoffMinutes: z.enum(['0', '15', '30', '60']),
+  onlineBookingQuota: z
+    .string()
+    .trim()
+    .refine(
+      (value) =>
+        !value ||
+        (/^\d+$/.test(value) &&
+          Number(value) >= 1 &&
+          Number(value) <= onlineBookingQuotaMax),
+      `Enter a whole number from 1 to ${onlineBookingQuotaMax}`,
+    ),
   status: z.enum(['ACTIVE', 'INACTIVE']),
 });
 
@@ -189,3 +205,53 @@ export const changePasswordSchema = z
   });
 
 export const forgotPasswordSchema = z.object({ email: emailSchema });
+
+// Opening hours: times are "HH:MM" in the branch's time zone, and a slot ends
+// on the day it starts.
+export const openingTimePattern = /^([01]\d|2[0-3]):[0-5]\d$/;
+export const openingSlotsPerDay = 4;
+export const onlineBookingCutoffOptions = [0, 15, 30, 60] as const;
+export const specialDaysPerRequest = 31;
+
+export const openingSlotSchema = z
+  .object({
+    open: z.string().regex(openingTimePattern, 'Use a time like 09:00'),
+    close: z.string().regex(openingTimePattern, 'Use a time like 13:00'),
+  })
+  .refine(({ open, close }) => open < close, {
+    path: ['close'],
+    message: 'Closing time must be after opening time',
+  });
+
+export const daySlotsSchema = z
+  .array(openingSlotSchema)
+  .max(openingSlotsPerDay, `Add up to ${openingSlotsPerDay} time slots a day`)
+  .refine(
+    (slots) =>
+      [...slots]
+        .sort((a, b) => a.open.localeCompare(b.open))
+        .every((slot, index, sorted) =>
+          index === 0 ? true : sorted[index - 1]!.close <= slot.open,
+        ),
+    'Time slots on the same day must not overlap',
+  );
+
+export const weeklyHoursSchema = z.array(daySlotsSchema).length(7);
+
+export const specialDaySchema = z
+  .object({
+    from: z.string().regex(queueServiceDatePattern, 'Choose a date'),
+    to: z.string().regex(queueServiceDatePattern, 'Choose a date'),
+    slots: daySlotsSchema,
+    note: z.string().trim().max(120).optional(),
+    applyToBranch: z.boolean().optional(),
+  })
+  .refine(({ from, to }) => from <= to, {
+    path: ['to'],
+    message: 'End date must be on or after the start date',
+  })
+  .refine(
+    ({ from, to }) =>
+      (Date.parse(to) - Date.parse(from)) / 86_400_000 < specialDaysPerRequest,
+    { path: ['to'], message: `Choose up to ${specialDaysPerRequest} days` },
+  );

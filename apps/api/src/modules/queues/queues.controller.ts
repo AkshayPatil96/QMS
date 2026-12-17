@@ -28,10 +28,14 @@ import {
 import type { AuthenticatedUser } from '../auth/auth.service.js';
 import { QueueDisplaysService } from './queue-displays.service.js';
 import {
+  CopyQueueScheduleDto,
   CreateQueueDto,
   ListQueuesDto,
   ListQueueSessionsDto,
+  OpenQueueSessionDto,
   QueueSessionActionDto,
+  SessionOnlineBookingDto,
+  QueueSpecialDaysDto,
   UpdateQueueDto,
 } from './queue.dto.js';
 import { QueuesService } from './queues.service.js';
@@ -127,6 +131,63 @@ export class QueuesController {
     return this.queues.update(user.id, tenant, id, input);
   }
 
+  @Get('queues/:queueId/special-days')
+  @Header('Cache-Control', 'no-store')
+  @ApiOperation({ summary: 'List special days from today onward' })
+  listSpecialDays(
+    @CurrentTenant() tenant: TenantContext,
+    @Param('queueId', ParseUUIDPipe) queueId: string,
+  ) {
+    return this.queues.listSpecialDays(tenant, queueId);
+  }
+
+  @Post('queues/:queueId/special-days')
+  @Header('Cache-Control', 'no-store')
+  @HttpCode(200)
+  @RequireOrganizationPermission('queues:configure')
+  @ApiOperation({
+    summary:
+      'Set closed days or different hours for a date range, replacing the weekly hours',
+  })
+  setSpecialDays(
+    @CurrentTenant() tenant: TenantContext,
+    @CurrentUser() user: AuthenticatedUser,
+    @Param('queueId', ParseUUIDPipe) queueId: string,
+    @Body() input: QueueSpecialDaysDto,
+  ) {
+    return this.queues.setSpecialDays(user.id, tenant, queueId, input);
+  }
+
+  @Delete('queues/:queueId/special-days/:specialDayId')
+  @HttpCode(204)
+  @RequireOrganizationPermission('queues:configure')
+  async removeSpecialDay(
+    @CurrentTenant() tenant: TenantContext,
+    @CurrentUser() user: AuthenticatedUser,
+    @Param('queueId', ParseUUIDPipe) queueId: string,
+    @Param('specialDayId', ParseUUIDPipe) id: string,
+  ) {
+    await this.queues.removeSpecialDay(user.id, tenant, queueId, id);
+  }
+
+  @Post('queues/:queueId/copy-schedule')
+  @Header('Cache-Control', 'no-store')
+  @HttpCode(200)
+  @RequireOrganizationPermission('queues:configure')
+  @ApiOperation({
+    summary:
+      'Copy opening hours and automatic open and close to other queues in the same branch',
+  })
+  @ApiNotFoundResponse({ description: 'A queue is not in the same branch' })
+  copySchedule(
+    @CurrentTenant() tenant: TenantContext,
+    @CurrentUser() user: AuthenticatedUser,
+    @Param('queueId', ParseUUIDPipe) queueId: string,
+    @Body() { queueIds }: CopyQueueScheduleDto,
+  ) {
+    return this.queues.copySchedule(user.id, tenant, queueId, queueIds);
+  }
+
   @Get('queues/:queueId/sessions')
   @Header('Cache-Control', 'no-store')
   listSessions(
@@ -148,8 +209,15 @@ export class QueuesController {
     @CurrentTenant() tenant: TenantContext,
     @CurrentUser() user: AuthenticatedUser,
     @Param('queueId', ParseUUIDPipe) queueId: string,
+    @Body() { onlineBooking }: OpenQueueSessionDto,
   ) {
-    return this.queues.openSession(user.id, tenant, queueId);
+    return this.queues.openSession(
+      user.id,
+      tenant,
+      queueId,
+      undefined,
+      onlineBooking,
+    );
   }
 
   @Get('queue-sessions/:sessionId')
@@ -178,5 +246,27 @@ export class QueuesController {
     @Body() { action }: QueueSessionActionDto,
   ) {
     return this.queues.changeSession(user.id, tenant, sessionId, action);
+  }
+
+  @Post('queue-sessions/:sessionId/online-booking')
+  @HttpCode(200)
+  @Header('Cache-Control', 'no-store')
+  @ApiOperation({
+    summary: 'Turn online booking on or off for a session; walk-ins continue',
+  })
+  @ApiConflictResponse({ description: 'The session is closed' })
+  setOnlineBooking(
+    @CurrentTenant() tenant: TenantContext,
+    @CurrentUser() user: AuthenticatedUser,
+    @Param('sessionId', ParseUUIDPipe) sessionId: string,
+    @Body() { enabled, message }: SessionOnlineBookingDto,
+  ) {
+    return this.queues.setOnlineBooking(
+      user.id,
+      tenant,
+      sessionId,
+      enabled,
+      message,
+    );
   }
 }

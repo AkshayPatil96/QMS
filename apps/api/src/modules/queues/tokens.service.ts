@@ -19,6 +19,7 @@ import {
 import {
   activeTokenStatuses,
   lockSession,
+  onlineQuotaTokens,
   requireActiveOffering,
 } from './queue-session.js';
 import type {
@@ -173,8 +174,13 @@ export class TokensService {
       .digest('hex');
     return this.prisma.$transaction(async (tx) => {
       if (booking) await this.lockActiveOrganization(tx, organizationId);
-      const { session, queueStatus, allowPublicBooking } =
-        await this.lockIntakeSession(tx, organizationId, sessionId);
+      const {
+        session,
+        queueStatus,
+        allowPublicBooking,
+        bookingCutoffMinutes,
+        onlineBookingQuota,
+      } = await this.lockIntakeSession(tx, organizationId, sessionId);
       const prior = await tx.token.findUnique({
         where: {
           organizationId_sessionId_source_issuanceKey: {
@@ -207,7 +213,30 @@ export class TokensService {
       }
       if (booking && !allowPublicBooking)
         throw new ConflictException('Public booking is unavailable');
-      if (booking) await requireBookableSession(tx, session, customerPhone);
+      // Staff can stop online booking while walk-ins continue, and it is off
+      // by default on a day marked closed.
+      if (booking && !session.onlineBooking)
+        throw new ConflictException(
+          'Online booking is paused right now. Please check back later.',
+        );
+      // The session row is locked, so concurrent bookings count in turn.
+      if (
+        booking &&
+        onlineBookingQuota !== null &&
+        (await tx.token.count({
+          where: { organizationId, sessionId, ...onlineQuotaTokens },
+        })) >= onlineBookingQuota
+      )
+        throw new ConflictException(
+          'Online slots are full for this session. You can still visit the reception.',
+        );
+      if (booking)
+        await requireBookableSession(
+          tx,
+          session,
+          customerPhone,
+          bookingCutoffMinutes,
+        );
       const number = session.nextTokenNumber;
       if (number > (session.maxTokens ?? queueMaxTokenCapacity))
         throw new ConflictException('Session token capacity has been reached');
@@ -479,9 +508,17 @@ export class TokensService {
     sessionId: string,
   ) {
     const [queue] = await tx.$queryRaw<
-      { status: RecordStatus; allowPublicBooking: boolean }[]
+      {
+        status: RecordStatus;
+        allowPublicBooking: boolean;
+        onlineBookingCutoffMinutes: number;
+        onlineBookingQuota: number | null;
+      }[]
     >`
-      SELECT q.status, q.allow_public_booking AS "allowPublicBooking" FROM queue_sessions s
+      SELECT q.status, q.allow_public_booking AS "allowPublicBooking",
+        q.online_booking_cutoff_minutes AS "onlineBookingCutoffMinutes",
+        q.online_booking_quota AS "onlineBookingQuota"
+      FROM queue_sessions s
       JOIN queues q ON q.organization_id = s.organization_id AND q.id = s.queue_id
       WHERE s.organization_id = ${organizationId}::uuid AND s.id = ${sessionId}::uuid
       FOR SHARE OF q
@@ -492,6 +529,8 @@ export class TokensService {
       session,
       queueStatus: queue.status,
       allowPublicBooking: queue.allowPublicBooking,
+      bookingCutoffMinutes: queue.onlineBookingCutoffMinutes,
+      onlineBookingQuota: queue.onlineBookingQuota,
     };
   }
 

@@ -108,7 +108,27 @@ export class PublicQueueController {
             id: 'b82b782b-f0d1-4406-81f2-23b379dcb542',
             name: 'Walk-ins',
             availability: 'CLOSED',
+            onlineBookingMessage: null,
             sessionId: null,
+            schedule: {
+              weeklyHours: [
+                [],
+                [{ open: '09:00', close: '13:00' }],
+                [{ open: '09:00', close: '13:00' }],
+                [{ open: '09:00', close: '13:00' }],
+                [{ open: '09:00', close: '13:00' }],
+                [{ open: '09:00', close: '13:00' }],
+                [],
+              ],
+              opensAt: '2026-12-08T03:30:00.000Z',
+              specialDays: [
+                {
+                  date: '2026-12-25',
+                  slots: [],
+                  note: 'Closed for Christmas',
+                },
+              ],
+            },
             branch: { name: 'Main Branch' },
             service: { name: 'General Practice' },
             providers: [],
