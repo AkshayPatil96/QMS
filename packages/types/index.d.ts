@@ -1,5 +1,7 @@
 export type HealthStatus = { status: 'ok' };
 
+export type WhatsAppTestStatus = { enabled: boolean };
+
 export type ApiError = {
   statusCode: number;
   message: string | string[];
