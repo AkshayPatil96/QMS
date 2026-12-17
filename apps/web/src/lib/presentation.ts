@@ -136,13 +136,12 @@ export const showPreviews = process.env.NEXT_PUBLIC_SHOW_PREVIEWS === 'true';
 export const previewAdminSections = [
   'users',
   'usage',
-  'notifications',
   'audit',
   'health',
   'settings',
 ];
-export const previewResources = ['workspace', 'notifications', 'analytics'];
-export const previewSettingsTabs = ['branding', 'notifications'];
+export const previewResources = ['workspace', 'analytics'];
+export const previewSettingsTabs = ['branding'];
 
 // Spell the prefix so a TV reads "GC1-012" as "G C 1, 12" rather than a word.
 const spell = (text: string) => text.split('').join(' ');
