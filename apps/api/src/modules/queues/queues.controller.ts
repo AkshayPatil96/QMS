@@ -63,7 +63,7 @@ export class QueuesController {
     @CurrentTenant() tenant: TenantContext,
     @Param('queueId', ParseUUIDPipe) queueId: string,
   ) {
-    return this.displays.status(tenant.organizationId, queueId);
+    return this.displays.status(tenant, queueId);
   }
 
   @Post('queues/:queueId/display')
@@ -74,7 +74,7 @@ export class QueuesController {
     @CurrentUser() user: AuthenticatedUser,
     @Param('queueId', ParseUUIDPipe) queueId: string,
   ) {
-    return this.displays.issue(tenant.organizationId, queueId, user.id);
+    return this.displays.issue(tenant, queueId, user.id);
   }
 
   @Delete('queues/:queueId/display')
@@ -86,7 +86,7 @@ export class QueuesController {
     @CurrentUser() user: AuthenticatedUser,
     @Param('queueId', ParseUUIDPipe) queueId: string,
   ) {
-    return this.displays.revoke(tenant.organizationId, queueId, user.id);
+    return this.displays.revoke(tenant, queueId, user.id);
   }
 
   @Get('queues')

@@ -96,13 +96,15 @@ model Membership {
   createdAt      DateTime         @default(now()) @map("created_at") @db.Timestamptz(3)
   updatedAt      DateTime         @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
 
-  user             User              @relation(fields: [userId], references: [id], onDelete: Restrict)
-  organization     Organization      @relation(fields: [organizationId], references: [id], onDelete: Restrict)
+  user             User               @relation(fields: [userId], references: [id], onDelete: Restrict)
+  organization     Organization       @relation(fields: [organizationId], references: [id], onDelete: Restrict)
   providers        ServiceProvider[]
   tokenEvents      TokenEvent[]
   staffInvitations StaffInvitation[]
+  branches         MembershipBranch[]
 
   @@unique([organizationId, userId])
+  @@unique([organizationId, id])
   @@index([userId])
   @@map("memberships")
 }
@@ -124,12 +126,28 @@ model Branch {
   createdAt      DateTime     @default(now()) @map("created_at") @db.Timestamptz(3)
   updatedAt      DateTime     @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
 
-  organization   Organization    @relation(fields: [organizationId], references: [id], onDelete: Restrict)
+  organization   Organization       @relation(fields: [organizationId], references: [id], onDelete: Restrict)
   branchServices BranchService[]
+  members        MembershipBranch[]
 
   @@unique([organizationId, slug])
   @@unique([organizationId, id])
   @@map("branches")
+}
+
+// No rows for a membership means access to every branch.
+model MembershipBranch {
+  organizationId String   @map("organization_id") @db.Uuid
+  membershipId   String   @map("membership_id") @db.Uuid
+  branchId       String   @map("branch_id") @db.Uuid
+  createdAt      DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  membership Membership @relation(fields: [organizationId, membershipId], references: [organizationId, id], onDelete: Cascade)
+  branch     Branch     @relation(fields: [organizationId, branchId], references: [organizationId, id], onDelete: Restrict)
+
+  @@id([membershipId, branchId])
+  @@index([organizationId, branchId])
+  @@map("membership_branches")
 }
 
 model Service {
@@ -239,6 +257,7 @@ model StaffInvitation {
   invitedById    String           @map("invited_by_id") @db.Uuid
   email          String
   role           OrganizationRole
+  branchIds      String[]         @default([]) @map("branch_ids") @db.Uuid
   tokenHash      String           @unique @map("token_hash")
   expiresAt      DateTime         @map("expires_at") @db.Timestamptz(3)
   createdAt      DateTime         @default(now()) @map("created_at") @db.Timestamptz(3)

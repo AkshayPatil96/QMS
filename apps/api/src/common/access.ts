@@ -42,7 +42,12 @@ export const RequireOrganizationPermission = (
 export const RequirePlatformPermission = (permission: PlatformPermission) =>
   SetMetadata(PLATFORM_PERMISSION, permission);
 
-export type TenantContext = { organizationId: string; role: OrganizationRole };
+// branchIds null means every branch.
+export type TenantContext = {
+  organizationId: string;
+  role: OrganizationRole;
+  branchIds: string[] | null;
+};
 
 export type ApiRequest = Request & {
   requestId: string;

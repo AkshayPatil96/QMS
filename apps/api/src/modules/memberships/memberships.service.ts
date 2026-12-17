@@ -1,4 +1,5 @@
 import {
+  BadRequestException,
   ConflictException,
   ForbiddenException,
   Inject,
@@ -32,7 +33,68 @@ const memberSelect = {
       status: true,
     },
   },
+  branches: { select: { branchId: true } },
 } as const;
+
+function memberView<T extends { branches: { branchId: string }[] }>({
+  branches,
+  ...member
+}: T) {
+  return { ...member, branchIds: branches.map(({ branchId }) => branchId) };
+}
+
+// Owners always cover every branch, receptionists need at least one when
+// branches are given, and a member limited to some branches can only hand
+// out those branches.
+export async function checkBranchGrant(
+  tx: Prisma.TransactionClient,
+  actor: TenantContext,
+  role: OrganizationRole,
+  requested: string[] | undefined,
+) {
+  if (requested === undefined) {
+    if (actor.branchIds && role !== 'OWNER')
+      throw new BadRequestException('Choose the branches for this member');
+    return [];
+  }
+  const branchIds = [...new Set(requested.map((id) => id.toLowerCase()))];
+  if (role === 'OWNER') {
+    if (branchIds.length)
+      throw new BadRequestException('Owners always have every branch');
+    return [];
+  }
+  if (role === 'RECEPTIONIST' && !branchIds.length)
+    throw new BadRequestException('Choose at least one branch');
+  if (
+    actor.branchIds &&
+    (!branchIds.length ||
+      branchIds.some((id) => !actor.branchIds?.includes(id)))
+  )
+    throw new ForbiddenException();
+  const found = await tx.branch.count({
+    where: { organizationId: actor.organizationId, id: { in: branchIds } },
+  });
+  if (found !== branchIds.length)
+    throw new BadRequestException('Choose branches from this organization');
+  return branchIds;
+}
+
+export async function writeBranches(
+  tx: Prisma.TransactionClient,
+  organizationId: string,
+  membershipId: string,
+  branchIds: string[],
+) {
+  await tx.membershipBranch.deleteMany({ where: { membershipId } });
+  if (branchIds.length)
+    await tx.membershipBranch.createMany({
+      data: branchIds.map((branchId) => ({
+        organizationId,
+        membershipId,
+        branchId,
+      })),
+    });
+}
 
 export function requireRoleManagement(
   actor: OrganizationRole,
@@ -50,11 +112,11 @@ export function requireRoleManagement(
 export class MembershipsService {
   constructor(@Inject(PRISMA) private readonly prisma: DatabaseClient) {}
 
-  findActiveTenant(
+  async findActiveTenant(
     userId: string,
     organizationId: string,
   ): Promise<TenantContext | null> {
-    return this.prisma.membership.findFirst({
+    const membership = await this.prisma.membership.findFirst({
       where: {
         userId,
         organizationId,
@@ -62,8 +124,21 @@ export class MembershipsService {
         user: { status: 'ACTIVE' },
         organization: { status: 'ACTIVE' },
       },
-      select: { organizationId: true, role: true },
+      select: {
+        organizationId: true,
+        role: true,
+        branches: { select: { branchId: true } },
+      },
     });
+    if (!membership) return null;
+    const { branches, ...tenant } = membership;
+    return {
+      ...tenant,
+      branchIds:
+        tenant.role === 'OWNER' || !branches.length
+          ? null
+          : branches.map(({ branchId }) => branchId),
+    };
   }
 
   // Suspended organizations are listed too, so staff can see why access stopped.
@@ -112,29 +187,38 @@ export class MembershipsService {
       ],
       { isolationLevel: 'RepeatableRead' },
     );
-    return { items, total, page, limit };
+    return { items: items.map(memberView), total, page, limit };
   }
 
   async add(
     actorId: string,
-    { organizationId }: TenantContext,
-    { email, role }: AddMembershipDto,
+    tenant: TenantContext,
+    { email, role, branchIds }: AddMembershipDto,
   ) {
+    const { organizationId } = tenant;
     try {
       return await this.prisma.$transaction(
         async (tx) => {
           const actorRole = await this.lockManager(tx, organizationId, actorId);
           requireRoleManagement(actorRole, role);
+          const branches = await checkBranchGrant(tx, tenant, role, branchIds);
           const user = await tx.user.findUnique({
             where: { email, status: 'ACTIVE', passwordHash: { not: null } },
             select: { id: true },
           });
           if (!user)
             throw new NotFoundException('Active staff account not found');
-          const membership = await tx.membership.create({
+          const { id } = await tx.membership.create({
             data: { organizationId, userId: user.id, role },
-            select: memberSelect,
+            select: { id: true },
           });
+          await writeBranches(tx, organizationId, id, branches);
+          const membership = memberView(
+            await tx.membership.findUniqueOrThrow({
+              where: { id },
+              select: memberSelect,
+            }),
+          );
           await tx.auditLog.create({
             data: {
               organizationId,
@@ -142,7 +226,7 @@ export class MembershipsService {
               action: 'membership.created',
               entityType: 'Membership',
               entityId: membership.id,
-              metadata: { role },
+              metadata: { role, branchIds: branches },
             },
           });
           return membership;
@@ -160,7 +244,11 @@ export class MembershipsService {
     actorId: string,
     tenant: TenantContext,
     membershipId: string,
-    change: { role?: OrganizationRole; status?: RecordStatus },
+    change: {
+      role?: OrganizationRole;
+      status?: RecordStatus;
+      branchIds?: string[];
+    },
   ) {
     const { organizationId } = tenant;
     return this.prisma.$transaction(
@@ -174,14 +262,38 @@ export class MembershipsService {
             role: true,
             status: true,
             user: { select: { status: true } },
+            branches: { select: { branchId: true } },
           },
         });
         if (!member) throw new NotFoundException();
         const role = change.role ?? member.role;
         const status = change.status ?? member.status;
         requireRoleManagement(actorRole, member.role, role);
-        if (role === member.role && status === member.status)
-          return { id: member.id, organizationId, role, status };
+        const previousBranches = member.branches.map(
+          ({ branchId }) => branchId,
+        );
+        // Becoming an owner clears any branch limit.
+        const branchIds =
+          change.branchIds !== undefined || role === 'OWNER'
+            ? await checkBranchGrant(
+                tx,
+                tenant,
+                role,
+                role === 'OWNER' ? (change.branchIds ?? []) : change.branchIds,
+              )
+            : previousBranches;
+        // A limited member may not touch someone outside their branches.
+        if (
+          tenant.branchIds &&
+          (!previousBranches.length ||
+            previousBranches.some((id) => !tenant.branchIds?.includes(id)))
+        )
+          throw new ForbiddenException();
+        const sameBranches =
+          branchIds.length === previousBranches.length &&
+          branchIds.every((id) => previousBranches.includes(id));
+        if (role === member.role && status === member.status && sameBranches)
+          return { id: member.id, organizationId, role, status, branchIds };
 
         if (
           member.role === 'OWNER' &&
@@ -214,6 +326,8 @@ export class MembershipsService {
             status: true,
           },
         });
+        if (!sameBranches)
+          await writeBranches(tx, organizationId, membershipId, branchIds);
         await tx.auditLog.create({
           data: {
             organizationId,
@@ -226,10 +340,13 @@ export class MembershipsService {
               previousStatus: member.status,
               role,
               status,
+              ...(sameBranches
+                ? {}
+                : { previousBranchIds: previousBranches, branchIds }),
             },
           },
         });
-        return updated;
+        return { ...updated, branchIds };
       },
       { isolationLevel: 'ReadCommitted' },
     );

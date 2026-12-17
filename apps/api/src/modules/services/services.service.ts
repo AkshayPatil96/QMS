@@ -1,6 +1,7 @@
 import { Inject, Injectable, NotFoundException } from '@nestjs/common';
 import type { RecordStatus } from '@qms/database';
 import type { TenantContext } from '../../common/access.js';
+import { requireBranch } from '../../common/branch-scope.js';
 import type { ListNamedRecordsDto, ListRecordsDto } from '../../common/dto.js';
 import { hasPrismaCode } from '../../common/prisma-error.js';
 import {
@@ -94,10 +95,12 @@ export class ServicesService {
   }
 
   async listBranchServices(
-    { organizationId }: TenantContext,
+    tenant: TenantContext,
     branchId: string,
     { page, limit, status, sortOrder }: ListRecordsDto,
   ) {
+    const { organizationId } = tenant;
+    requireBranch(tenant, branchId, 'Branch not found');
     const where = { organizationId, branchId, status };
     const [branch, items, total] = await this.prisma.$transaction(
       [
@@ -122,11 +125,13 @@ export class ServicesService {
 
   setBranchService(
     actorUserId: string,
-    { organizationId }: TenantContext,
+    tenant: TenantContext,
     branchId: string,
     serviceId: string,
     status: RecordStatus,
   ) {
+    const { organizationId } = tenant;
+    requireBranch(tenant, branchId, 'Branch not found');
     const key = { organizationId, branchId, serviceId };
     return this.prisma.$transaction(async (tx) => {
       const branch = await tx.branch.findUnique({

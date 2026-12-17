@@ -1,10 +1,12 @@
 import {
   ConflictException,
+  ForbiddenException,
   Inject,
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
 import type { TenantContext } from '../../common/access.js';
+import { requireBranch } from '../../common/branch-scope.js';
 import type { ListNamedRecordsDto } from '../../common/dto.js';
 import { hasPrismaCode } from '../../common/prisma-error.js';
 import {
@@ -18,10 +20,14 @@ export class BranchesService {
   constructor(@Inject(PRISMA) private readonly prisma: DatabaseClient) {}
 
   async list(
-    { organizationId }: TenantContext,
+    { organizationId, branchIds }: TenantContext,
     { page, limit, status, sortBy, sortOrder }: ListNamedRecordsDto,
   ) {
-    const where = { organizationId, status };
+    const where = {
+      organizationId,
+      status,
+      id: branchIds ? { in: branchIds } : undefined,
+    };
     const [items, total] = await this.prisma.$transaction(
       [
         this.prisma.branch.findMany({
@@ -37,7 +43,9 @@ export class BranchesService {
     return { items, total, page, limit };
   }
 
-  async get({ organizationId }: TenantContext, id: string) {
+  async get(tenant: TenantContext, id: string) {
+    const { organizationId } = tenant;
+    requireBranch(tenant, id, 'Branch not found');
     const branch = await this.prisma.branch.findUnique({
       where: { organizationId_id: { organizationId, id } },
     });
@@ -47,9 +55,14 @@ export class BranchesService {
 
   async create(
     actorUserId: string,
-    { organizationId }: TenantContext,
+    { organizationId, branchIds }: TenantContext,
     input: CreateBranchDto,
   ) {
+    // A new branch would sit outside a limited member's own access.
+    if (branchIds)
+      throw new ForbiddenException(
+        'Only staff with access to all branches can add a branch',
+      );
     try {
       return await this.prisma.$transaction(async (tx) => {
         const organization = await tx.organization.findUnique({
@@ -86,10 +99,12 @@ export class BranchesService {
 
   async update(
     actorUserId: string,
-    { organizationId }: TenantContext,
+    tenant: TenantContext,
     id: string,
     input: UpdateBranchDto,
   ) {
+    const { organizationId } = tenant;
+    requireBranch(tenant, id, 'Branch not found');
     try {
       return await this.prisma.$transaction(async (tx) => {
         const branch = await tx.branch.update({

@@ -1,6 +1,7 @@
 import { Inject, Injectable, NotFoundException } from '@nestjs/common';
 import type { Prisma, RecordStatus } from '@qms/database';
 import type { TenantContext } from '../../common/access.js';
+import { branchWhere, requireBranch } from '../../common/branch-scope.js';
 import type { ListRecordsDto } from '../../common/dto.js';
 import { hasPrismaCode } from '../../common/prisma-error.js';
 import {
@@ -101,11 +102,17 @@ export class ProvidersService {
 
   async listAssignments(
     actorUserId: string,
-    { organizationId, role }: TenantContext,
+    tenant: TenantContext,
     providerId: string,
     { page, limit, status, sortOrder }: ListRecordsDto,
   ) {
-    const where = { organizationId, providerId, status };
+    const { organizationId, role } = tenant;
+    const where = {
+      organizationId,
+      providerId,
+      status,
+      ...branchWhere(tenant),
+    };
     const [provider, items, total] = await this.prisma.$transaction(
       [
         this.prisma.serviceProvider.findUnique({
@@ -131,7 +138,7 @@ export class ProvidersService {
 
   setAssignment(
     actorUserId: string,
-    { organizationId }: TenantContext,
+    tenant: TenantContext,
     {
       providerId,
       branchId,
@@ -139,6 +146,8 @@ export class ProvidersService {
     }: { providerId: string; branchId: string; serviceId: string },
     status: RecordStatus,
   ) {
+    const { organizationId } = tenant;
+    requireBranch(tenant, branchId, 'Branch-service combination not found');
     const key = { organizationId, providerId, branchId, serviceId };
     return this.prisma.$transaction(async (tx) => {
       const provider = await tx.serviceProvider.findUnique({

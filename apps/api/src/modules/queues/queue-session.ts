@@ -6,6 +6,7 @@ import {
 import type { Prisma } from '@qms/database';
 import type { OpeningSlot, QueueSession } from '@qms/types';
 import type { z } from 'zod';
+import { type BranchScope, requireBranch } from '../../common/branch-scope.js';
 import type { Schedule } from './opening-hours.js';
 
 export const activeTokenStatuses = ['CALLED', 'IN_SERVICE'] as const;
@@ -52,17 +53,20 @@ export async function requireActiveOffering(
 
 export async function lockSession(
   tx: Prisma.TransactionClient,
-  organizationId: string,
+  scope: BranchScope,
   sessionId: string,
 ) {
+  const { organizationId } = scope;
   const locked = await tx.$queryRaw<{ id: string }[]>`
     SELECT id FROM queue_sessions WHERE organization_id = ${organizationId}::uuid
       AND id = ${sessionId}::uuid FOR UPDATE
   `;
   if (!locked.length) throw new NotFoundException('Queue session not found');
-  return tx.queueSession.findUniqueOrThrow({
+  const session = await tx.queueSession.findUniqueOrThrow({
     where: { organizationId, id: sessionId },
   });
+  requireBranch(scope, session.branchId, 'Queue session not found');
+  return session;
 }
 
 export function serviceDateAt(time: Date, timeZone: string) {

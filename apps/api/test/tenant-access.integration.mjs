@@ -203,11 +203,13 @@ test('tenant routes enforce the signed identity and current membership, role, an
   assert.deepEqual(await alphaResponse.json(), {
     organizationId: alpha,
     role: 'ADMIN',
+    branchIds: null,
   });
   assert.equal(betaResponse.status, 201);
   assert.deepEqual(await betaResponse.json(), {
     organizationId: beta,
     role: 'RECEPTIONIST',
+    branchIds: null,
   });
 
   const headers = { Cookie: `${ACCESS_TOKEN_COOKIE}=${staffToken}` };

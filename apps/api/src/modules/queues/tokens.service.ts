@@ -11,6 +11,7 @@ import type { Prisma, RecordStatus } from '@qms/database';
 import type { QueueCallNextResult, QueueTokenDetail } from '@qms/types';
 import { queueMaxTokenCapacity } from '@qms/validation';
 import type { TenantContext } from '../../common/access.js';
+import { type BranchScope, branchWhere } from '../../common/branch-scope.js';
 import { hasPrismaCode } from '../../common/prisma-error.js';
 import {
   type DatabaseClient,
@@ -42,10 +43,11 @@ export class TokensService {
   constructor(@Inject(PRISMA) private readonly prisma: DatabaseClient) {}
 
   async list(
-    { organizationId }: TenantContext,
+    tenant: TenantContext,
     sessionId: string,
     query: ListQueueTokensDto,
   ) {
+    const { organizationId } = tenant;
     const { page, limit, status, providerId } = query;
     const sortOrder =
       query.sortOrder ?? (status === 'WAITING' ? 'asc' : 'desc');
@@ -57,7 +59,7 @@ export class TokensService {
     const [session, tokens, total] = await this.prisma.$transaction(
       [
         this.prisma.queueSession.findUnique({
-          where: { organizationId, id: sessionId },
+          where: { organizationId, id: sessionId, ...branchWhere(tenant) },
           select: { id: true },
         }),
         this.prisma.token.findMany({
@@ -76,14 +78,15 @@ export class TokensService {
   }
 
   async detail(
-    { organizationId }: TenantContext,
+    tenant: TenantContext,
     sessionId: string,
     id: string,
   ): Promise<QueueTokenDetail> {
     return this.prisma.$transaction(
       async (tx) => {
+        const { organizationId } = tenant;
         const token = await tx.token.findUnique({
-          where: { organizationId, sessionId, id },
+          where: { organizationId, sessionId, id, ...branchWhere(tenant) },
           select: tokenSelect,
         });
         if (!token)
@@ -117,25 +120,19 @@ export class TokensService {
 
   async issue(
     actorUserId: string,
-    { organizationId }: TenantContext,
+    tenant: TenantContext,
     sessionId: string,
     issuanceKey: string,
     input: IssueWalkInDto,
   ) {
     return tokenView(
-      await this.issueToken(
-        actorUserId,
-        organizationId,
-        sessionId,
-        issuanceKey,
-        input,
-      ),
+      await this.issueToken(actorUserId, tenant, sessionId, issuanceKey, input),
     );
   }
 
   issueToken(
     actorUserId: string | null,
-    organizationId: string,
+    scope: BranchScope,
     sessionId: string,
     issuanceKey: string,
     input: IssueWalkInDto,
@@ -152,6 +149,7 @@ export class TokensService {
       };
     },
   ) {
+    const { organizationId } = scope;
     const source = booking ? 'ONLINE_BOOKING' : 'WALK_IN';
     const entryChannel = booking?.entryChannel ?? null;
     const { customerName, customerPhone = null, checkIn = false } = input;
@@ -180,7 +178,7 @@ export class TokensService {
         allowPublicBooking,
         bookingCutoffMinutes,
         onlineBookingQuota,
-      } = await this.lockIntakeSession(tx, organizationId, sessionId);
+      } = await this.lockIntakeSession(tx, scope, sessionId);
       const prior = await tx.token.findUnique({
         where: {
           organizationId_sessionId_source_issuanceKey: {
@@ -311,16 +309,17 @@ export class TokensService {
 
   async callNext(
     actorUserId: string,
-    { organizationId }: TenantContext,
+    tenant: TenantContext,
     sessionId: string,
     input: CallNextDto,
   ): Promise<QueueCallNextResult> {
+    const { organizationId } = tenant;
     const providerId = input.providerId.toLowerCase();
     try {
       return await this.prisma.$transaction(async (tx) => {
         const { session, queueStatus } = await this.lockIntakeSession(
           tx,
-          organizationId,
+          tenant,
           sessionId,
         );
         if (input.revision !== session.revision)
@@ -385,11 +384,12 @@ export class TokensService {
 
   change(
     actorUserId: string | null,
-    { organizationId }: Pick<TenantContext, 'organizationId'>,
+    scope: BranchScope,
     sessionId: string,
     id: string,
     input: QueueTokenActionDto,
   ) {
+    const { organizationId } = scope;
     const { action, reason } = input;
     if ((action === 'ASSIGN') !== (input.providerId !== undefined)) {
       throw new BadRequestException(
@@ -406,7 +406,7 @@ export class TokensService {
     return this.prisma.$transaction(async (tx) => {
       if (actorUserId === null)
         await this.lockActiveOrganization(tx, organizationId);
-      const session = await lockSession(tx, organizationId, sessionId);
+      const session = await lockSession(tx, scope, sessionId);
       const key = { organizationId, sessionId, id };
       const prior = await tx.token.findUnique({
         where: key,
@@ -504,9 +504,10 @@ export class TokensService {
 
   private async lockIntakeSession(
     tx: Prisma.TransactionClient,
-    organizationId: string,
+    scope: BranchScope,
     sessionId: string,
   ) {
+    const { organizationId } = scope;
     const [queue] = await tx.$queryRaw<
       {
         status: RecordStatus;
@@ -524,7 +525,7 @@ export class TokensService {
       FOR SHARE OF q
     `;
     if (!queue) throw new NotFoundException('Queue session not found');
-    const session = await lockSession(tx, organizationId, sessionId);
+    const session = await lockSession(tx, scope, sessionId);
     return {
       session,
       queueStatus: queue.status,

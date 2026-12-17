@@ -15,6 +15,7 @@ import type {
   StaffInvitationResult,
   StaffInviteRole,
 } from '@qms/types';
+import type { TenantContext } from '../../common/access.js';
 import { hasPrismaCode } from '../../common/prisma-error.js';
 import type { Environment } from '../../config/environment.js';
 import {
@@ -24,8 +25,10 @@ import {
 import { requireStrongPassword } from '../../common/password-policy.js';
 import { hashPassword } from '../auth/password.js';
 import {
+  checkBranchGrant,
   MembershipsService,
   requireRoleManagement,
+  writeBranches,
 } from '../memberships/memberships.service.js';
 import { sendStaffInvitation } from './resend.js';
 
@@ -33,6 +36,7 @@ const inviteSelect = {
   id: true,
   email: true,
   role: true,
+  branchIds: true,
   expiresAt: true,
 } as const;
 const digest = (code: string) =>
@@ -75,10 +79,13 @@ export class StaffInvitationsService {
   }
 
   async issue(
-    organizationId: string,
+    tenant: TenantContext,
     actorId: string,
-    request: { email: string; role: StaffInviteRole } | { id: string },
+    request:
+      | { email: string; role: StaffInviteRole; branchIds?: string[] }
+      | { id: string },
   ): Promise<StaffInvitationResult> {
+    const { organizationId } = tenant;
     const delivery = this.emailSettings();
     const code = randomBytes(32).toString('base64url');
     const tokenHash = digest(code);
@@ -97,6 +104,14 @@ export class StaffInvitationsService {
             : request;
         const previous = 'id' in input;
         requireRoleManagement(actor, input.role);
+        // Invitations from before branch access have none; resending keeps
+        // them on every branch.
+        const branchIds = await checkBranchGrant(
+          tx,
+          tenant,
+          input.role,
+          previous && !input.branchIds.length ? undefined : input.branchIds,
+        );
         const user = await tx.user.findUnique({
           where: { email: input.email },
           select: { id: true, status: true, passwordHash: true },
@@ -121,6 +136,7 @@ export class StaffInvitationsService {
                 organizationId,
                 email: input.email,
                 role: input.role,
+                branchIds,
               },
               select: inviteSelect,
             });
@@ -253,9 +269,12 @@ export class StaffInvitationsService {
           userId = created.id;
         }
         await this.requireNewMembership(tx, organizationId, userId);
-        await tx.membership.create({
+        const { id: membershipId } = await tx.membership.create({
           data: { organizationId, userId, role: invite.role },
+          select: { id: true },
         });
+        // Branches never get deleted, so the invited ones still exist.
+        await writeBranches(tx, organizationId, membershipId, invite.branchIds);
         const consumed = await tx.staffInvitation.deleteMany({
           where: {
             id: invite.id,
