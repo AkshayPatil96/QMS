@@ -129,3 +129,29 @@ export const timeZoneOptions = [
   value,
   label: value.replaceAll('_', ' '),
 }));
+
+// Screens that still show example data stay hidden unless this is set, so a
+// client demo never lands on made-up numbers.
+export const showPreviews = process.env.NEXT_PUBLIC_SHOW_PREVIEWS === 'true';
+export const previewAdminSections = [
+  'users',
+  'usage',
+  'notifications',
+  'audit',
+  'health',
+  'settings',
+];
+export const previewResources = ['workspace', 'notifications', 'analytics'];
+export const previewSettingsTabs = ['branding', 'notifications'];
+
+// Spell the prefix so a TV reads "GC1-012" as "G C 1, 12" rather than a word.
+const spell = (text: string) => text.split('').join(' ');
+export function tokenAnnouncement(label: string, counter: string | null) {
+  const dash = label.lastIndexOf('-');
+  const tail = label.slice(dash + 1);
+  const spoken =
+    dash < 0
+      ? spell(label)
+      : `${spell(label.slice(0, dash))}, ${/^\d+$/.test(tail) ? Number(tail) : spell(tail)}`;
+  return `Token ${spoken}. Please go to ${counter ?? 'reception'}.`;
+}
