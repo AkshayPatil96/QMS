@@ -13,7 +13,13 @@ import {
   weeklyHoursSchema,
 } from '@qms/validation';
 import { CalendarX, Copy, Plus, Trash2, X } from 'lucide-react';
-import { useId, useState, type FormEvent } from 'react';
+import {
+  useEffect,
+  useId,
+  useState,
+  type FormEvent,
+  type RefObject,
+} from 'react';
 import { ErrorNotice, LoadingState } from '@/components/ui';
 import { api } from '@/lib/api';
 import {
@@ -141,12 +147,18 @@ export function WeeklyHoursEditor({
 const today = (timeZone: string) =>
   new Intl.DateTimeFormat('en-CA', { timeZone }).format(new Date());
 
+/** Saves a special day the user started but has not added yet. */
+export type SpecialDayDraft = () => Promise<boolean>;
+
 export function SpecialDays({
   organizationId,
   queue,
+  draftRef,
 }: {
   organizationId: string;
   queue: QueueSummary;
+  /** Lets Save queue also save an open special day form. */
+  draftRef: RefObject<SpecialDayDraft | null>;
 }) {
   const field = useId();
   const toast = useToast();
@@ -162,6 +174,7 @@ export function SpecialDays({
   const [slots, setSlots] = useState<OpeningSlot[]>([newSlot([])]);
   const [note, setNote] = useState('');
   const [applyToBranch, setApplyToBranch] = useState(false);
+  const [adding, setAdding] = useState(false);
   const [error, setError] = useState<string>();
   const save = useQueueMutation(organizationId, (body: object) =>
     api<QueueSpecialDay[]>(url, { method: 'POST', body }),
@@ -169,8 +182,7 @@ export function SpecialDays({
   const remove = useQueueMutation(organizationId, (id: string) =>
     api(`${url}/${id}`, { method: 'DELETE' }),
   );
-  const submit = (event: FormEvent) => {
-    event.preventDefault();
+  const saveDraft = async () => {
     const body = {
       from,
       to: to < from ? from : to,
@@ -180,13 +192,26 @@ export function SpecialDays({
     };
     const result = specialDaySchema.safeParse(body);
     setError(result.success ? undefined : result.error.issues[0]?.message);
-    if (!result.success) return;
-    save.mutate(body, {
-      onSuccess: () => {
-        toast(closed ? 'Closed days saved' : 'Special hours saved');
-        setNote('');
-      },
-    });
+    if (!result.success) return false;
+    try {
+      await save.mutateAsync(body);
+    } catch {
+      return false; // shown by the ErrorNotice below
+    }
+    toast(closed ? 'Closed days saved' : 'Special hours saved');
+    setNote('');
+    setAdding(false);
+    return true;
+  };
+  useEffect(() => {
+    draftRef.current = adding ? saveDraft : null;
+    return () => {
+      draftRef.current = null;
+    };
+  });
+  const submit = (event: FormEvent) => {
+    event.preventDefault();
+    void saveDraft();
   };
   return (
     <section className="stack-small" aria-labelledby={`${field}-title`}>
@@ -195,82 +220,114 @@ export function SpecialDays({
         Holidays, leave or different hours on a date. They replace the weekly
         hours for those days.
       </p>
-      <form className="stack-small" noValidate onSubmit={submit}>
-        <fieldset disabled={save.isPending} className="stack-small">
-          <div className="row wrap special-day-dates">
-            <label className="field">
-              <span>From</span>
-              <input
-                type="date"
-                className="input"
-                min={first}
-                value={from}
-                onChange={(event) => setFrom(event.target.value)}
-              />
-            </label>
-            <label className="field">
-              <span>To</span>
-              <input
-                type="date"
-                className="input"
-                min={from}
-                value={to < from ? from : to}
-                onChange={(event) => setTo(event.target.value)}
-              />
-            </label>
-          </div>
-          <div className="row wrap" role="radiogroup" aria-label="Hours">
-            <label className="row">
-              <input
-                type="radio"
-                name={`${field}-mode`}
-                checked={closed}
-                onChange={() => setClosed(true)}
-              />
-              Closed
-            </label>
-            <label className="row">
-              <input
-                type="radio"
-                name={`${field}-mode`}
-                checked={!closed}
-                onChange={() => setClosed(false)}
-              />
-              Different hours
-            </label>
-          </div>
-          {!closed && (
-            <SlotList label="Special day" slots={slots} onChange={setSlots} />
-          )}
-          <label className="field">
-            <span>Note for customers (optional)</span>
-            <input
-              className="input"
-              maxLength={120}
-              placeholder="Doctor on leave"
-              value={note}
-              onChange={(event) => setNote(event.target.value)}
-            />
-          </label>
-          <label className="switch">
-            <input
-              type="checkbox"
-              role="switch"
-              checked={applyToBranch}
-              onChange={(event) => setApplyToBranch(event.target.checked)}
-            />{' '}
-            Apply to every queue at {queue.branch.name}
-          </label>
-        </fieldset>
-        {error && <p className="small field-error">{error}</p>}
-        {save.error && <ErrorNotice error={save.error} />}
+      {!adding ? (
         <div>
-          <button className="btn" type="submit" disabled={save.isPending}>
-            <CalendarX aria-hidden="true" />
-            {save.isPending ? 'Saving…' : 'Add special day'}
+          <button
+            className="btn"
+            type="button"
+            onClick={() => {
+              setFrom(first);
+              setTo(first);
+              setAdding(true);
+            }}
+          >
+            <Plus aria-hidden="true" /> Add special day
           </button>
         </div>
-      </form>
+      ) : (
+        <form
+          className="stack-small special-day-form"
+          noValidate
+          onSubmit={submit}
+        >
+          <fieldset disabled={save.isPending} className="stack-small">
+            <div className="row wrap special-day-dates">
+              <label className="field">
+                <span>From</span>
+                <input
+                  type="date"
+                  className="input"
+                  min={first}
+                  value={from}
+                  onChange={(event) => setFrom(event.target.value)}
+                />
+              </label>
+              <label className="field">
+                <span>To</span>
+                <input
+                  type="date"
+                  className="input"
+                  min={from}
+                  value={to < from ? from : to}
+                  onChange={(event) => setTo(event.target.value)}
+                />
+              </label>
+            </div>
+            <div className="row wrap" role="radiogroup" aria-label="Hours">
+              <label className="row">
+                <input
+                  type="radio"
+                  name={`${field}-mode`}
+                  checked={closed}
+                  onChange={() => setClosed(true)}
+                />
+                Closed
+              </label>
+              <label className="row">
+                <input
+                  type="radio"
+                  name={`${field}-mode`}
+                  checked={!closed}
+                  onChange={() => setClosed(false)}
+                />
+                Different hours
+              </label>
+            </div>
+            {!closed && (
+              <SlotList label="Special day" slots={slots} onChange={setSlots} />
+            )}
+            <label className="field">
+              <span>Note for customers (optional)</span>
+              <input
+                className="input"
+                maxLength={120}
+                placeholder="Doctor on leave"
+                value={note}
+                onChange={(event) => setNote(event.target.value)}
+              />
+            </label>
+            <label className="switch">
+              <input
+                type="checkbox"
+                role="switch"
+                checked={applyToBranch}
+                onChange={(event) => setApplyToBranch(event.target.checked)}
+              />{' '}
+              Apply to every queue at {queue.branch.name}
+            </label>
+          </fieldset>
+          {error && <p className="small field-error">{error}</p>}
+          {save.error && <ErrorNotice error={save.error} />}
+          <div className="row wrap">
+            <button className="btn" type="submit" disabled={save.isPending}>
+              <CalendarX aria-hidden="true" />
+              {save.isPending ? 'Saving…' : 'Save special day'}
+            </button>
+            <button
+              className="btn btn-ghost"
+              type="button"
+              disabled={save.isPending}
+              onClick={() => {
+                setAdding(false);
+                setError(undefined);
+                save.reset();
+              }}
+            >
+              Cancel
+            </button>
+          </div>
+        </form>
+      )}
       {remove.error && <ErrorNotice error={remove.error} />}
       {days.isPending ? (
         <LoadingState label="Loading special days…" />

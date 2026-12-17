@@ -238,17 +238,30 @@ svg {
   white-space: nowrap;
   pointer-events: none;
   opacity: 0;
-  transform: translateX(-50%);
+  /* Scaled to nothing while hidden, so it never widens a scroll area. */
+  transform: translateX(-50%) scale(0);
   transition: opacity 120ms;
 }
 @media (hover: hover) {
   .btn-icon[aria-label]:hover::after {
     opacity: 1;
+    transform: translateX(-50%);
     transition-delay: 300ms;
   }
 }
 .btn-icon[aria-label]:focus-visible::after {
   opacity: 1;
+  transform: translateX(-50%);
+}
+/* A header button sits at the right edge, so its tip opens to the left. */
+.card-header .btn-icon[aria-label]::after {
+  right: 0;
+  left: auto;
+  transform: scale(0);
+}
+.card-header .btn-icon[aria-label]:hover::after,
+.card-header .btn-icon[aria-label]:focus-visible::after {
+  transform: none;
 }
 /* Table rows open upward and to the left so the scroll area never clips them. */
 .data-table .btn-icon[aria-label]::after {

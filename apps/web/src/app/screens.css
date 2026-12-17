@@ -580,6 +580,10 @@
 .hours-slot .input {
   width: 8.25rem;
 }
+/* Weekly hours need two time inputs a row, wider than the default drawer. */
+.dialog-drawer:has(.queue-settings-form) {
+  width: min(100%, 600px);
+}
 .queue-schedule-extras {
   margin-top: 20px;
   padding-top: 16px;

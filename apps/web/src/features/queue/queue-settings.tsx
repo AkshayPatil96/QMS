@@ -6,7 +6,7 @@ import type { Branch, BranchService, Queue, QueueSummary } from '@qms/types';
 import { queueConfigurationFormSchema } from '@qms/validation';
 import { ListOrdered, Plus } from 'lucide-react';
 import Link from 'next/link';
-import { useId, useState } from 'react';
+import { useId, useRef, useState } from 'react';
 import { useForm, useWatch } from 'react-hook-form';
 import type { z } from 'zod';
 import { Dialog } from '@/components/dialog';
@@ -27,6 +27,7 @@ import {
   closedWeek,
   CopySchedule,
   SpecialDays,
+  type SpecialDayDraft,
   WeeklyHoursEditor,
   weeklyHoursError,
 } from './opening-hours';
@@ -223,6 +224,7 @@ function QueueForm({
   const [serviceId, setServiceId] = useState('');
   const [hours, setHours] = useState(queue?.weeklyHours ?? closedWeek);
   const [hoursError, setHoursError] = useState<string>();
+  const specialDayDraft = useRef<SpecialDayDraft | null>(null);
   const base = queueApi(organizationId);
   const branches = useQuery({
     queryKey: ['data', base, 'queue-branches'],
@@ -311,21 +313,25 @@ function QueueForm({
       }}
     >
       <form
-        className="stack"
+        className="stack queue-settings-form"
         noValidate
-        onSubmit={handleSubmit((values) => {
-          const problem = values.autoSchedule
-            ? weeklyHoursError(hours)
-            : undefined;
-          setHoursError(problem);
-          if (problem) return;
-          mutation.mutate(values, {
-            onSuccess: () => {
-              toast(queue ? 'Queue settings saved' : 'Queue created');
-              onClose();
-            },
-          });
-        })}
+        onSubmit={(event) =>
+          void handleSubmit((values) => {
+            const problem = values.autoSchedule
+              ? weeklyHoursError(hours)
+              : undefined;
+            setHoursError(problem);
+            if (problem) return;
+            mutation.mutate(values, {
+              onSuccess: async () => {
+                toast(queue ? 'Queue settings saved' : 'Queue created');
+                // Keep the drawer open if the open special day could not be saved.
+                const pending = specialDayDraft.current;
+                if (!pending || (await pending())) onClose();
+              },
+            });
+          })(event)
+        }
       >
         <fieldset disabled={mutation.isPending} className="stack queue-fields">
           {!queue && (
@@ -539,7 +545,11 @@ function QueueForm({
       </form>
       {queue?.autoSchedule && (
         <div className="stack queue-schedule-extras">
-          <SpecialDays organizationId={organizationId} queue={queue} />
+          <SpecialDays
+            organizationId={organizationId}
+            queue={queue}
+            draftRef={specialDayDraft}
+          />
           <CopySchedule
             organizationId={organizationId}
             queue={queue}
