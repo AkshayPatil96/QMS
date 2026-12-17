@@ -129,3 +129,17 @@ export const timeZoneOptions = [
   value,
   label: value.replaceAll('_', ' '),
 }));
+
+// Screens that still show example data stay hidden unless this is set, so a
+// client demo never lands on made-up numbers.
+export const showPreviews = process.env.NEXT_PUBLIC_SHOW_PREVIEWS === 'true';
+export const previewAdminSections = [
+  'users',
+  'usage',
+  'notifications',
+  'audit',
+  'health',
+  'settings',
+];
+export const previewResources = ['workspace', 'notifications', 'analytics'];
+export const previewSettingsTabs = ['branding', 'notifications'];

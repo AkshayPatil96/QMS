@@ -1,4 +1,5 @@
 import { notFound } from 'next/navigation';
+import { previewResources, showPreviews } from '@/lib/presentation';
 import {
   BranchesScreen,
   ProvidersScreen,
@@ -67,7 +68,11 @@ export default async function ResourcePage({
   searchParams: Promise<{ queue?: string | string[] }>;
 }) {
   const { resource } = await params;
-  if (!Object.hasOwn(screens, resource)) notFound();
+  if (
+    !Object.hasOwn(screens, resource) ||
+    (!showPreviews && previewResources.includes(resource))
+  )
+    notFound();
   const Screen = screens[resource as keyof typeof screens];
   if (
     resource === 'queue' ||
