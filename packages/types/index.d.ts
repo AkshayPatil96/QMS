@@ -36,6 +36,7 @@ export type Organization = {
   timezone: string;
   status: Status;
   logoUrl: string | null;
+  brandColor: string | null;
   createdAt: string;
 };
 export type SessionMembership = {
@@ -149,6 +150,7 @@ export type PublicBookingListing = {
     name: string;
     slug: string;
     logoUrl: string | null;
+    brandColor: string | null;
     settings: {
       customerLabel: string;
       serviceLabel: string;
@@ -194,7 +196,11 @@ export type PublicTrackingSnapshot = {
   branch: PublicBookingListing['offerings'][number]['branch'];
   service: { id: string; name: string };
   providerLabel: string | null;
-  organization: { name: string; logoUrl: string | null };
+  organization: {
+    name: string;
+    logoUrl: string | null;
+    brandColor: string | null;
+  };
 };
 export type PublicDisplaySnapshot = {
   organizationName: string;
