@@ -798,6 +798,32 @@ test('tenant management applies permissions and scopes records to the active org
       assert.equal(replay.status, 201);
       assert.equal((await replay.json()).id, first.id);
 
+      const ending = await open(await makeQueue('Z'));
+      const skipped = await (
+        await issue(ending, { customerName: 'Skipped Guest', checkIn: true })
+      ).json();
+      const serving = await (
+        await issue(ending, { customerName: 'Serving Guest', checkIn: true })
+      ).json();
+      const waiting = await (
+        await issue(ending, { customerName: 'Waiting Guest' })
+      ).json();
+      await call(ending, (await snapshot(ending)).revision);
+      await tokenAction(ending, skipped.id, 'SKIP');
+      await call(ending, (await snapshot(ending)).revision);
+      await tokenAction(ending, serving.id, 'START');
+      await sessionAction(ending, 'CLOSE', 409);
+      await sessionAction(ending, 'END_DAY');
+      const ended = await snapshot(ending);
+      assert.equal(ended.status, 'CLOSED');
+      assert.equal(ended.counts.NO_SHOW, 1);
+      assert.equal(ended.counts.COMPLETED, 1);
+      assert.equal(ended.counts.CANCELLED, 1);
+      const cancelled = await detail(ending, waiting.id);
+      assert.equal(cancelled.status, 'CANCELLED');
+      assert.equal(cancelled.events.at(-1).reason, 'DAY_ENDED');
+      await sessionAction(ending, 'END_DAY', 409);
+
       const nextSession = await open(queueId);
       const otherSession = await open(await makeQueue('X'));
       await expectStatus(
