@@ -1,21 +1,36 @@
 import {
+  BadRequestException,
   ConflictException,
   Inject,
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
 import type { Prisma } from '@qms/database';
-import type { QueueSessionAction, QueueSessionSnapshot } from '@qms/types';
+import type {
+  OpeningSlot,
+  QueueSessionAction,
+  QueueSessionSnapshot,
+  QueueSpecialDay,
+} from '@qms/types';
+import { specialDaySchema, weeklyHoursSchema } from '@qms/validation';
 import type { TenantContext } from '../../common/access.js';
 import { hasPrismaCode } from '../../common/prisma-error.js';
 import {
   type DatabaseClient,
   PRISMA,
 } from '../../infrastructure/infrastructure.module.js';
+import {
+  addDays,
+  localDate,
+  nextOpening,
+  slotFor,
+  type Slot,
+} from './opening-hours.js';
 import type {
   CreateQueueDto,
   ListQueuesDto,
   ListQueueSessionsDto,
+  QueueSpecialDaysDto,
   UpdateQueueDto,
 } from './queue.dto.js';
 import {
@@ -23,10 +38,41 @@ import {
   endDayOutcome,
   lockSession,
   requireActiveOffering,
+  schedulesFor,
   serviceDateAt,
   sessionView,
   unresolvedTokenStatuses,
+  validOrBadRequest,
 } from './queue-session.js';
+
+type Tenant = Pick<TenantContext, 'organizationId'>;
+
+function scheduleInput({ weeklyHours }: { weeklyHours?: unknown }) {
+  return weeklyHours === undefined
+    ? {}
+    : {
+        weeklyHours: validOrBadRequest(
+          weeklyHoursSchema,
+          weeklyHours,
+        ) as Prisma.InputJsonValue,
+      };
+}
+
+function specialDayView(day: {
+  id: string;
+  queueId: string;
+  date: Date;
+  slots: Prisma.JsonValue;
+  note: string | null;
+}): QueueSpecialDay {
+  return {
+    id: day.id,
+    queueId: day.queueId,
+    date: day.date.toISOString().slice(0, 10),
+    slots: day.slots as OpeningSlot[],
+    note: day.note,
+  };
+}
 
 @Injectable()
 export class QueuesService {
@@ -64,6 +110,7 @@ export class QueuesService {
               select: {
                 id: true,
                 status: true,
+                scheduledEnd: true,
                 _count: {
                   select: { tokens: { where: { status: 'WAITING' } } },
                 },
@@ -75,21 +122,39 @@ export class QueuesService {
       ],
       { isolationLevel: 'RepeatableRead' },
     );
-    return {
-      items: items.map(({ branchService, sessions: [session], ...queue }) => ({
-        ...queue,
-        branch: branchService.branch,
-        service: branchService.service,
-        offeringStatus: branchService.status,
-        activeSession:
-          session && session.status !== 'CLOSED'
-            ? {
-                id: session.id,
-                status: session.status,
-                waiting: session._count.tokens,
-              }
-            : null,
+    const scheduled = items.filter(({ autoSchedule }) => autoSchedule);
+    const schedules = await schedulesFor(
+      this.prisma,
+      [organizationId],
+      scheduled.map(({ id, weeklyHours, branchService }) => ({
+        id,
+        weeklyHours,
+        timezone: branchService.branch.timezone,
       })),
+    );
+    const now = new Date();
+    return {
+      items: items.map(({ branchService, sessions: [session], ...queue }) => {
+        const schedule = schedules.get(queue.id);
+        return {
+          ...queue,
+          branch: branchService.branch,
+          service: branchService.service,
+          offeringStatus: branchService.status,
+          activeSession:
+            session && session.status !== 'CLOSED'
+              ? {
+                  id: session.id,
+                  status: session.status,
+                  waiting: session._count.tokens,
+                  scheduledEnd: session.scheduledEnd?.toISOString() ?? null,
+                }
+              : null,
+          opensAt: schedule
+            ? (nextOpening(now, schedule)?.toISOString() ?? null)
+            : null,
+        };
+      }),
       total,
       page,
       limit,
@@ -109,7 +174,7 @@ export class QueuesService {
     { organizationId }: TenantContext,
     input: CreateQueueDto,
   ) {
-    const data = { ...input, organizationId };
+    const data = { ...input, ...scheduleInput(input), organizationId };
     try {
       return await this.prisma.$transaction(async (tx) => {
         await requireActiveOffering(tx, data);
@@ -142,7 +207,7 @@ export class QueuesService {
       return await this.prisma.$transaction(async (tx) => {
         const queue = await tx.queue.update({
           where: { id, organizationId },
-          data: input,
+          data: { ...input, ...scheduleInput(input) },
         });
         if (input.status === 'ACTIVE') await requireActiveOffering(tx, queue);
         await tx.auditLog.create({
@@ -195,10 +260,13 @@ export class QueuesService {
     return { items: sessions.map(sessionView), total, page, limit };
   }
 
+  // The scheduler passes the slot it is opening; a manual opening joins the
+  // running or next slot today, unless that slot already had its session.
   async openSession(
-    actorUserId: string,
-    { organizationId }: TenantContext,
+    actorUserId: string | null,
+    { organizationId }: Tenant,
     queueId: string,
+    slot?: Slot,
   ) {
     try {
       return await this.prisma.$transaction(async (tx) => {
@@ -214,6 +282,11 @@ export class QueuesService {
         const { timezone } = await requireActiveOffering(tx, queue);
         const openedAt = new Date();
         const serviceDate = serviceDateAt(openedAt, timezone);
+        const scheduledSlot =
+          slot ??
+          (queue.autoSchedule
+            ? await this.unopenedSlot(tx, queue, timezone, openedAt)
+            : undefined);
         const { _max } = await tx.queueSession.aggregate({
           where: { organizationId, queueId, serviceDate },
           _max: { ordinal: true },
@@ -233,6 +306,8 @@ export class QueuesService {
             maxTokens,
             requiresCheckIn,
             openedAt,
+            scheduledStart: scheduledSlot?.start,
+            scheduledEnd: scheduledSlot?.end,
           },
         });
         await tx.auditLog.create({
@@ -242,6 +317,9 @@ export class QueuesService {
             action: 'queue_session.opened',
             entityType: 'QueueSession',
             entityId: session.id,
+            metadata: scheduledSlot
+              ? { scheduledEnd: scheduledSlot.end.toISOString() }
+              : undefined,
           },
         });
         return sessionView(session);
@@ -254,8 +332,8 @@ export class QueuesService {
   }
 
   changeSession(
-    actorUserId: string,
-    { organizationId }: TenantContext,
+    actorUserId: string | null,
+    { organizationId }: Tenant,
     id: string,
     action: QueueSessionAction,
   ) {
@@ -293,6 +371,7 @@ export class QueuesService {
             data: {
               organizationId,
               actorUserId,
+              actorType: actorUserId ? 'STAFF' : 'SYSTEM',
               tokenId: token.id,
               action: nextStatus,
               previousStatus: token.status,
@@ -346,6 +425,193 @@ export class QueuesService {
         },
       });
       return sessionView(updated);
+    });
+  }
+
+  private async unopenedSlot(
+    tx: Prisma.TransactionClient,
+    queue: {
+      id: string;
+      organizationId: string;
+      weeklyHours: Prisma.JsonValue;
+    },
+    timezone: string,
+    now: Date,
+  ) {
+    const schedule = (
+      await schedulesFor(
+        tx,
+        [queue.organizationId],
+        [{ ...queue, timezone }],
+        now,
+      )
+    ).get(queue.id);
+    const slot = schedule && slotFor(now, schedule);
+    if (!slot) return undefined;
+    const used = await tx.queueSession.findFirst({
+      where: {
+        organizationId: queue.organizationId,
+        queueId: queue.id,
+        scheduledStart: slot.start,
+      },
+      select: { id: true },
+    });
+    return used ? undefined : slot;
+  }
+
+  private async queueWithTimezone(organizationId: string, id: string) {
+    const queue = await this.prisma.queue.findUnique({
+      where: { organizationId, id },
+      select: {
+        id: true,
+        branchId: true,
+        autoSchedule: true,
+        weeklyHours: true,
+        onlineBookingCutoffMinutes: true,
+        branchService: { select: { branch: { select: { timezone: true } } } },
+      },
+    });
+    if (!queue) throw new NotFoundException('Queue not found');
+    return { ...queue, timezone: queue.branchService.branch.timezone };
+  }
+
+  async listSpecialDays({ organizationId }: TenantContext, queueId: string) {
+    const { timezone } = await this.queueWithTimezone(organizationId, queueId);
+    const days = await this.prisma.queueSpecialDay.findMany({
+      where: {
+        organizationId,
+        queueId,
+        date: { gte: serviceDateAt(new Date(), timezone) },
+      },
+      orderBy: { date: 'asc' },
+      take: 200,
+    });
+    return days.map(specialDayView);
+  }
+
+  async setSpecialDays(
+    actorUserId: string,
+    context: TenantContext,
+    queueId: string,
+    input: QueueSpecialDaysDto,
+  ) {
+    const { organizationId } = context;
+    const { from, to, slots, note, applyToBranch } = validOrBadRequest(
+      specialDaySchema,
+      input,
+    );
+    const queue = await this.queueWithTimezone(organizationId, queueId);
+    if (to < localDate(new Date(), queue.timezone))
+      throw new BadRequestException('Choose today or a later date');
+    const targets = applyToBranch
+      ? await this.prisma.queue.findMany({
+          where: { organizationId, branchId: queue.branchId },
+          select: { id: true },
+        })
+      : [{ id: queueId }];
+    const dates: string[] = [];
+    for (let date = from; date <= to; date = addDays(date, 1)) dates.push(date);
+    await this.prisma.$transaction(async (tx) => {
+      for (const target of targets)
+        for (const date of dates) {
+          const day = new Date(`${date}T00:00:00Z`);
+          const values = {
+            slots: slots as Prisma.InputJsonValue,
+            note: note || null,
+          };
+          await tx.queueSpecialDay.upsert({
+            where: {
+              organizationId_queueId_date: {
+                organizationId,
+                queueId: target.id,
+                date: day,
+              },
+            },
+            create: {
+              organizationId,
+              queueId: target.id,
+              date: day,
+              ...values,
+            },
+            update: values,
+          });
+        }
+      await tx.auditLog.create({
+        data: {
+          organizationId,
+          actorUserId,
+          action: 'queue.special_days_set',
+          entityType: 'Queue',
+          entityId: queueId,
+          metadata: {
+            from,
+            to,
+            closed: slots.length === 0,
+            queues: targets.length,
+          },
+        },
+      });
+    });
+    return this.listSpecialDays(context, queueId);
+  }
+
+  async removeSpecialDay(
+    actorUserId: string,
+    { organizationId }: TenantContext,
+    queueId: string,
+    id: string,
+  ) {
+    return this.prisma.$transaction(async (tx) => {
+      const { count } = await tx.queueSpecialDay.deleteMany({
+        where: { organizationId, queueId, id },
+      });
+      if (!count) throw new NotFoundException('Special day not found');
+      await tx.auditLog.create({
+        data: {
+          organizationId,
+          actorUserId,
+          action: 'queue.special_day_removed',
+          entityType: 'Queue',
+          entityId: queueId,
+        },
+      });
+    });
+  }
+
+  // Copies the whole schedule, including automatic open and close, to other
+  // queues in the same branch, since they share the branch time zone.
+  async copySchedule(
+    actorUserId: string,
+    { organizationId }: TenantContext,
+    queueId: string,
+    queueIds: string[],
+  ) {
+    const source = await this.queueWithTimezone(organizationId, queueId);
+    const ids = [...new Set(queueIds.map((id) => id.toLowerCase()))].filter(
+      (id) => id !== source.id,
+    );
+    return this.prisma.$transaction(async (tx) => {
+      const { count } = await tx.queue.updateMany({
+        where: { organizationId, branchId: source.branchId, id: { in: ids } },
+        data: {
+          autoSchedule: source.autoSchedule,
+          weeklyHours: source.weeklyHours as Prisma.InputJsonValue,
+          onlineBookingCutoffMinutes: source.onlineBookingCutoffMinutes,
+        },
+      });
+      if (count !== ids.length)
+        throw new NotFoundException('Choose queues from the same branch');
+      await tx.auditLog.create({
+        data: {
+          organizationId,
+          actorUserId,
+          action: 'queue.schedule_copied',
+          entityType: 'Queue',
+          entityId: queueId,
+          metadata: { queueIds: ids },
+        },
+      });
+      return { updated: count };
     });
   }
 

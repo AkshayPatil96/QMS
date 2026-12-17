@@ -1,6 +1,9 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import {
+  clockLabel,
+  hoursSummary,
+  openingLabel,
   plural,
   termsFrom,
   tokenAnnouncement,
@@ -48,5 +51,37 @@ test('reads token labels aloud letter by letter with a plain number', () => {
   assert.equal(
     tokenAnnouncement('A7', null),
     'Token A 7. Please go to reception.',
+  );
+});
+
+test('opening hours read Monday first with matching days grouped', () => {
+  const morning = [{ open: '09:00', close: '13:00' }];
+  const split = [...morning, { open: '17:00', close: '20:30' }];
+  assert.equal(clockLabel('00:05'), '12:05 AM');
+  assert.equal(clockLabel('12:00'), '12:00 PM');
+  assert.deepEqual(
+    hoursSummary([[], split, split, split, split, split, morning]),
+    [
+      { days: 'Mon–Fri', hours: '9:00 AM–1:00 PM, 5:00 PM–8:30 PM' },
+      { days: 'Sat', hours: '9:00 AM–1:00 PM' },
+      { days: 'Sun', hours: 'Closed' },
+    ],
+  );
+});
+
+test('the next opening reads as today, tomorrow or a date', () => {
+  const now = new Date('2026-12-21T06:00:00Z');
+  const zone = 'Asia/Kolkata';
+  assert.equal(
+    openingLabel('2026-12-21T11:30:00Z', zone, now),
+    'today at 5:00 PM',
+  );
+  assert.equal(
+    openingLabel('2026-12-22T03:30:00Z', zone, now),
+    'tomorrow at 9:00 AM',
+  );
+  assert.match(
+    openingLabel('2026-12-24T03:30:00Z', zone, now),
+    /^Thu, 24 Dec at 9:00 AM$/,
   );
 });

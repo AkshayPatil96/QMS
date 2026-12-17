@@ -130,8 +130,22 @@ export type OrganizationDetail = Organization & {
   memberships: { id: string; user: Membership['user'] }[];
 };
 
+/** Times are HH:MM in the branch time zone. */
+export type OpeningSlot = { open: string; close: string };
+/** Seven days, Sunday first. A day with no slots is closed. */
+export type WeeklyHours = OpeningSlot[][];
+export type QueueSpecialDay = {
+  id: string;
+  queueId: string;
+  date: string;
+  slots: OpeningSlot[];
+  note: string | null;
+};
 export type Queue = {
   allowPublicBooking: boolean;
+  autoSchedule: boolean;
+  weeklyHours: WeeklyHours;
+  onlineBookingCutoffMinutes: number;
   id: string;
   organizationId: string;
   branchId: string;
@@ -175,6 +189,12 @@ export type PublicBookingListing = {
     service: { id: string; name: string };
     availability: QueueSessionStatus | 'FULL' | 'UNAVAILABLE';
     sessionId: string | null;
+    /** Present when the queue opens on a schedule. */
+    schedule: {
+      weeklyHours: WeeklyHours;
+      opensAt: string | null;
+      todayNote: string | null;
+    } | null;
     providers: { id: string; displayName: string }[];
   }[];
 };
@@ -224,7 +244,10 @@ export type QueueSummary = Queue & {
     id: string;
     status: Exclude<QueueSessionStatus, 'CLOSED'>;
     waiting: number;
+    scheduledEnd: string | null;
   } | null;
+  /** Next scheduled opening, when the queue opens on a schedule. */
+  opensAt: string | null;
 };
 export type QueueSessionAction = 'PAUSE' | 'RESUME' | 'CLOSE' | 'END_DAY';
 export type QueueSession = {
@@ -243,6 +266,8 @@ export type QueueSession = {
   revision: number;
   openedAt: string;
   closedAt: string | null;
+  scheduledStart: string | null;
+  scheduledEnd: string | null;
 };
 export type QueueTokenStatus =
   | 'WAITING'
@@ -285,7 +310,7 @@ export type QueueToken = {
 export type QueueTokenEvent = {
   id: string;
   actorUserId: string | null;
-  actorType: 'STAFF' | 'CUSTOMER';
+  actorType: 'STAFF' | 'CUSTOMER' | 'SYSTEM';
   action:
     | 'ISSUED'
     | 'CHECKED_IN'

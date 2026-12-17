@@ -1,5 +1,6 @@
 import { ConflictException, NotFoundException } from '@nestjs/common';
 import type { Prisma } from '@qms/database';
+import { bookingClosesAt } from './opening-hours.js';
 import { serviceDateAt } from './queue-session.js';
 import type {
   QueueToken,
@@ -128,6 +129,7 @@ export async function requireBookableSession(
     serviceId,
     serviceDate,
     timezone,
+    scheduledEnd,
   }: {
     id: string;
     organizationId: string;
@@ -135,13 +137,20 @@ export async function requireBookableSession(
     serviceId: string;
     serviceDate: Date;
     timezone: string;
+    scheduledEnd: Date | null;
   },
   customerPhone: string | null,
+  cutoffMinutes: number,
 ) {
   // Sessions don't auto-close at midnight; an earlier day's session must not take new online bookings.
   if (isPastServiceDate(serviceDate, timezone))
     throw new ConflictException(
       'Today’s session hasn’t opened yet. Please try again later.',
+    );
+  const closesAt = bookingClosesAt(scheduledEnd, cutoffMinutes);
+  if (closesAt && closesAt <= new Date())
+    throw new ConflictException(
+      'Online booking has closed for this session. Please check the opening hours.',
     );
   const providers = await tx.providerAssignment.count({
     where: {

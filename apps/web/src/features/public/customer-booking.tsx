@@ -14,6 +14,7 @@ import { useForm } from 'react-hook-form';
 import type { z } from 'zod';
 import { ErrorNotice, ErrorState, LoadingState } from '@/components/ui';
 import { ApiError, publicApi } from '@/lib/api';
+import { hoursSummary, openingLabel } from '@/lib/presentation';
 import {
   CustomerShell,
   LinkField,
@@ -285,6 +286,37 @@ export function CustomerBooking({
                           .filter(Boolean)
                           .join(', ')}
                       </p>
+                    )}
+                    {offering.schedule && (
+                      <>
+                        {offering.schedule.todayNote && (
+                          <p className="strong">
+                            {offering.schedule.todayNote}
+                          </p>
+                        )}
+                        {!intake && offering.schedule.opensAt && (
+                          <p className="strong">
+                            Opens{' '}
+                            {openingLabel(
+                              offering.schedule.opensAt,
+                              offering.branch.timezone,
+                            )}
+                          </p>
+                        )}
+                        <ul
+                          className="hours-summary small muted"
+                          aria-label="Opening hours"
+                        >
+                          {hoursSummary(offering.schedule.weeklyHours).map(
+                            (row) => (
+                              <li key={row.days}>
+                                <span className="strong">{row.days}</span>{' '}
+                                {row.hours}
+                              </li>
+                            ),
+                          )}
+                        </ul>
+                      </>
                     )}
                   </div>
                 </div>

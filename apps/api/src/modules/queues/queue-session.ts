@@ -1,6 +1,12 @@
-import { ConflictException, NotFoundException } from '@nestjs/common';
+import {
+  BadRequestException,
+  ConflictException,
+  NotFoundException,
+} from '@nestjs/common';
 import type { Prisma } from '@qms/database';
-import type { QueueSession } from '@qms/types';
+import type { OpeningSlot, QueueSession } from '@qms/types';
+import type { z } from 'zod';
+import type { Schedule } from './opening-hours.js';
 
 export const activeTokenStatuses = ['CALLED', 'IN_SERVICE'] as const;
 export const unresolvedTokenStatuses = [
@@ -91,5 +97,64 @@ export function sessionView(
     revision: session.revision,
     openedAt: session.openedAt.toISOString(),
     closedAt: session.closedAt?.toISOString() ?? null,
+    scheduledStart: session.scheduledStart?.toISOString() ?? null,
+    scheduledEnd: session.scheduledEnd?.toISOString() ?? null,
   };
+}
+
+export function validOrBadRequest<T>(schema: z.ZodType<T>, value: unknown): T {
+  const result = schema.safeParse(value);
+  if (!result.success)
+    throw new BadRequestException(
+      result.error.issues[0]?.message ?? 'Check the opening hours',
+    );
+  return result.data;
+}
+
+const specialDayWindowMs = 16 * 86_400_000;
+
+type ScheduleSource = {
+  id: string;
+  weeklyHours: Prisma.JsonValue;
+  timezone: string;
+};
+
+// Special days from yesterday through about two weeks ahead, enough to find
+// the current slot and the next opening in any time zone.
+export async function schedulesFor(
+  db: Pick<Prisma.TransactionClient, 'queueSpecialDay'>,
+  organizationIds: string[],
+  queues: ScheduleSource[],
+  now = new Date(),
+) {
+  const days = queues.length
+    ? await db.queueSpecialDay.findMany({
+        where: {
+          organizationId: { in: [...new Set(organizationIds)] },
+          queueId: { in: queues.map(({ id }) => id) },
+          date: {
+            gte: new Date(now.getTime() - 2 * 86_400_000),
+            lte: new Date(now.getTime() + specialDayWindowMs),
+          },
+        },
+        select: { queueId: true, date: true, slots: true },
+      })
+    : [];
+  return new Map(
+    queues.map(({ id, weeklyHours, timezone }): [string, Schedule] => [
+      id,
+      {
+        timeZone: timezone,
+        weeklyHours: weeklyHours as OpeningSlot[][],
+        specialDays: new Map(
+          days
+            .filter(({ queueId }) => queueId === id)
+            .map(({ date, slots }) => [
+              date.toISOString().slice(0, 10),
+              slots as OpeningSlot[],
+            ]),
+        ),
+      },
+    ]),
+  );
 }

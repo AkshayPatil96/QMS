@@ -16,7 +16,10 @@ import {
   type DatabaseClient,
   PRISMA,
 } from '../../infrastructure/infrastructure.module.js';
+import type { OpeningSlot } from '@qms/types';
+import { bookingClosesAt, localDate, nextOpening } from './opening-hours.js';
 import type { PublicBookingDto } from './public-queue.controller.js';
+import { schedulesFor } from './queue-session.js';
 import { isPastServiceDate } from './token-lifecycle.js';
 import { TokensService } from './tokens.service.js';
 
@@ -84,6 +87,9 @@ export class PublicQueueService {
           select: {
             id: true,
             name: true,
+            autoSchedule: true,
+            weeklyHours: true,
+            onlineBookingCutoffMinutes: true,
             branchService: {
               select: {
                 branch: { select: branchSelect },
@@ -110,20 +116,61 @@ export class PublicQueueService {
                 maxTokens: true,
                 serviceDate: true,
                 timezone: true,
+                scheduledEnd: true,
               },
             },
           },
         });
         if (!queues.length)
           throw new NotFoundException('Public booking is unavailable');
+        const scheduled = queues.filter(({ autoSchedule }) => autoSchedule);
+        const now = new Date();
+        const schedules = await schedulesFor(
+          tx,
+          [organizationId],
+          scheduled.map(({ id, weeklyHours, branchService }) => ({
+            id,
+            weeklyHours,
+            timezone: branchService.branch.timezone,
+          })),
+          now,
+        );
+        const notes = scheduled.length
+          ? await tx.queueSpecialDay.findMany({
+              where: {
+                organizationId,
+                queueId: { in: scheduled.map(({ id }) => id) },
+                note: { not: null },
+                date: {
+                  gte: new Date(now.getTime() - 86_400_000),
+                  lte: new Date(now.getTime() + 86_400_000),
+                },
+              },
+              select: { queueId: true, date: true, note: true },
+            })
+          : [];
         return {
           organization: branding,
           offerings: queues.map(
-            ({ id, name, branchService, sessions: [session] }) => {
+            ({
+              id,
+              name,
+              weeklyHours,
+              onlineBookingCutoffMinutes,
+              branchService,
+              sessions: [session],
+            }) => {
               const { assignments, ...offering } = branchService;
+              const schedule = schedules.get(id);
+              const closesAt = bookingClosesAt(
+                session?.scheduledEnd ?? null,
+                onlineBookingCutoffMinutes,
+              );
+              const today = localDate(now, offering.branch.timezone);
               const availability =
                 !session ||
-                isPastServiceDate(session.serviceDate, session.timezone)
+                isPastServiceDate(session.serviceDate, session.timezone) ||
+                (closesAt && closesAt <= now)
                   ? 'CLOSED'
                   : !assignments.length
                     ? 'UNAVAILABLE'
@@ -139,6 +186,19 @@ export class PublicQueueService {
                 ...offering,
                 availability,
                 sessionId: session?.id ?? null,
+                schedule: schedule
+                  ? {
+                      weeklyHours: weeklyHours as OpeningSlot[][],
+                      opensAt:
+                        nextOpening(now, schedule)?.toISOString() ?? null,
+                      todayNote:
+                        notes.find(
+                          (day) =>
+                            day.queueId === id &&
+                            day.date.toISOString().slice(0, 10) === today,
+                        )?.note ?? null,
+                    }
+                  : null,
                 providers: assignments.map(({ provider }) => provider),
               };
             },

@@ -535,6 +535,69 @@
   justify-content: flex-end;
   gap: 6px;
 }
+.detail-wide {
+  grid-column: 1 / -1;
+}
+.hours-summary,
+.special-days {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.hours-summary li + li {
+  margin-top: 2px;
+}
+.special-days {
+  display: grid;
+  gap: 6px;
+}
+.hours-grid {
+  display: grid;
+  gap: 10px;
+}
+.hours-row {
+  display: grid;
+  grid-template-columns: 6.5rem minmax(0, 1fr);
+  align-items: start;
+  gap: 8px;
+}
+.hours-day {
+  padding-top: 8px;
+}
+.hours-slots {
+  display: grid;
+  gap: 6px;
+  justify-items: start;
+}
+.hours-slots > .muted {
+  padding-top: 8px;
+}
+.hours-slot {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.hours-slot .input {
+  width: 8.25rem;
+}
+.queue-schedule-extras {
+  margin-top: 20px;
+  padding-top: 16px;
+  border-top: 1px solid var(--border);
+}
+@media (max-width: 480px) {
+  .hours-row {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 4px;
+  }
+  .hours-day,
+  .hours-slots > .muted {
+    padding-top: 0;
+  }
+  .hours-slot .input {
+    width: 7.25rem;
+  }
+}
 .grid-3.queue-stats {
   grid-template-columns: repeat(3, minmax(0, 1fr));
 }

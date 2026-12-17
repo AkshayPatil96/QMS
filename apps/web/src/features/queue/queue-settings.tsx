@@ -7,7 +7,7 @@ import { queueConfigurationFormSchema } from '@qms/validation';
 import { ListOrdered, Plus } from 'lucide-react';
 import Link from 'next/link';
 import { useId, useState } from 'react';
-import { useForm } from 'react-hook-form';
+import { useForm, useWatch } from 'react-hook-form';
 import type { z } from 'zod';
 import { Dialog } from '@/components/dialog';
 import {
@@ -20,9 +20,16 @@ import {
 } from '@/components/ui';
 import { useWorkspace } from '@/features/auth/workspace';
 import { api, listOptions } from '@/lib/api';
-import { canManage, type Terms } from '@/lib/presentation';
+import { canManage, hoursSummary, type Terms } from '@/lib/presentation';
 import { useToast } from '@/providers/query-provider';
 import { BookingShareButton } from './booking-share';
+import {
+  closedWeek,
+  CopySchedule,
+  SpecialDays,
+  WeeklyHoursEditor,
+  weeklyHoursError,
+} from './opening-hours';
 import {
   accessLost,
   queueApi,
@@ -128,6 +135,23 @@ export function QueueSettingsScreen({
                         <dt>Online booking</dt>
                         <dd>{queue.allowPublicBooking ? 'Allowed' : 'Off'}</dd>
                       </div>
+                      <div className="detail-wide">
+                        <dt>Opening hours</dt>
+                        <dd>
+                          {queue.autoSchedule ? (
+                            <ul className="hours-summary">
+                              {hoursSummary(queue.weeklyHours).map((row) => (
+                                <li key={row.days}>
+                                  <span className="strong">{row.days}</span>{' '}
+                                  {row.hours}
+                                </li>
+                              ))}
+                            </ul>
+                          ) : (
+                            'Opened and closed by staff'
+                          )}
+                        </dd>
+                      </div>
                     </dl>
                   </div>
                   <footer className="card-footer">
@@ -197,6 +221,8 @@ function QueueForm({
   const toast = useToast();
   const [branchId, setBranchId] = useState('');
   const [serviceId, setServiceId] = useState('');
+  const [hours, setHours] = useState(queue?.weeklyHours ?? closedWeek);
+  const [hoursError, setHoursError] = useState<string>();
   const base = queueApi(organizationId);
   const branches = useQuery({
     queryKey: ['data', base, 'queue-branches'],
@@ -233,6 +259,9 @@ function QueueForm({
       maxTokens: values.maxTokens ? Number(values.maxTokens) : null,
       requiresCheckIn: values.requiresCheckIn,
       allowPublicBooking: values.allowPublicBooking,
+      autoSchedule: values.autoSchedule,
+      weeklyHours: hours,
+      onlineBookingCutoffMinutes: Number(values.onlineBookingCutoffMinutes),
     };
     return queue
       ? api<Queue>(`${base}/queues/${queue.id}`, {
@@ -252,6 +281,7 @@ function QueueForm({
   const {
     register,
     handleSubmit,
+    control,
     formState: { errors },
   } = useForm<Configuration>({
     resolver: zodResolver(queueConfigurationFormSchema),
@@ -261,9 +291,14 @@ function QueueForm({
       maxTokens: queue?.maxTokens?.toString() ?? '',
       requiresCheckIn: queue?.requiresCheckIn ?? true,
       allowPublicBooking: queue?.allowPublicBooking ?? false,
+      autoSchedule: queue?.autoSchedule ?? false,
+      onlineBookingCutoffMinutes: String(
+        queue?.onlineBookingCutoffMinutes ?? 0,
+      ) as Configuration['onlineBookingCutoffMinutes'],
       status: queue?.status ?? 'ACTIVE',
     },
   });
+  const automatic = useWatch({ control, name: 'autoSchedule' });
   return (
     <Dialog
       drawer
@@ -278,14 +313,19 @@ function QueueForm({
       <form
         className="stack"
         noValidate
-        onSubmit={handleSubmit((values) =>
+        onSubmit={handleSubmit((values) => {
+          const problem = values.autoSchedule
+            ? weeklyHoursError(hours)
+            : undefined;
+          setHoursError(problem);
+          if (problem) return;
           mutation.mutate(values, {
             onSuccess: () => {
               toast(queue ? 'Queue settings saved' : 'Queue created');
               onClose();
             },
-          }),
-        )}
+          });
+        })}
       >
         <fieldset disabled={mutation.isPending} className="stack queue-fields">
           {!queue && (
@@ -414,6 +454,52 @@ function QueueForm({
             />{' '}
             Allow public booking
           </label>
+          <fieldset className="form-section stack-small">
+            <legend>Opening hours</legend>
+            <label className="switch">
+              <input
+                type="checkbox"
+                role="switch"
+                {...register('autoSchedule')}
+              />{' '}
+              Open and close sessions automatically
+            </label>
+            {automatic && (
+              <>
+                <p className="small muted">
+                  A session opens at the start of each time slot. At closing
+                  time online booking stops, and the session closes once every{' '}
+                  {terms.customer.toLowerCase()} has been served. Anyone still
+                  waiting when the next slot starts, or at midnight, is cleared
+                  with End day.
+                </p>
+                <WeeklyHoursEditor
+                  value={hours}
+                  onChange={(next) => {
+                    setHours(next);
+                    setHoursError(undefined);
+                  }}
+                />
+                {hoursError && (
+                  <p className="small field-error" role="alert">
+                    {hoursError}
+                  </p>
+                )}
+                <label className="field">
+                  <span>Last online booking</span>
+                  <select
+                    className="input"
+                    {...register('onlineBookingCutoffMinutes')}
+                  >
+                    <option value="0">Until closing time</option>
+                    <option value="15">15 minutes before closing</option>
+                    <option value="30">30 minutes before closing</option>
+                    <option value="60">1 hour before closing</option>
+                  </select>
+                </label>
+              </>
+            )}
+          </fieldset>
           {queue && (
             <label className="field">
               <span>Status</span>
@@ -451,6 +537,16 @@ function QueueForm({
           </button>
         </div>
       </form>
+      {queue?.autoSchedule && (
+        <div className="stack queue-schedule-extras">
+          <SpecialDays organizationId={organizationId} queue={queue} />
+          <CopySchedule
+            organizationId={organizationId}
+            queue={queue}
+            queues={queues}
+          />
+        </div>
+      )}
     </Dialog>
   );
 }

@@ -173,7 +173,7 @@ export class TokensService {
       .digest('hex');
     return this.prisma.$transaction(async (tx) => {
       if (booking) await this.lockActiveOrganization(tx, organizationId);
-      const { session, queueStatus, allowPublicBooking } =
+      const { session, queueStatus, allowPublicBooking, bookingCutoffMinutes } =
         await this.lockIntakeSession(tx, organizationId, sessionId);
       const prior = await tx.token.findUnique({
         where: {
@@ -207,7 +207,13 @@ export class TokensService {
       }
       if (booking && !allowPublicBooking)
         throw new ConflictException('Public booking is unavailable');
-      if (booking) await requireBookableSession(tx, session, customerPhone);
+      if (booking)
+        await requireBookableSession(
+          tx,
+          session,
+          customerPhone,
+          bookingCutoffMinutes,
+        );
       const number = session.nextTokenNumber;
       if (number > (session.maxTokens ?? queueMaxTokenCapacity))
         throw new ConflictException('Session token capacity has been reached');
@@ -479,9 +485,14 @@ export class TokensService {
     sessionId: string,
   ) {
     const [queue] = await tx.$queryRaw<
-      { status: RecordStatus; allowPublicBooking: boolean }[]
+      {
+        status: RecordStatus;
+        allowPublicBooking: boolean;
+        onlineBookingCutoffMinutes: number;
+      }[]
     >`
-      SELECT q.status, q.allow_public_booking AS "allowPublicBooking" FROM queue_sessions s
+      SELECT q.status, q.allow_public_booking AS "allowPublicBooking",
+        q.online_booking_cutoff_minutes AS "onlineBookingCutoffMinutes" FROM queue_sessions s
       JOIN queues q ON q.organization_id = s.organization_id AND q.id = s.queue_id
       WHERE s.organization_id = ${organizationId}::uuid AND s.id = ${sessionId}::uuid
       FOR SHARE OF q
@@ -492,6 +503,7 @@ export class TokensService {
       session,
       queueStatus: queue.status,
       allowPublicBooking: queue.allowPublicBooking,
+      bookingCutoffMinutes: queue.onlineBookingCutoffMinutes,
     };
   }
 

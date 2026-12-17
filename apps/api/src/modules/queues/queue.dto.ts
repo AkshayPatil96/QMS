@@ -5,13 +5,17 @@ import {
   PartialType,
 } from '@nestjs/swagger';
 import { QueueSessionStatus, RecordStatus } from '@qms/database';
-import type { QueueSessionAction } from '@qms/types';
+import type { OpeningSlot, QueueSessionAction } from '@qms/types';
 import {
+  onlineBookingCutoffOptions,
   queueMaxTokenCapacity,
   queueServiceDatePattern,
   queueTokenPrefixPattern,
 } from '@qms/validation';
 import {
+  ArrayMaxSize,
+  ArrayUnique,
+  IsArray,
   IsBoolean,
   IsDateString,
   IsEnum,
@@ -73,6 +77,39 @@ export class CreateQueueDto {
   @ifProvided()
   @IsBoolean()
   allowPublicBooking?: boolean;
+
+  @ApiPropertyOptional({
+    default: false,
+    description: 'Open and close sessions from the weekly hours',
+  })
+  @ifProvided()
+  @IsBoolean()
+  autoSchedule?: boolean;
+
+  @ApiPropertyOptional({
+    description:
+      'Seven days, Sunday first; each day lists { open, close } times as HH:MM in the branch time zone',
+    example: [
+      [],
+      [
+        { open: '09:00', close: '13:00' },
+        { open: '17:00', close: '20:00' },
+      ],
+      [],
+      [],
+      [],
+      [],
+      [{ open: '09:00', close: '13:00' }],
+    ],
+  })
+  @ifProvided()
+  @IsArray()
+  weeklyHours?: OpeningSlot[][];
+
+  @ApiPropertyOptional({ enum: onlineBookingCutoffOptions, default: 0 })
+  @ifProvided()
+  @IsIn(onlineBookingCutoffOptions)
+  onlineBookingCutoffMinutes?: number;
 }
 
 export class UpdateQueueDto extends PartialType(
@@ -123,4 +160,47 @@ export class QueueSessionActionDto {
   @ApiProperty({ enum: sessionActions })
   @IsIn(sessionActions)
   action!: QueueSessionAction;
+}
+
+export class QueueSpecialDaysDto {
+  @ApiProperty({ format: 'date', example: '2026-12-25' })
+  @Matches(queueServiceDatePattern)
+  @IsDateString({ strict: true })
+  from!: string;
+
+  @ApiProperty({ format: 'date', example: '2026-12-25' })
+  @Matches(queueServiceDatePattern)
+  @IsDateString({ strict: true })
+  to!: string;
+
+  @ApiProperty({
+    description: 'Hours for these dates; an empty list means closed',
+    example: [{ open: '10:00', close: '12:00' }],
+  })
+  @IsArray()
+  slots!: OpeningSlot[];
+
+  @ApiPropertyOptional({ maxLength: 120, example: 'Doctor on leave' })
+  @IsOptional()
+  @trim()
+  @IsString()
+  @Length(0, 120)
+  note?: string;
+
+  @ApiPropertyOptional({
+    default: false,
+    description: 'Also set these dates on every queue in the same branch',
+  })
+  @ifProvided()
+  @IsBoolean()
+  applyToBranch?: boolean;
+}
+
+export class CopyQueueScheduleDto {
+  @ApiProperty({ type: [String], format: 'uuid' })
+  @IsArray()
+  @ArrayMaxSize(100)
+  @ArrayUnique()
+  @IsUUID(undefined, { each: true })
+  queueIds!: string[];
 }

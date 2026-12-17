@@ -37,6 +37,7 @@ import { api } from '@/lib/api';
 import {
   canManage,
   isPastServiceDay,
+  openingLabel,
   serviceDateLabel,
   type Terms,
 } from '@/lib/presentation';
@@ -192,9 +193,13 @@ function ClosedDesk({
         icon={CirclePlay}
         title={accepts ? 'No open session' : 'Queue unavailable'}
         description={
-          accepts
-            ? `Open the next session at ${queue.branch.name} to start issuing walk-in tokens.`
-            : 'The queue and its branch offering must be active to open a session.'
+          !accepts
+            ? 'The queue and its branch offering must be active to open a session.'
+            : queue.autoSchedule
+              ? queue.opensAt
+                ? `Opens automatically ${openingLabel(queue.opensAt, queue.branch.timezone)}. You can also open it now.`
+                : 'No opening hours in the next two weeks. Open it now, or add hours in Queue settings.'
+              : `Open the next session at ${queue.branch.name} to start issuing walk-in tokens.`
         }
         action={
           accepts && (
@@ -318,6 +323,13 @@ function ActiveDesk({
           <p className="small muted">
             {queue.branch.name} · {serviceDateLabel(session.serviceDate)} ·
             Opened at {queueTime(session.openedAt, session.timezone)}
+            {session.scheduledEnd && (
+              <>
+                {' '}
+                · Scheduled to close at{' '}
+                {queueTime(session.scheduledEnd, session.timezone)}
+              </>
+            )}
           </p>
         </div>
         {session.status !== 'CLOSED' && (
