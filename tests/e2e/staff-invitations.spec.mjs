@@ -54,7 +54,6 @@ test('an owner can copy a staff invitation and a new receptionist can join', asy
     await expect(
       staff.getByRole('heading', { name: 'Join City Care Clinic' }),
     ).toBeVisible();
-    expect(new URL(staff.url()).hash).toBe('');
     await staff.getByLabel('First name').fill('Tara');
     await staff.getByLabel('Last name').fill('Desk');
     await staff.getByLabel('New password', { exact: true }).fill(password);

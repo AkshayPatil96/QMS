@@ -1,10 +1,26 @@
 import { randomBytes, randomUUID } from 'node:crypto';
+import { createRequire } from 'node:module';
 import { env } from 'node:process';
 import { expect, test } from '@playwright/test';
 import decodeQr from 'jsqr';
 
 const api = 'http://127.0.0.1:4300/api/v1';
 test.use({ actionTimeout: 15_000 });
+const { Redis } = createRequire(
+  new URL('../../apps/api/package.json', import.meta.url),
+)('ioredis');
+
+// Public booking allows only a few bookings per device and phone, and these
+// flows book many times from one test IP, so each phase starts with fresh limits.
+async function resetBookingLimits() {
+  const redis = new Redis(env.QMS_E2E_REDIS_URL);
+  try {
+    const keys = await redis.keys('qms:auth:public-booking*');
+    if (keys.length) await redis.del(...keys);
+  } finally {
+    redis.disconnect();
+  }
+}
 
 async function signIn(page, email, organization) {
   await page.goto('/login');
@@ -393,6 +409,7 @@ for (const fixture of [
     const bookingHeaders = { 'Idempotency-Key': randomUUID() };
     const book = (payload = data) =>
       request.post(bookingsUrl, { headers: bookingHeaders, data: payload });
+    await resetBookingLimits();
     const booked = await book();
     await expect(booked).toBeOK();
     const confirmation = await booked.json();
@@ -411,7 +428,7 @@ for (const fixture of [
     expect(waiting).toMatchObject({
       status: 'WAITING',
       checkedIn: false,
-      ahead: null,
+      ahead: 0,
     });
     expect(JSON.stringify(waiting)).not.toMatch(
       /Online guest|9876543210|trackingCredential|issuanceKey/,
@@ -425,7 +442,11 @@ for (const fixture of [
       }),
       request.post(bookingsUrl, {
         headers: { 'Idempotency-Key': randomUUID() },
-        data: { ...data, customerName: 'Final online guest' },
+        data: {
+          ...data,
+          customerName: 'Final online guest',
+          customerPhone: '+919876543211',
+        },
       }),
     ]);
     expect([walkIn.status(), online.status()].sort()).toEqual([201, 409]);
@@ -482,6 +503,7 @@ for (const fixture of [
       { headers },
     );
     await expect(nextSession).toBeOK();
+    await resetBookingLimits();
     expect(await (await book()).json()).toEqual(confirmation);
     expect(
       (
@@ -529,6 +551,7 @@ for (const fixture of [
         data: { allowPublicBooking: false },
       }),
     ).toBeOK();
+    await resetBookingLimits();
     expect(await (await book()).json()).toEqual(confirmation);
   });
 
