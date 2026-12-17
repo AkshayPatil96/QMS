@@ -312,7 +312,7 @@ export function TokenDrawer({
                 label: eventLabels[event.action],
                 detail: event.reason
                   ? (reasons[event.reason as QueueTokenResolutionReason] ??
-                    event.reason)
+                    (event.reason === 'DAY_ENDED' ? 'Day ended' : event.reason))
                   : undefined,
                 time: queueTime(event.createdAt, session.timezone),
               }))}

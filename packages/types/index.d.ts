@@ -218,7 +218,7 @@ export type QueueSummary = Queue & {
     waiting: number;
   } | null;
 };
-export type QueueSessionAction = 'PAUSE' | 'RESUME' | 'CLOSE';
+export type QueueSessionAction = 'PAUSE' | 'RESUME' | 'CLOSE' | 'END_DAY';
 export type QueueSession = {
   id: string;
   organizationId: string;
