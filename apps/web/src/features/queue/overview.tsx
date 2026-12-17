@@ -12,7 +12,8 @@ import {
 import { useWorkspace } from '@/features/auth/workspace';
 import { SessionBadge } from '@/features/sample/badges';
 import { canManage, showPreviews } from '@/lib/presentation';
-import { accessLost, canOperateQueue, useQueues } from './queue-data';
+import { accessLost, canOperateQueue } from './queue-data';
+import { useBranchQueues } from '@/features/auth/branch-scope';
 import { QueueStale } from './queue-ui';
 
 export function BusinessOverview() {
@@ -21,7 +22,7 @@ export function BusinessOverview() {
   const base = `/dashboard/${id}`;
   const allowed = canOperateQueue(membership.role);
   const manager = canManage(membership.role);
-  const queues = useQueues(allowed ? id : undefined);
+  const queues = useBranchQueues(allowed ? id : undefined);
   if (!allowed)
     return (
       <>

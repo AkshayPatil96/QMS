@@ -2,7 +2,7 @@
 
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useId, useState } from 'react';
-import { useForm } from 'react-hook-form';
+import { useForm, useWatch } from 'react-hook-form';
 import { z } from 'zod';
 import { ErrorNotice } from '@/components/ui';
 
@@ -10,7 +10,8 @@ export type Option = { value: string; label: string };
 export type Field = {
   name: string;
   label: string;
-  type?: 'email' | 'tel' | 'url' | 'number' | 'textarea';
+  // A checkbox list keeps its choices as one comma-separated value.
+  type?: 'email' | 'tel' | 'url' | 'number' | 'textarea' | 'checkboxes';
   required?: boolean;
   full?: boolean;
   hint?: string;
@@ -18,6 +19,8 @@ export type Field = {
   validation?: z.ZodString;
   // Fills this field from another one until the user edits it, e.g. a slug from a name.
   derivedFrom?: { field: string; transform: (value: string) => string };
+  // Shows the field only while the current values match.
+  when?: (values: Partial<FormValues>) => boolean;
 };
 export type FormValues = Record<string, string>;
 
@@ -62,6 +65,7 @@ export function RecordForm({
     handleSubmit,
     setValue,
     getFieldState,
+    control,
     formState: { errors, isSubmitting },
   } = useForm<FormValues>({
     resolver: zodResolver(schema),
@@ -69,6 +73,7 @@ export function RecordForm({
       fields.map(({ name }) => [name, initial[name] ?? '']),
     ),
   });
+  const current = useWatch({ control });
 
   async function submit(values: FormValues) {
     setError(undefined);
@@ -89,71 +94,110 @@ export function RecordForm({
         >
           {title && <legend>{title}</legend>}
           <div className="form-grid">
-            {fields.map((field) => {
-              const controlId = `${id}-${field.name}`;
-              const message = errors[field.name]?.message;
-              const registered = register(field.name);
-              const dependents = fields.filter(
-                ({ name, derivedFrom }) =>
-                  derivedFrom?.field === field.name && !initial[name],
-              );
-              const props = {
-                id: controlId,
-                'aria-invalid': !!message,
-                'aria-required': field.required || undefined,
-                'aria-describedby':
-                  message || field.hint ? `${controlId}-help` : undefined,
-                ...registered,
-                onChange: async (event: { target: { value: string } }) => {
-                  await registered.onChange(event);
-                  for (const dependent of dependents)
-                    if (!getFieldState(dependent.name).isDirty)
-                      setValue(
-                        dependent.name,
-                        dependent.derivedFrom?.transform(event.target.value) ??
-                          '',
-                      );
-                },
-              };
-              return (
-                <div
-                  className={`field ${field.full ? 'field-full' : ''}`}
-                  key={field.name}
-                >
-                  <label htmlFor={controlId}>{field.label}</label>
-                  {field.options ? (
-                    <select className="input" {...props}>
-                      <option value="">
-                        {field.required
-                          ? `Select ${field.label.toLowerCase()}`
-                          : 'None'}
-                      </option>
-                      {field.options.map(({ value, label }) => (
-                        <option key={value} value={value}>
-                          {label}
+            {fields
+              .filter((field) => !field.when || field.when(current))
+              .map((field) => {
+                const controlId = `${id}-${field.name}`;
+                const message = errors[field.name]?.message;
+                const registered = register(field.name);
+                const dependents = fields.filter(
+                  ({ name, derivedFrom }) =>
+                    derivedFrom?.field === field.name && !initial[name],
+                );
+                const props = {
+                  id: controlId,
+                  'aria-invalid': !!message,
+                  'aria-required': field.required || undefined,
+                  'aria-describedby':
+                    message || field.hint ? `${controlId}-help` : undefined,
+                  ...registered,
+                  onChange: async (event: { target: { value: string } }) => {
+                    await registered.onChange(event);
+                    for (const dependent of dependents)
+                      if (!getFieldState(dependent.name).isDirty)
+                        setValue(
+                          dependent.name,
+                          dependent.derivedFrom?.transform(
+                            event.target.value,
+                          ) ?? '',
+                        );
+                  },
+                };
+                const chosen = (current[field.name] ?? '')
+                  .split(',')
+                  .filter(Boolean);
+                return (
+                  <div
+                    className={`field ${field.full ? 'field-full' : ''}`}
+                    key={field.name}
+                  >
+                    {field.type === 'checkboxes' ? (
+                      <span className="field-label" id={`${controlId}-label`}>
+                        {field.label}
+                      </span>
+                    ) : (
+                      <label htmlFor={controlId}>{field.label}</label>
+                    )}
+                    {field.type === 'checkboxes' ? (
+                      <div
+                        className="check-list"
+                        role="group"
+                        aria-labelledby={`${controlId}-label`}
+                        aria-describedby={props['aria-describedby']}
+                      >
+                        {field.options?.map(({ value, label }) => (
+                          <label className="check" key={value}>
+                            <input
+                              type="checkbox"
+                              checked={chosen.includes(value)}
+                              onChange={(event) =>
+                                setValue(
+                                  field.name,
+                                  (event.target.checked
+                                    ? [...chosen, value]
+                                    : chosen.filter((item) => item !== value)
+                                  ).join(','),
+                                  { shouldDirty: true },
+                                )
+                              }
+                            />
+                            {label}
+                          </label>
+                        ))}
+                      </div>
+                    ) : field.options ? (
+                      <select className="input" {...props}>
+                        <option value="">
+                          {field.required
+                            ? `Select ${field.label.toLowerCase()}`
+                            : 'None'}
                         </option>
-                      ))}
-                    </select>
-                  ) : field.type === 'textarea' ? (
-                    <textarea className="input" rows={3} {...props} />
-                  ) : (
-                    <input
-                      className="input"
-                      type={field.type ?? 'text'}
-                      {...props}
-                    />
-                  )}
-                  {(message || field.hint) && (
-                    <p
-                      id={`${controlId}-help`}
-                      className={message ? 'field-error' : 'field-hint'}
-                    >
-                      {message || field.hint}
-                    </p>
-                  )}
-                </div>
-              );
-            })}
+                        {field.options.map(({ value, label }) => (
+                          <option key={value} value={value}>
+                            {label}
+                          </option>
+                        ))}
+                      </select>
+                    ) : field.type === 'textarea' ? (
+                      <textarea className="input" rows={3} {...props} />
+                    ) : (
+                      <input
+                        className="input"
+                        type={field.type ?? 'text'}
+                        {...props}
+                      />
+                    )}
+                    {(message || field.hint) && (
+                      <p
+                        id={`${controlId}-help`}
+                        className={message ? 'field-error' : 'field-hint'}
+                      >
+                        {message || field.hint}
+                      </p>
+                    )}
+                  </div>
+                );
+              })}
           </div>
         </fieldset>
       ))}

@@ -51,8 +51,8 @@ import {
   useQueueMutation,
   useQueueProviders,
   useQueueSession,
-  useQueues,
 } from './queue-data';
+import { useBranchQueues } from '@/features/auth/branch-scope';
 import {
   LiveTokenBadge,
   QueueAccessDenied,
@@ -75,7 +75,7 @@ export function LiveQueueScreen({ initialQueue }: { initialQueue?: string }) {
   const { id: organizationId } = membership.organization;
   const [picked, setPicked] = useState(initialQueue);
   const allowed = canOperateQueue(membership.role);
-  const queues = useQueues(allowed ? organizationId : undefined);
+  const queues = useBranchQueues(allowed ? organizationId : undefined);
   const base = `/dashboard/${organizationId}`;
   const manager = canManage(membership.role);
   if (!allowed) return <QueueAccessDenied base={base} />;

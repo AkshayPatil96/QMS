@@ -645,6 +645,18 @@
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 300px), 1fr));
 }
 .queue-serving-grid .card,
+/* Fill keeps empty columns, so a branch with one queue keeps a card-sized card. */
+.grid-3.queue-settings-grid {
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 280px), 1fr));
+}
+.branch-group + .branch-group {
+  margin-top: 28px;
+}
+.branch-group-title {
+  margin: 0 0 12px;
+  font-size: 15px;
+  font-weight: 650;
+}
 .queue-settings-grid .card {
   min-width: 0;
 }

@@ -16,13 +16,14 @@ import {
 } from '@/features/public/public-queue-ui';
 import { api } from '@/lib/api';
 import { canManage } from '@/lib/presentation';
-import { queueApi, useQueues } from './queue-data';
+import { queueApi } from './queue-data';
+import { useBranchQueues } from '@/features/auth/branch-scope';
 
 export function DisplaysScreen() {
   const { membership } = useWorkspace();
   const canConfigure = canManage(membership.role);
   const organizationId = membership.organization.id;
-  const queues = useQueues(canConfigure ? organizationId : undefined);
+  const queues = useBranchQueues(canConfigure ? organizationId : undefined);
   const [picked, setPicked] = useState('');
   const selected =
     queues.data?.find(({ id }) => id === picked) ?? queues.data?.[0];

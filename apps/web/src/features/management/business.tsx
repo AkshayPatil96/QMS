@@ -35,6 +35,7 @@ import {
 } from '@/components/ui';
 import { LinkTabs } from '@/components/kit';
 import { useSettings, useWorkspace } from '@/features/auth/workspace';
+import { useBranches } from '@/features/auth/branch-scope';
 import {
   BookingTab,
   BrandingTab,
@@ -449,8 +450,45 @@ const memberColumns: Column<Membership>[] = [
 ];
 
 export function StaffScreen() {
-  const { apiPath, role, writable } = useTenantPath();
+  const { apiPath, role, writable, organization } = useTenantPath();
   const [invitation, setInvitation] = useState<StaffInvitationResult>();
+  const branches = useBranches(writable ? organization.id : undefined).data;
+  const branchName = new Map(branches?.map(({ id, name }) => [id, name]));
+  const columns: Column<Membership>[] = [
+    ...memberColumns.slice(0, 2),
+    {
+      label: 'Branches',
+      cell: (member) =>
+        member.role === 'OWNER' || !member.branchIds.length
+          ? 'All branches'
+          : member.branchIds
+              .map((id) => branchName.get(id) ?? 'Inactive branch')
+              .join(', '),
+    },
+    ...memberColumns.slice(2),
+  ];
+  // With a single branch everyone works there, so the choice is skipped.
+  const branchField: Field[] =
+    branches && branches.length > 1
+      ? [
+          {
+            name: 'branchIds',
+            label: 'Branches',
+            type: 'checkboxes',
+            full: true,
+            options: branches.map(({ id, name }) => ({
+              value: id,
+              label: name,
+            })),
+            hint: 'Receptionists need at least one branch. An administrator with none ticked covers every branch.',
+            when: (values) => !!values.role && values.role !== 'OWNER',
+          },
+        ]
+      : [];
+  const withBranches = ({ branchIds = '', ...values }: FormValues) =>
+    branchField.length && values.role !== 'OWNER'
+      ? { ...values, branchIds: branchIds.split(',').filter(Boolean) }
+      : values;
   if (!writable)
     return (
       <>
@@ -487,7 +525,7 @@ export function StaffScreen() {
         setInvitation(
           await api<StaffInvitationResult>(`${apiPath}/staff-invitations`, {
             method: 'POST',
-            body: values,
+            body: withBranches(values),
           }),
         )
       }
@@ -503,10 +541,10 @@ export function StaffScreen() {
         </>
       }
       writable
-      columns={memberColumns}
+      columns={columns}
       fields={(member) =>
         member
-          ? [roleField, statusField]
+          ? [roleField, statusField, ...branchField]
           : [
               {
                 name: 'email',
@@ -519,9 +557,10 @@ export function StaffScreen() {
                 ...roleField,
                 options: options.filter(({ value }) => value !== 'OWNER'),
               },
+              ...branchField,
             ]
       }
-      payload={(values) => values}
+      payload={withBranches}
       mayEdit={(member) =>
         role === 'OWNER' || (member.role !== 'OWNER' && member.role !== 'ADMIN')
       }

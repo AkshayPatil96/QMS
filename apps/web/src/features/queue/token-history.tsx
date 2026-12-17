@@ -13,12 +13,8 @@ import {
 import { useWorkspace } from '@/features/auth/workspace';
 import { SessionBadge } from '@/features/sample/badges';
 import { serviceDateLabel, type Terms } from '@/lib/presentation';
-import {
-  accessLost,
-  canOperateQueue,
-  useQueueHistory,
-  useQueues,
-} from './queue-data';
+import { accessLost, canOperateQueue, useQueueHistory } from './queue-data';
+import { useBranchQueues } from '@/features/auth/branch-scope';
 import {
   QueueAccessDenied,
   QueuePager,
@@ -36,7 +32,7 @@ export function TokenHistoryScreen({
   const { membership, terms } = useWorkspace();
   const { id } = membership.organization;
   const allowed = canOperateQueue(membership.role);
-  const queues = useQueues(allowed ? id : undefined);
+  const queues = useBranchQueues(allowed ? id : undefined);
   const [picked, setPicked] = useState(initialQueue);
   const base = `/dashboard/${id}`;
   if (!allowed) return <QueueAccessDenied base={base} />;
