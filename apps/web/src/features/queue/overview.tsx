@@ -11,7 +11,7 @@ import {
 } from '@/components/ui';
 import { useWorkspace } from '@/features/auth/workspace';
 import { SessionBadge } from '@/features/sample/badges';
-import { canManage } from '@/lib/presentation';
+import { canManage, showPreviews } from '@/lib/presentation';
 import { accessLost, canOperateQueue, useQueues } from './queue-data';
 import { QueueStale } from './queue-ui';
 
@@ -29,11 +29,17 @@ export function BusinessOverview() {
         <section className="card">
           <EmptyState
             title={`${terms.provider} workspace`}
-            description="Explore the sample workspace for providers."
+            description={
+              showPreviews
+                ? `Explore the sample workspace for ${terms.providers.toLowerCase()}.`
+                : `Reception calls your ${terms.customers.toLowerCase()} from the live queue. Your own queue screen is coming soon.`
+            }
             action={
-              <Link className="btn" href={`${base}/workspace`}>
-                View workspace preview
-              </Link>
+              showPreviews && (
+                <Link className="btn" href={`${base}/workspace`}>
+                  View workspace preview
+                </Link>
+              )
             }
           />
         </section>

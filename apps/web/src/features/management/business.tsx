@@ -46,8 +46,10 @@ import { api, listOptions } from '@/lib/api';
 import {
   canManage,
   categoryLabels,
+  previewSettingsTabs,
   roleDescriptions,
   roleLabels,
+  showPreviews,
 } from '@/lib/presentation';
 import { useToast } from '@/providers/query-provider';
 import { StaffInvitations } from './staff-invitations';
@@ -558,7 +560,10 @@ export function SettingsScreen() {
     queryFn: ({ signal }) => api<Organization>(apiPath, { signal }),
   });
   const settings = useSettings(organization.id);
-  const tab = useSearchParams().get('tab') ?? 'general';
+  const hidden = (key: string) =>
+    !showPreviews && previewSettingsTabs.includes(key);
+  const requested = useSearchParams().get('tab') ?? 'general';
+  const tab = hidden(requested) ? 'general' : requested;
   const tabs = [
     ['general', 'General'],
     ['branding', 'Branding'],
@@ -567,11 +572,13 @@ export function SettingsScreen() {
     ['notifications', 'Notifications'],
     ['security', 'Security'],
     ['qr', 'QR code'],
-  ].map(([key = '', label = '']) => ({
-    key,
-    label,
-    href: `/dashboard/${organization.id}/settings?tab=${key}`,
-  }));
+  ]
+    .filter(([key = '']) => !hidden(key))
+    .map(([key = '', label = '']) => ({
+      key,
+      label,
+      href: `/dashboard/${organization.id}/settings?tab=${key}`,
+    }));
   const Sample = {
     branding: BrandingTab,
     booking: BookingTab,
