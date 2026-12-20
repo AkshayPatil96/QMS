@@ -454,16 +454,16 @@ export function StaffScreen() {
   const [invitation, setInvitation] = useState<StaffInvitationResult>();
   const branches = useBranches(writable ? organization.id : undefined).data;
   const branchName = new Map(branches?.map(({ id, name }) => [id, name]));
+  const branchLabel = (ids: string[]) =>
+    ids.length
+      ? ids.map((id) => branchName.get(id) ?? 'Inactive branch').join(', ')
+      : 'All branches';
   const columns: Column<Membership>[] = [
     ...memberColumns.slice(0, 2),
     {
       label: 'Branches',
       cell: (member) =>
-        member.role === 'OWNER' || !member.branchIds.length
-          ? 'All branches'
-          : member.branchIds
-              .map((id) => branchName.get(id) ?? 'Inactive branch')
-              .join(', '),
+        branchLabel(member.role === 'OWNER' ? [] : member.branchIds),
     },
     ...memberColumns.slice(2),
   ];
@@ -534,6 +534,7 @@ export function StaffScreen() {
           <StaffInvitations
             path={`${apiPath}/staff-invitations`}
             manager={role}
+            branchLabel={branchLabel}
             result={invitation}
             onResult={setInvitation}
           />

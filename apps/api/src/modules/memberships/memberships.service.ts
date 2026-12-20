@@ -55,7 +55,16 @@ export async function checkBranchGrant(
   if (requested === undefined) {
     if (actor.branchIds && role !== 'OWNER')
       throw new BadRequestException('Choose the branches for this member');
-    return [];
+    if (role !== 'RECEPTIONIST') return [];
+    // With a single branch there is nothing to choose, so it is assigned.
+    const branches = await tx.branch.findMany({
+      where: { organizationId: actor.organizationId, status: 'ACTIVE' },
+      select: { id: true },
+      take: 2,
+    });
+    if (branches.length > 1)
+      throw new BadRequestException('Choose at least one branch');
+    return branches.map(({ id }) => id);
   }
   const branchIds = [...new Set(requested.map((id) => id.toLowerCase()))];
   if (role === 'OWNER') {

@@ -116,18 +116,17 @@ export class StaffInvitationsService {
         );
         const input =
           'id' in request
-            ? await this.getById(tx, organizationId, request.id)
+            ? await this.getById(tx, tenant, request.id)
             : request;
         const previous = 'id' in input;
         requireRoleManagement(actor, input.role);
-        // Invitations from before branch access have none; resending keeps
-        // them on every branch.
-        const branchIds = await checkBranchGrant(
-          tx,
-          tenant,
-          input.role,
-          previous && !input.branchIds.length ? undefined : input.branchIds,
-        );
+        // A resend keeps the invitation's branches; it only checks that a
+        // limited member stays inside their own. Invitations from before
+        // branch access have none and keep every branch.
+        const branchIds =
+          previous && !tenant.branchIds
+            ? input.branchIds
+            : await checkBranchGrant(tx, tenant, input.role, input.branchIds);
         const user = await tx.user.findUnique({
           where: { email: input.email },
           select: { id: true, status: true, passwordHash: true },
@@ -195,20 +194,14 @@ export class StaffInvitationsService {
   }
 
   async revoke(tenant: TenantContext, actorId: string, id: string) {
-    const { organizationId, branchIds } = tenant;
+    const { organizationId } = tenant;
     await this.prisma.$transaction(async (tx) => {
       const actor = await this.memberships.lockManager(
         tx,
         organizationId,
         actorId,
       );
-      const invite = await this.getById(tx, organizationId, id);
-      if (
-        branchIds &&
-        (!invite.branchIds.length ||
-          invite.branchIds.some((branchId) => !branchIds.includes(branchId)))
-      )
-        throw new NotFoundException('Staff invitation not found');
+      const invite = await this.getById(tx, tenant, id);
       requireRoleManagement(actor, invite.role);
       await tx.staffInvitation.delete({ where: { id, organizationId } });
       await tx.auditLog.create({
@@ -344,16 +337,23 @@ export class StaffInvitationsService {
       );
   }
 
+  // A member limited to some branches only reaches invitations inside them.
   private async getById(
     tx: Prisma.TransactionClient,
-    organizationId: string,
+    { organizationId, branchIds }: TenantContext,
     id: string,
   ) {
     const invite = await tx.staffInvitation.findUnique({
       where: { organizationId, id },
       select: inviteSelect,
     });
-    if (!invite) throw new NotFoundException('Staff invitation not found');
+    if (
+      !invite ||
+      (branchIds &&
+        (!invite.branchIds.length ||
+          invite.branchIds.some((branchId) => !branchIds.includes(branchId))))
+    )
+      throw new NotFoundException('Staff invitation not found');
     return invite;
   }
 

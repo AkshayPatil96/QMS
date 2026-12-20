@@ -16,11 +16,13 @@ import { dateTimeLabel, roleLabels } from '@/lib/presentation';
 export function StaffInvitations({
   path,
   manager,
+  branchLabel,
   result,
   onResult,
 }: {
   path: string;
   manager: OrganizationRole;
+  branchLabel: (branchIds: string[]) => string;
   result?: StaffInvitationResult;
   onResult: (value: StaffInvitationResult | undefined) => void;
 }) {
@@ -69,6 +71,7 @@ export function StaffInvitations({
                 <tr>
                   <th scope="col">Email</th>
                   <th scope="col">Role</th>
+                  <th scope="col">Branches</th>
                   <th scope="col">Expires</th>
                   <th scope="col">Actions</th>
                 </tr>
@@ -78,6 +81,7 @@ export function StaffInvitations({
                   <tr key={invite.id}>
                     <td>{invite.email}</td>
                     <td>{roleLabels[invite.role]}</td>
+                    <td>{branchLabel(invite.branchIds)}</td>
                     <td>{dateTimeLabel(invite.expiresAt)}</td>
                     <td>
                       {(manager === 'OWNER' || invite.role !== 'ADMIN') && (
