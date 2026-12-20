@@ -7,15 +7,15 @@ import { Copy, ExternalLink, Laptop, MessageCircle } from 'lucide-react';
 import Link from 'next/link';
 import { useId, useState, type FormEvent, type ReactNode } from 'react';
 import { useForm } from 'react-hook-form';
-import { SampleBadge } from '@/components/kit';
+import type { Organization } from '@qms/types';
 import { ErrorNotice, ErrorState, LoadingState } from '@/components/ui';
 import { PasswordField, passwordHint } from '@/features/auth/auth-screens';
 import { api } from '@/lib/api';
 import { dateTimeLabel } from '@/lib/presentation';
+import { brandStyle } from '@/lib/utils';
 import { BookingShareButton } from '@/features/queue/booking-share';
 import { useQueues } from '@/features/queue/queue-data';
 import { useWorkspace } from '@/features/auth/workspace';
-import { sampleOrg } from '@/features/sample/data';
 import { useToast } from '@/providers/query-provider';
 
 function Section({
@@ -46,117 +46,232 @@ function Section({
 function Field({
   label,
   hint,
+  error,
   full,
   children,
 }: {
   label: string;
   hint?: string;
+  error?: string;
   full?: boolean;
-  children: (id: string) => ReactNode;
+  children: (id: string, describedBy?: string) => ReactNode;
 }) {
   const id = useId();
+  const note = error ?? hint;
   return (
     <div className={`field ${full ? 'field-full' : ''}`}>
       <label htmlFor={id}>{label}</label>
-      {children(id)}
-      {hint && <p className="field-hint">{hint}</p>}
+      {children(id, note ? `${id}-note` : undefined)}
+      {note && (
+        <p id={`${id}-note`} className={error ? 'field-error' : 'field-hint'}>
+          {note}
+        </p>
+      )}
     </div>
   );
 }
 
-function useSampleSettings() {
-  const { membership, terms } = useWorkspace();
-  const org = membership.organization;
+const hexColor = /^#[0-9a-f]{6}$/i;
+const defaultBrand = '#4f46e5';
+type Branding = { logoUrl: string | null; brandColor: string | null };
+
+export function BrandingTab({
+  organization,
+  onSave,
+}: {
+  organization: Organization;
+  onSave: (branding: Branding) => Promise<void>;
+}) {
   const toast = useToast();
+  const [color, setColor] = useState(organization.brandColor ?? '');
+  const [logo, setLogo] = useState(organization.logoUrl ?? '');
+  const [logoFailed, setLogoFailed] = useState(false);
+  const [error, setError] = useState<unknown>();
+  const [saving, setSaving] = useState(false);
+  // Reloads the preview once the saved branding is live.
+  const [version, setVersion] = useState(0);
+  const colorError =
+    color && !hexColor.test(color)
+      ? 'Enter a hex colour such as #0F766E'
+      : undefined;
+  const logoError =
+    logo && !/^https?:\/\/\S+$/i.test(logo.trim())
+      ? 'Enter a link that starts with https://'
+      : undefined;
+  const changed =
+    color !== (organization.brandColor ?? '') ||
+    logo !== (organization.logoUrl ?? '');
+  const bookingPath = `/c/${organization.slug}`;
   const booking =
     typeof window === 'undefined'
-      ? `/c/${org.slug}`
-      : `${window.location.origin}/c/${org.slug}`;
-  const copy = async (text: string) => {
-    await navigator.clipboard.writeText(text);
-    toast('Link copied');
-  };
-  const save = (event: FormEvent) => {
+      ? bookingPath
+      : `${window.location.origin}${bookingPath}`;
+
+  const save = async (event: FormEvent) => {
     event.preventDefault();
-    toast('Changes saved.');
+    if (colorError || logoError) return;
+    setError(undefined);
+    setSaving(true);
+    try {
+      await onSave({
+        brandColor: color.toLowerCase() || null,
+        logoUrl: logo.trim() || null,
+      });
+      setVersion((value) => value + 1);
+      toast('Branding saved');
+    } catch (caught) {
+      setError(caught);
+    } finally {
+      setSaving(false);
+    }
   };
-  return {
-    org,
-    terms,
-    booking,
-    copy,
-    save,
-    sample: sampleOrg(org.businessCategory),
-  };
-}
 
-const saveBar = (
-  <div className="row" style={{ justifyContent: 'flex-end' }}>
-    <SampleBadge label="Not saved yet" />
-    <button className="btn btn-primary">Save changes</button>
-  </div>
-);
-
-export function BrandingTab() {
-  const { org, booking, copy, save, sample } = useSampleSettings();
   return (
-    <form className="grid-2" onSubmit={save}>
-      <Section
-        title="Branding"
-        description="Used on your booking page, tracking page and TV."
-      >
-        <Field
-          label="Primary colour"
-          hint="Text on this colour must stay readable. We check contrast for you."
+    <div className="grid-2">
+      <form noValidate onSubmit={save}>
+        <Section
+          title="Branding"
+          description="Used on your booking page, tracking page and TV screens."
         >
-          {(id) => (
+          <Field
+            label="Brand colour"
+            hint="Button text switches between white and dark so it stays readable."
+            error={colorError}
+            full
+          >
+            {(id, describedBy) => (
+              <div className="row wrap">
+                <input
+                  type="color"
+                  aria-label="Pick brand colour"
+                  value={
+                    hexColor.test(color) ? color.toLowerCase() : defaultBrand
+                  }
+                  onChange={(event) => setColor(event.target.value)}
+                  style={{ width: 44, height: 36 }}
+                />
+                <input
+                  id={id}
+                  className="input mono"
+                  value={color}
+                  placeholder="Default"
+                  maxLength={7}
+                  aria-invalid={!!colorError}
+                  aria-describedby={describedBy}
+                  onChange={(event) => setColor(event.target.value.trim())}
+                  style={{ width: 120 }}
+                />
+                <span
+                  className="btn btn-primary"
+                  aria-hidden="true"
+                  style={brandStyle(colorError ? null : color)}
+                >
+                  Get token
+                </span>
+                {color && (
+                  <button
+                    type="button"
+                    className="btn btn-sm btn-ghost"
+                    onClick={() => setColor('')}
+                  >
+                    Use default
+                  </button>
+                )}
+              </div>
+            )}
+          </Field>
+          <Field
+            label="Logo link"
+            hint="A link to a square PNG or SVG image. Leave empty to show your initials on the booking page."
+            error={logoError}
+            full
+          >
+            {(id, describedBy) => (
+              <div className="row">
+                <input
+                  id={id}
+                  className="input grow"
+                  type="url"
+                  value={logo}
+                  placeholder="https://example.com/logo.png"
+                  aria-invalid={!!logoError}
+                  aria-describedby={describedBy}
+                  onChange={(event) => {
+                    setLogo(event.target.value);
+                    setLogoFailed(false);
+                  }}
+                />
+                {logo && !logoError && !logoFailed && (
+                  // eslint-disable-next-line @next/next/no-img-element -- logos are arbitrary external URLs
+                  <img
+                    className="cx-logo"
+                    src={logo.trim()}
+                    alt="Logo preview"
+                    onError={() => setLogoFailed(true)}
+                  />
+                )}
+              </div>
+            )}
+          </Field>
+          {logoFailed && (
+            <p className="field-full field-error" role="status">
+              This image didn’t load. Check that the link opens the image
+              itself, not a page that shows it.
+            </p>
+          )}
+          <div className="field field-full">
+            <span className="strong small">Booking link</span>
             <div className="row">
-              <input
-                id={id}
-                type="color"
-                defaultValue={sample.brand}
-                style={{ width: 44, height: 36 }}
-              />
-              <span className="mono small">{sample.brand}</span>
+              <code
+                className="mono small grow"
+                style={{
+                  padding: 8,
+                  background: 'var(--muted)',
+                  borderRadius: 6,
+                }}
+              >
+                {booking}
+              </code>
+              <button
+                type="button"
+                className="btn btn-sm"
+                onClick={async () => {
+                  await navigator.clipboard.writeText(booking);
+                  toast('Link copied');
+                }}
+              >
+                <Copy />
+                Copy
+              </button>
+            </div>
+          </div>
+          {!!error && (
+            <div className="field-full">
+              <ErrorNotice error={error} />
             </div>
           )}
-        </Field>
-        <div className="field field-full">
-          <span className="strong small">Booking link</span>
-          <div className="row">
-            <code
-              className="mono small grow"
-              style={{
-                padding: 8,
-                background: 'var(--muted)',
-                borderRadius: 6,
-              }}
-            >
-              {booking}
-            </code>
-            <button
-              type="button"
-              className="btn btn-sm"
-              onClick={() => copy(booking)}
-            >
-              <Copy />
-              Copy
+          <div
+            className="field-full row"
+            style={{ justifyContent: 'flex-end' }}
+          >
+            <button className="btn btn-primary" disabled={!changed || saving}>
+              {saving ? 'Saving…' : 'Save branding'}
             </button>
           </div>
-        </div>
-        <div className="field-full">{saveBar}</div>
-      </Section>
+        </Section>
+      </form>
       <section className="card">
         <header className="card-header">
           <h2>Booking page preview</h2>
-          <Link className="btn btn-sm" href={`/c/${org.slug}`} target="_blank">
+          <Link className="btn btn-sm" href={bookingPath} target="_blank">
             <ExternalLink />
             Open
           </Link>
         </header>
         <div className="card-body">
           <iframe
-            src={`/c/${org.slug}`}
+            key={version}
+            src={bookingPath}
             title="Booking page preview"
             style={{
               width: '100%',
@@ -167,7 +282,7 @@ export function BrandingTab() {
           />
         </div>
       </section>
-    </form>
+    </div>
   );
 }
 
@@ -195,12 +310,15 @@ export function BookingTab() {
 }
 
 export function NotificationSettingsTab() {
-  const { org } = useSampleSettings();
+  const { membership } = useWorkspace();
   return (
     <Section title="Notifications">
       <p className="muted">Try queue updates with a fictional token.</p>
       <div className="field-full">
-        <Link className="btn" href={`/dashboard/${org.id}/notifications`}>
+        <Link
+          className="btn"
+          href={`/dashboard/${membership.organization.id}/notifications`}
+        >
           <MessageCircle aria-hidden="true" />
           Open WhatsApp demo
         </Link>

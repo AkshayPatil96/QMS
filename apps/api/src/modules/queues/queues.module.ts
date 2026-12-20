@@ -1,5 +1,6 @@
 import { Module } from '@nestjs/common';
 import { InfrastructureModule } from '../../infrastructure/infrastructure.module.js';
+import { AnalyticsService } from './analytics.service.js';
 import { AuthModule } from '../auth/auth.module.js';
 import { PublicQueueController } from './public-queue.controller.js';
 import { PublicQueueService } from './public-queue.service.js';
@@ -14,6 +15,7 @@ import { TokensService } from './tokens.service.js';
   imports: [InfrastructureModule, AuthModule],
   controllers: [QueuesController, TokensController, PublicQueueController],
   providers: [
+    AnalyticsService,
     QueuesService,
     TokensService,
     PublicQueueService,

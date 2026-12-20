@@ -255,6 +255,8 @@ export type PublicDisplayQueue = {
 /** A queue link shows one queue; a branch link shows every queue in the branch. */
 export type PublicDisplaySnapshot = {
   organizationName: string;
+  logoUrl: string | null;
+  brandColor: string | null;
   branchName: string;
   timezone: string;
   booking:
@@ -262,6 +264,36 @@ export type PublicDisplaySnapshot = {
     | { slug: string; branchSlug: string }
     | null;
   queues: PublicDisplayQueue[];
+};
+export type AnalyticsTotals = {
+  tokens: number;
+  served: number;
+  cancelled: number;
+  noShow: number;
+  /** Null when nothing in the period was called or finished. */
+  avgWaitMinutes: number | null;
+  avgServiceMinutes: number | null;
+};
+/** Token activity for the last few local days; previous is the period before. */
+export type AnalyticsReport = {
+  from: string;
+  to: string;
+  days: number;
+  timezone: string;
+  summary: AnalyticsTotals;
+  previous: AnalyticsTotals;
+  daily: {
+    date: string;
+    tokens: number;
+    walkIn: number;
+    online: number;
+    served: number;
+    cancelled: number;
+    noShow: number;
+  }[];
+  hourly: { hour: number; tokens: number }[];
+  services: { id: string; name: string; tokens: number }[];
+  providers: ({ id: string; name: string } & AnalyticsTotals)[];
 };
 export type QueueSummary = Queue & {
   branch: Pick<Branch, 'id' | 'name' | 'slug' | 'timezone' | 'status'>;

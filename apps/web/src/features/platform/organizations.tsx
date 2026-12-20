@@ -28,6 +28,7 @@ import { api } from '@/lib/api';
 import { categoryLabels, dateLabel } from '@/lib/presentation';
 import { useToast } from '@/providers/query-provider';
 import {
+  brandingFields,
   initialValues,
   profileFields,
   profilePayload,
@@ -302,8 +303,8 @@ export function PlatformOrganizationDetail({ id }: { id: string }) {
       {dialog === 'edit' && (
         <Dialog title="Edit organization" onClose={() => setDialog(undefined)}>
           <RecordForm
-            groups={[{ fields: profileFields }]}
-            initial={initialValues(profileFields, org)}
+            groups={[{ fields: [...profileFields, ...brandingFields] }]}
+            initial={initialValues([...profileFields, ...brandingFields], org)}
             onSave={updateProfile}
             onCancel={() => setDialog(undefined)}
           />

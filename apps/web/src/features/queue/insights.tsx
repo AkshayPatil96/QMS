@@ -1,180 +1,324 @@
 'use client';
 
+import { keepPreviousData, useQuery } from '@tanstack/react-query';
+import type { AnalyticsReport } from '@qms/types';
 import {
   Activity,
+  ChartColumn,
   CircleCheck,
   CircleX,
   Download,
-  Info,
   Ticket,
   Timer,
   UserX,
 } from 'lucide-react';
+import { useState } from 'react';
+import { BarChart, Kpi, LineChart } from '@/components/kit';
 import {
-  BarChart,
-  Kpi,
-  LineChart,
-  PreviewNotice,
-  SampleBadge,
-} from '@/components/kit';
-import { PageHeading } from '@/components/ui';
-import { dailyTokens, days14, hours, peakHours } from '@/features/sample/data';
-import { useTenantQueue } from '@/features/sample/queue-preview';
+  EmptyState,
+  ErrorState,
+  LoadingState,
+  PageHeading,
+} from '@/components/ui';
+import { useBranch, useBranchQueues } from '@/features/auth/branch-scope';
+import { useWorkspace } from '@/features/auth/workspace';
+import { useQueueProviders } from '@/features/queue/queue-data';
+import { api } from '@/lib/api';
+
+const ranges = [
+  [1, 'Today'],
+  [7, 'Last 7 days'],
+  [14, 'Last 14 days'],
+  [30, 'Last 30 days'],
+  [90, 'Last 90 days'],
+] as const;
+
+const percent = (part: number, whole: number) =>
+  whole ? `${Math.round((part / whole) * 1000) / 10}%` : '–';
+const duration = (value: number | null) =>
+  value === null ? '–' : `${value < 10 ? value : Math.round(value)} min`;
+// Session days are calendar dates, so format them in UTC to keep the day.
+const shortDate = (date: string) =>
+  new Date(`${date}T00:00:00Z`).toLocaleDateString(undefined, {
+    day: 'numeric',
+    month: 'short',
+    timeZone: 'UTC',
+  });
+const hourLabel = (hour: number) =>
+  `${hour % 12 || 12}${hour < 12 ? 'am' : 'pm'}`;
+
+function compared(now: number, before: number, days: number) {
+  const period = days === 1 ? 'yesterday' : `previous ${days} days`;
+  if (!before) return now ? `None in the ${period}` : `Same as ${period}`;
+  const change = Math.round(((now - before) / before) * 100);
+  return `${change > 0 ? '+' : ''}${change}% vs ${period}`;
+}
+
+function downloadCsv(report: AnalyticsReport) {
+  const rows = [
+    ['Date', 'Tokens', 'Walk-in', 'Online', 'Served', 'Cancelled', 'No-show'],
+    ...report.daily.map((day) => [
+      day.date,
+      day.tokens,
+      day.walkIn,
+      day.online,
+      day.served,
+      day.cancelled,
+      day.noShow,
+    ]),
+  ];
+  const link = document.createElement('a');
+  link.href = URL.createObjectURL(
+    new Blob([rows.map((row) => row.join(',')).join('\n')], {
+      type: 'text/csv',
+    }),
+  );
+  link.download = `analytics-${report.from}-to-${report.to}.csv`;
+  link.click();
+  URL.revokeObjectURL(link.href);
+}
 
 export function AnalyticsScreen() {
-  const { queue, terms } = useTenantQueue();
-  const weeks = ['2 Nov', '9 Nov', '16 Nov', '23 Nov', '30 Nov'];
-  const shares = [58, 27, 15, 9];
+  const { membership, terms } = useWorkspace();
+  const organizationId = membership.organization.id;
+  const { branch } = useBranch();
+  const [days, setDays] = useState(14);
+  const [serviceId, setServiceId] = useState('');
+  const [providerId, setProviderId] = useState('');
+  const queues = useBranchQueues(organizationId);
+  const providers = useQueueProviders(organizationId);
+  const services = [
+    ...new Map(
+      (queues.data ?? []).map(({ service }) => [service.id, service]),
+    ).values(),
+  ].sort((a, b) => a.name.localeCompare(b.name));
+
+  const params = new URLSearchParams({ days: String(days) });
+  if (branch) params.set('branchId', branch.id);
+  if (serviceId) params.set('serviceId', serviceId);
+  if (providerId) params.set('providerId', providerId);
+  const report = useQuery({
+    queryKey: ['analytics', organizationId, params.toString()],
+    queryFn: ({ signal }) =>
+      api<AnalyticsReport>(
+        `/organizations/${organizationId}/analytics?${params}`,
+        { signal },
+      ),
+    placeholderData: keepPreviousData,
+  });
+  const data = report.data;
+  const range = ranges.find(([value]) => value === days)?.[1];
+
   return (
     <>
       <PageHeading
         title="Analytics"
-        description={`${queue.org.branch} · Last 14 days`}
+        description={`${branch?.name ?? 'All branches'} · ${range}`}
         action={
-          <div className="row">
-            <SampleBadge />
-            <button
-              type="button"
-              className="btn"
-              disabled
-              title="Available when analytics is live"
-            >
-              <Download />
-              Export report
-            </button>
-          </div>
+          <button
+            type="button"
+            className="btn"
+            disabled={!data?.summary.tokens}
+            onClick={() => data && downloadCsv(data)}
+          >
+            <Download />
+            Export CSV
+          </button>
         }
       />
-      <PreviewNotice />
       <section className="card card-body toolbar">
         <select
           className="input"
           aria-label="Date range"
-          defaultValue="Last 14 days"
+          value={days}
+          onChange={(event) => setDays(Number(event.target.value))}
         >
-          <option>Last 7 days</option>
-          <option>Last 14 days</option>
-          <option>Last 30 days</option>
+          {ranges.map(([value, label]) => (
+            <option key={value} value={value}>
+              {label}
+            </option>
+          ))}
         </select>
-        <select className="input" aria-label={terms.service} defaultValue="">
+        <select
+          className="input"
+          aria-label={terms.service}
+          value={serviceId}
+          onChange={(event) => setServiceId(event.target.value)}
+        >
           <option value="">All {terms.services.toLowerCase()}</option>
-          {queue.org.services.map((s) => (
-            <option key={s.name}>{s.name}</option>
+          {services.map(({ id, name }) => (
+            <option key={id} value={id}>
+              {name}
+            </option>
           ))}
         </select>
-        <select className="input" aria-label={terms.provider} defaultValue="">
+        <select
+          className="input"
+          aria-label={terms.provider}
+          value={providerId}
+          onChange={(event) => setProviderId(event.target.value)}
+        >
           <option value="">All {terms.providers.toLowerCase()}</option>
-          {queue.providers.map((p) => (
-            <option key={p.id}>{p.name}</option>
+          {(providers.data ?? []).map(({ id, displayName }) => (
+            <option key={id} value={id}>
+              {displayName}
+            </option>
           ))}
         </select>
-        <span className="xsmall muted row" style={{ marginLeft: 'auto' }}>
-          <Info aria-hidden="true" />
-          Values marked <span className="est">Est.</span> are estimates.
-        </span>
+        {data && (
+          <span className="xsmall muted" style={{ marginLeft: 'auto' }}>
+            {data.days === 1
+              ? shortDate(data.to)
+              : `${shortDate(data.from)} – ${shortDate(data.to)}`}
+          </span>
+        )}
       </section>
+      {report.isPending ? (
+        <LoadingState label="Loading analytics…" />
+      ) : report.isError ? (
+        <ErrorState error={report.error} retry={() => void report.refetch()} />
+      ) : !data?.summary.tokens ? (
+        <EmptyState
+          icon={ChartColumn}
+          title="No tokens in this period"
+          description="Numbers appear here once tokens are issued. Try a longer date range or clear the filters."
+        />
+      ) : (
+        <Report report={data} terms={terms} />
+      )}
+    </>
+  );
+}
+
+function Report({
+  report,
+  terms,
+}: {
+  report: AnalyticsReport;
+  terms: ReturnType<typeof useWorkspace>['terms'];
+}) {
+  const { summary, previous, days } = report;
+  const labels = report.daily.map(({ date }) => shortDate(date));
+  const first = report.hourly[0]?.hour ?? 0;
+  const last = report.hourly.at(-1)?.hour ?? 0;
+  const hours = Array.from({ length: last - first + 1 }, (_, index) => {
+    const hour = first + index;
+    return {
+      hour,
+      tokens: report.hourly.find((item) => item.hour === hour)?.tokens ?? 0,
+    };
+  });
+  const busiest = hours.reduce(
+    (best, item, index) =>
+      item.tokens > (hours[best]?.tokens ?? 0) ? index : best,
+    0,
+  );
+  return (
+    <>
       <div className="grid-6">
         <Kpi
           label="Total tokens"
-          value="575"
-          note="+8% vs previous 14 days"
+          value={summary.tokens}
+          note={compared(summary.tokens, previous.tokens, days)}
           icon={Ticket}
         />
         <Kpi
           label={`${terms.customers} served`}
-          value="521"
-          note="90.6% of tokens"
+          value={summary.served}
+          note={`${percent(summary.served, summary.tokens)} of tokens`}
           icon={CircleCheck}
         />
         <Kpi
           label="Average wait"
-          value="19 min"
-          note="Called minus created"
+          value={duration(summary.avgWaitMinutes)}
+          note={`Previously ${duration(previous.avgWaitMinutes)}`}
           icon={Timer}
         />
         <Kpi
           label="Average service"
-          value="10 min"
-          note="Completed minus started"
+          value={duration(summary.avgServiceMinutes)}
+          note={`Previously ${duration(previous.avgServiceMinutes)}`}
           icon={Activity}
         />
         <Kpi
           label="Cancellation rate"
-          value="4.2%"
-          note="24 tokens"
+          value={percent(summary.cancelled, summary.tokens)}
+          note={`${summary.cancelled} tokens`}
           icon={CircleX}
         />
-        <Kpi label="No-show rate" value="3.1%" note="18 tokens" icon={UserX} />
+        <Kpi
+          label="No-show rate"
+          value={percent(summary.noShow, summary.tokens)}
+          note={`${summary.noShow} tokens`}
+          icon={UserX}
+        />
       </div>
+      <p className="xsmall muted">
+        Wait runs from check-in, or from booking when a queue has no check-in,
+        until the token is called. Service runs from start to completion.
+      </p>
       <div className="grid-2">
+        {days > 1 && (
+          <>
+            <section className="card">
+              <header className="card-header">
+                <div>
+                  <h2>Daily volume</h2>
+                  <p>Tokens per day</p>
+                </div>
+              </header>
+              <div className="card-body">
+                <LineChart
+                  series={[
+                    {
+                      name: 'Tokens',
+                      values: report.daily.map(({ tokens }) => tokens),
+                    },
+                  ]}
+                  labels={labels}
+                  label="Daily tokens"
+                />
+              </div>
+            </section>
+            <section className="card">
+              <header className="card-header">
+                <div>
+                  <h2>Online vs walk-in</h2>
+                  <p>Tokens per day by how they were booked</p>
+                </div>
+              </header>
+              <div className="card-body">
+                <LineChart
+                  series={[
+                    {
+                      name: 'Online and QR',
+                      values: report.daily.map(({ online }) => online),
+                    },
+                    {
+                      name: 'Walk-in',
+                      values: report.daily.map(({ walkIn }) => walkIn),
+                    },
+                  ]}
+                  labels={labels}
+                  label="Online versus walk-in"
+                />
+              </div>
+            </section>
+          </>
+        )}
         <section className="card">
           <header className="card-header">
             <div>
-              <h2>Daily volume</h2>
-              <p>Tokens per day</p>
-            </div>
-          </header>
-          <div className="card-body">
-            <LineChart
-              series={[{ name: 'Tokens', values: dailyTokens }]}
-              labels={days14}
-              label="Daily tokens"
-            />
-          </div>
-        </section>
-        <section className="card">
-          <header className="card-header">
-            <div>
-              <h2>Online vs walk-in</h2>
-              <p>Tokens per day by how they were booked</p>
-            </div>
-          </header>
-          <div className="card-body">
-            <LineChart
-              series={[
-                {
-                  name: 'Online and QR',
-                  values: dailyTokens.map((v) => Math.round(v * 0.62)),
-                },
-                {
-                  name: 'Walk-in',
-                  values: dailyTokens.map((v) => Math.round(v * 0.38)),
-                },
-              ]}
-              labels={days14}
-              label="Online versus walk-in"
-            />
-          </div>
-        </section>
-        <section className="card">
-          <header className="card-header">
-            <div>
-              <h2>Peak hours</h2>
-              <p>Average tokens per hour</p>
-            </div>
-          </header>
-          <div className="card-body">
-            <BarChart
-              values={peakHours}
-              labels={hours}
-              highlight={2}
-              label="Peak hours"
-            />
-          </div>
-        </section>
-        <section className="card">
-          <header className="card-header">
-            <div>
-              <h2>Weekly volume</h2>
-              <p>Tokens per week</p>
+              <h2>Busiest hours</h2>
+              <p>Tokens issued per hour, local time</p>
             </div>
           </header>
           <div className="card-body">
             <BarChart
-              values={[262, 281, 270, 288, 287]}
-              labels={weeks}
-              highlight={4}
-              label="Weekly tokens"
+              values={hours.map(({ tokens }) => tokens)}
+              labels={hours.map(({ hour }) => hourLabel(hour))}
+              highlight={busiest}
+              label="Tokens per hour"
             />
           </div>
         </section>
@@ -186,66 +330,69 @@ export function AnalyticsScreen() {
             </div>
           </header>
           <div className="card-body stack-small">
-            {queue.org.services.map((s, i) => (
-              <div key={s.name}>
+            {report.services.map(({ id, name, tokens }) => (
+              <div key={id}>
                 <div className="row between small">
-                  <span>{s.name}</span>
-                  <span className="num muted">{shares[i]}%</span>
+                  <span>{name}</span>
+                  <span className="num muted">
+                    {tokens} · {percent(tokens, summary.tokens)}
+                  </span>
                 </div>
                 <div className="progress">
-                  <span style={{ width: `${shares[i]}%` }} />
+                  <span
+                    style={{ width: `${(tokens / summary.tokens) * 100}%` }}
+                  />
                 </div>
               </div>
             ))}
           </div>
         </section>
-        <section className="card">
-          <header className="card-header">
-            <h2>{terms.provider} performance</h2>
-          </header>
-          <div className="table-scroll">
-            <table className="data-table">
-              <thead>
-                <tr>
-                  <th scope="col">{terms.provider}</th>
-                  <th scope="col">Served</th>
-                  <th scope="col">Avg service</th>
-                  <th scope="col">Avg wait</th>
-                  <th scope="col">No-show</th>
-                </tr>
-              </thead>
-              <tbody>
-                {queue.providers.map((p, i) => (
-                  <tr key={p.id}>
-                    <td>{p.name}</td>
-                    <td className="num">{[214, 168, 139][i]}</td>
-                    <td className="num">{[9, 18, 8][i]} min</td>
-                    <td className="num">{[17, 24, 15][i]} min</td>
-                    <td className="num">{[3, 2, 4][i]}%</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        </section>
         <section className="card span-all">
           <header className="card-header">
             <div>
-              <h2>Notification delivery</h2>
-              <p>WhatsApp messages, last 14 days</p>
+              <h2>{terms.provider} performance</h2>
+              <p>Tokens assigned to each {terms.provider.toLowerCase()}</p>
             </div>
-            <span className="badge badge-success num">97.6% delivered</span>
           </header>
-          <div className="card-body grid-4">
-            <Kpi label="Sent" value="1,412" />
-            <Kpi label="Delivered" value="1,378" />
-            <Kpi label="Read" value="1,104" />
-            <Kpi
-              label="Failed"
-              value="34"
-              note="Mostly numbers not on WhatsApp"
-            />
-          </div>
+          {report.providers.length ? (
+            <div className="table-scroll">
+              <table className="data-table">
+                <thead>
+                  <tr>
+                    <th scope="col">{terms.provider}</th>
+                    <th scope="col">Tokens</th>
+                    <th scope="col">Served</th>
+                    <th scope="col">Avg wait</th>
+                    <th scope="col">Avg service</th>
+                    <th scope="col">No-show</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {report.providers.map((provider) => (
+                    <tr key={provider.id}>
+                      <td>{provider.name}</td>
+                      <td className="num">{provider.tokens}</td>
+                      <td className="num">{provider.served}</td>
+                      <td className="num">
+                        {duration(provider.avgWaitMinutes)}
+                      </td>
+                      <td className="num">
+                        {duration(provider.avgServiceMinutes)}
+                      </td>
+                      <td className="num">
+                        {percent(provider.noShow, provider.tokens)}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          ) : (
+            <p className="card-body muted small">
+              No tokens were assigned to a {terms.provider.toLowerCase()} in
+              this period.
+            </p>
+          )}
         </section>
       </div>
     </>

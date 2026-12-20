@@ -14,6 +14,7 @@ import {
   queueServiceDatePattern,
   queueTokenPrefixPattern,
 } from '@qms/validation';
+import { Type } from 'class-transformer';
 import {
   ArrayMaxSize,
   ArrayUnique,
@@ -147,6 +148,30 @@ export class ListQueuesDto extends ListNamedRecordsDto {
   @ifProvided()
   @IsUUID()
   serviceId?: string;
+}
+
+export const analyticsRanges = [1, 7, 14, 30, 90] as const;
+
+export class AnalyticsQueryDto {
+  @ApiPropertyOptional({ enum: analyticsRanges, default: 14 })
+  @Type(() => Number)
+  @IsIn(analyticsRanges)
+  days: (typeof analyticsRanges)[number] = 14;
+
+  @ApiPropertyOptional({ format: 'uuid' })
+  @ifProvided()
+  @IsUUID()
+  branchId?: string;
+
+  @ApiPropertyOptional({ format: 'uuid' })
+  @ifProvided()
+  @IsUUID()
+  serviceId?: string;
+
+  @ApiPropertyOptional({ format: 'uuid' })
+  @ifProvided()
+  @IsUUID()
+  providerId?: string;
 }
 
 export class ListQueueSessionsDto extends OmitType(ListRecordsDto, [

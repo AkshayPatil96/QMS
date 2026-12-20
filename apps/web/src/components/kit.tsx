@@ -282,6 +282,7 @@ export function LineChart({
                 position: 'absolute',
                 left: `${(x(i) / W) * 100}%`,
                 transform: 'translateX(-50%)',
+                whiteSpace: 'nowrap',
                 flex: 'none',
               }}
             >

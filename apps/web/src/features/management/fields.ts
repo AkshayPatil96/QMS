@@ -82,6 +82,10 @@ export const profileFields: Field[] = [
     type: 'tel',
     hint: '7–15 digits. Spaces and dashes are fine.',
   },
+];
+
+// Businesses edit these on the Branding tab; platform admins see them with the profile.
+export const brandingFields: Field[] = [
   { name: 'logoUrl', label: 'Logo URL', type: 'url', full: true },
   {
     name: 'brandColor',
@@ -151,18 +155,15 @@ export function initialValues(fields: Field[], source: object): FormValues {
   );
 }
 
-export function profilePayload({
-  timezone,
-  logoUrl,
-  brandColor,
-  ...fields
-}: FormValues) {
-  return {
+// Empty branding clears it; branding left out of the form stays as it is.
+export function profilePayload({ timezone, ...fields }: FormValues) {
+  const payload: Record<string, string | null | undefined> = {
     ...fields,
     timezone: timezone || undefined,
-    logoUrl: logoUrl || null,
-    brandColor: brandColor || null,
   };
+  for (const key of ['logoUrl', 'brandColor'])
+    if (key in fields) payload[key] = fields[key] || null;
+  return payload;
 }
 
 export function branchPayload({
