@@ -386,41 +386,6 @@ export function makeQueue(org: SampleOrg, now: number): Token[] {
   return list;
 }
 
-export const days14 = [
-  '23 Nov',
-  '24',
-  '25',
-  '26',
-  '27',
-  '28',
-  '29',
-  '30',
-  '1 Dec',
-  '2',
-  '3',
-  '4',
-  '5',
-  '6',
-];
-export const hours = [
-  '9',
-  '10',
-  '11',
-  '12',
-  '13',
-  '14',
-  '15',
-  '16',
-  '17',
-  '18',
-  '19',
-  '20',
-].map((h) => `${h}:00`);
-export const dailyTokens = [
-  38, 41, 35, 44, 47, 52, 22, 40, 43, 39, 48, 51, 55, 20,
-];
-export const peakHours = [6, 9, 11, 7, 2, 0, 0, 1, 8, 10, 9, 5];
-
 export const categoryTerms: Record<BusinessCategory, [string, string, string]> =
   {
     HEALTHCARE: ['Patient', 'Doctor', 'Consultation'],

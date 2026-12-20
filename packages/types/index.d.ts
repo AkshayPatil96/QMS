@@ -265,6 +265,36 @@ export type PublicDisplaySnapshot = {
     | null;
   queues: PublicDisplayQueue[];
 };
+export type AnalyticsTotals = {
+  tokens: number;
+  served: number;
+  cancelled: number;
+  noShow: number;
+  /** Null when nothing in the period was called or finished. */
+  avgWaitMinutes: number | null;
+  avgServiceMinutes: number | null;
+};
+/** Token activity for the last few local days; previous is the period before. */
+export type AnalyticsReport = {
+  from: string;
+  to: string;
+  days: number;
+  timezone: string;
+  summary: AnalyticsTotals;
+  previous: AnalyticsTotals;
+  daily: {
+    date: string;
+    tokens: number;
+    walkIn: number;
+    online: number;
+    served: number;
+    cancelled: number;
+    noShow: number;
+  }[];
+  hourly: { hour: number; tokens: number }[];
+  services: { id: string; name: string; tokens: number }[];
+  providers: ({ id: string; name: string } & AnalyticsTotals)[];
+};
 export type QueueSummary = Queue & {
   branch: Pick<Branch, 'id' | 'name' | 'slug' | 'timezone' | 'status'>;
   service: Pick<Service, 'id' | 'name' | 'status'>;

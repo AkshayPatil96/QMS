@@ -485,4 +485,115 @@ test('staff limited to some branches only reach those branches', async (t) => {
     await expect(204, display, adminCookie, 'DELETE');
     await snapshot(credential, 404);
   });
+  await t.test(
+    'analytics counts tokens inside the member branches',
+    async () => {
+      const day = 86_400_000;
+      const today = Date.parse(
+        new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Kolkata' }).format(
+          new Date(),
+        ),
+      );
+      const at = Date.now() - 60 * 60_000;
+      const minute = (offset) => new Date(at + offset * 60_000);
+      // Start from no tokens; earlier subtests opened today's first sessions.
+      await prisma.tokenEvent.deleteMany({ where: { organizationId } });
+      await prisma.token.deleteMany({ where: { organizationId } });
+      let ordinal = 100;
+      const session = (queue, branch, daysAgo, tokens) =>
+        prisma.queueSession.create({
+          data: {
+            organizationId,
+            queueId: queue.id,
+            branchId: branch.id,
+            serviceId: service.id,
+            serviceDate: new Date(today - daysAgo * day),
+            ordinal: (ordinal += 1),
+            status: 'CLOSED',
+            closedAt: new Date(),
+            timezone: 'Asia/Kolkata',
+            tokenPrefix: 'A',
+            requiresCheckIn: false,
+            tokens: {
+              create: tokens.map((token, index) => ({
+                number: index + 1,
+                displayLabel: `A-${index + 1}`,
+                customerName: 'Analytics',
+                issuanceKey: randomUUID(),
+                issuanceFingerprint: 'test',
+                createdAt: minute(0),
+                ...token,
+              })),
+            },
+          },
+        });
+      const done = (wait) => ({
+        status: 'COMPLETED',
+        calledAt: minute(wait),
+        startedAt: minute(wait),
+        resolvedAt: minute(wait + 15),
+      });
+      await session(northQueue, north, 0, [
+        done(10),
+        {
+          status: 'NO_SHOW',
+          source: 'ONLINE_BOOKING',
+          trackingKeyHash: randomUUID(),
+          trackingKeyVersion: 1,
+          trackingExpiresAt: minute(600),
+          calledAt: minute(20),
+        },
+        { status: 'CANCELLED' },
+      ]);
+      await session(southQueue, south, 0, [done(30)]);
+      await session(northQueue, north, 10, [done(5)]);
+
+      const week = await expect(200, 'analytics?days=7', ownerCookie);
+      assert.deepEqual(week.summary, {
+        tokens: 4,
+        served: 2,
+        cancelled: 1,
+        noShow: 1,
+        avgWaitMinutes: 20,
+        avgServiceMinutes: 15,
+      });
+      assert.equal(week.previous.tokens, 1);
+      assert.equal(week.daily.length, 7);
+      assert.deepEqual(week.daily.at(-1), {
+        date: week.to,
+        tokens: 4,
+        walkIn: 3,
+        online: 1,
+        served: 2,
+        cancelled: 1,
+        noShow: 1,
+      });
+      assert.equal(
+        week.hourly.reduce((sum, { tokens }) => sum + tokens, 0),
+        4,
+      );
+      assert.deepEqual(week.services, [
+        { id: service.id, name: 'Consultation', tokens: 4 },
+      ]);
+
+      const northOnly = await expect(
+        200,
+        `analytics?days=7&branchId=${north.id}`,
+        ownerCookie,
+      );
+      assert.equal(northOnly.summary.tokens, 3);
+      assert.equal(
+        (await expect(200, 'analytics?days=7', adminCookie)).summary.tokens,
+        3,
+      );
+      const hidden = await expect(
+        200,
+        `analytics?days=7&branchId=${south.id}`,
+        adminCookie,
+      );
+      assert.equal(hidden.summary.tokens, 0);
+      await expect(403, 'analytics', deskCookie);
+      await expect(400, 'analytics?days=5', ownerCookie);
+    },
+  );
 });

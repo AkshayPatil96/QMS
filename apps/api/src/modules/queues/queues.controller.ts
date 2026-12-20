@@ -26,8 +26,10 @@ import {
   type TenantContext,
 } from '../../common/access.js';
 import type { AuthenticatedUser } from '../auth/auth.service.js';
+import { AnalyticsService } from './analytics.service.js';
 import { QueueDisplaysService } from './queue-displays.service.js';
 import {
+  AnalyticsQueryDto,
   CopyQueueScheduleDto,
   CreateQueueDto,
   ListQueuesDto,
@@ -54,7 +56,19 @@ export class QueuesController {
   constructor(
     private readonly queues: QueuesService,
     private readonly displays: QueueDisplaysService,
+    private readonly analytics: AnalyticsService,
   ) {}
+
+  @Get('analytics')
+  @Header('Cache-Control', 'no-store')
+  @RequireOrganizationPermission('queues:configure')
+  @ApiOperation({ summary: 'Token activity for the chosen period' })
+  report(
+    @CurrentTenant() tenant: TenantContext,
+    @Query() query: AnalyticsQueryDto,
+  ) {
+    return this.analytics.report(tenant, query);
+  }
 
   @Get('queues/:queueId/display')
   @Header('Cache-Control', 'no-store')

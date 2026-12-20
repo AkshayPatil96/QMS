@@ -140,7 +140,7 @@ export const previewAdminSections = [
   'health',
   'settings',
 ];
-export const previewResources = ['workspace', 'analytics'];
+export const previewResources = ['workspace'];
 
 // Spell the prefix so a TV reads "GC1-012" as "G C 1, 12" rather than a word.
 const spell = (text: string) => text.split('').join(' ');
