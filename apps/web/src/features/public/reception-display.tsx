@@ -4,6 +4,7 @@ import type { PublicDisplayQueue, PublicDisplaySnapshot } from '@qms/types';
 import { Clock, Monitor, Volume2, VolumeX } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { tokenAnnouncement } from '@/lib/presentation';
+import { brandStyle } from '@/lib/utils';
 import {
   BookingQr,
   bookingHref,
@@ -101,11 +102,21 @@ export function ReceptionDisplay() {
   );
   const announcer = useAnnouncer(calls);
   return (
-    <main id="main-content" className="tv" aria-label="Reception display">
+    <main
+      id="main-content"
+      className="tv"
+      aria-label="Reception display"
+      style={brandStyle(data?.brandColor)}
+    >
       <header className="tv-head">
-        <span className="tv-logo">
-          <Monitor aria-hidden="true" />
-        </span>
+        {data?.logoUrl ? (
+          // eslint-disable-next-line @next/next/no-img-element -- logos are arbitrary external URLs
+          <img className="tv-logo tv-logo-img" src={data.logoUrl} alt="" />
+        ) : (
+          <span className="tv-logo">
+            <Monitor aria-hidden="true" />
+          </span>
+        )}
         <div>
           <h1>{data?.organizationName ?? 'Queue display'}</h1>
           {data && (

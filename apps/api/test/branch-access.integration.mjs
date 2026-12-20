@@ -451,8 +451,14 @@ test('staff limited to some branches only reach those branches', async (t) => {
       where: { id: northQueue.id },
       data: { allowPublicBooking: true },
     });
+    await prisma.organization.update({
+      where: { id: organizationId },
+      data: { brandColor: '#0f766e', logoUrl: 'https://example.com/logo.png' },
+    });
     const board = await snapshot(credential);
     assert.equal(board.branchName, 'North');
+    assert.equal(board.brandColor, '#0f766e');
+    assert.equal(board.logoUrl, 'https://example.com/logo.png');
     assert.deepEqual(board.booking, {
       slug: organization.slug,
       branchSlug: north.slug,

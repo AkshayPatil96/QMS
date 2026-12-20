@@ -255,6 +255,8 @@ export type PublicDisplayQueue = {
 /** A queue link shows one queue; a branch link shows every queue in the branch. */
 export type PublicDisplaySnapshot = {
   organizationName: string;
+  logoUrl: string | null;
+  brandColor: string | null;
   branchName: string;
   timezone: string;
   booking:

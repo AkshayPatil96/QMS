@@ -373,12 +373,10 @@ for (const fixture of [
     const listingUrl = `${api}/public/organizations/${fixture.slug}/booking`;
     const bookingsUrl = `${api}/public/organizations/${fixture.slug}/bookings`;
     const unpublished = await request.get(listingUrl);
-    if (unpublished.status() !== 404) {
-      await expect(unpublished).toBeOK();
-      expect(
-        (await unpublished.json()).offerings.map(({ id }) => id),
-      ).not.toContain(queue.id);
-    }
+    await expect(unpublished).toBeOK();
+    expect(
+      (await unpublished.json()).offerings.map(({ id }) => id),
+    ).not.toContain(queue.id);
     await expect(
       await page.request.patch(`${root}/queues/${queue.id}`, {
         headers,

@@ -33,7 +33,9 @@ const branchSelect = {
   name: true,
   slug: true,
   timezone: true,
-  organization: { select: { name: true, slug: true } },
+  organization: {
+    select: { name: true, slug: true, logoUrl: true, brandColor: true },
+  },
 } satisfies Prisma.BranchSelect;
 const queueSelect = {
   id: true,
@@ -168,6 +170,8 @@ export class QueueDisplaysService {
           const { branch } = queue.branchService;
           return {
             organizationName: branch.organization.name,
+            logoUrl: branch.organization.logoUrl,
+            brandColor: branch.organization.brandColor,
             branchName: branch.name,
             timezone: branch.timezone,
             booking: queue.allowPublicBooking
@@ -201,6 +205,8 @@ export class QueueDisplaysService {
         for (const queue of queues) boards.push(await this.board(tx, queue));
         return {
           organizationName: branch.organization.name,
+          logoUrl: branch.organization.logoUrl,
+          brandColor: branch.organization.brandColor,
           branchName: branch.name,
           timezone: branch.timezone,
           booking: queues.some(({ allowPublicBooking }) => allowPublicBooking)

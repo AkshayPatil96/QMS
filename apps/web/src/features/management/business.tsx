@@ -47,10 +47,8 @@ import { api, listOptions } from '@/lib/api';
 import {
   canManage,
   categoryLabels,
-  previewSettingsTabs,
   roleDescriptions,
   roleLabels,
-  showPreviews,
 } from '@/lib/presentation';
 import { useToast } from '@/providers/query-provider';
 import { StaffInvitations } from './staff-invitations';
@@ -600,10 +598,7 @@ export function SettingsScreen() {
     queryFn: ({ signal }) => api<Organization>(apiPath, { signal }),
   });
   const settings = useSettings(organization.id);
-  const hidden = (key: string) =>
-    !showPreviews && previewSettingsTabs.includes(key);
-  const requested = useSearchParams().get('tab') ?? 'general';
-  const tab = hidden(requested) ? 'general' : requested;
+  const tab = useSearchParams().get('tab') ?? 'general';
   const tabs = [
     ['general', 'General'],
     ['branding', 'Branding'],
@@ -612,15 +607,17 @@ export function SettingsScreen() {
     ['notifications', 'Notifications'],
     ['security', 'Security'],
     ['qr', 'QR code'],
-  ]
-    .filter(([key = '']) => !hidden(key))
-    .map(([key = '', label = '']) => ({
-      key,
-      label,
-      href: `/dashboard/${organization.id}/settings?tab=${key}`,
-    }));
+  ].map(([key = '', label = '']) => ({
+    key,
+    label,
+    href: `/dashboard/${organization.id}/settings?tab=${key}`,
+  }));
+  const saveProfile = async (body: object) => {
+    const updated = await api<Organization>(apiPath, { method: 'PATCH', body });
+    client.setQueryData(['data', apiPath], updated);
+    void client.invalidateQueries({ queryKey: ['session'] });
+  };
   const Sample = {
-    branding: BrandingTab,
     booking: BookingTab,
     notifications: NotificationSettingsTab,
     security: SecurityTab,
@@ -634,6 +631,17 @@ export function SettingsScreen() {
       />
       <LinkTabs label="Settings sections" tabs={tabs} active={tab} />
       {Sample && <Sample />}
+      {tab === 'branding' &&
+        (profile.isPending ? (
+          <LoadingState />
+        ) : profile.isError ? (
+          <ErrorState
+            error={profile.error}
+            retry={() => void profile.refetch()}
+          />
+        ) : (
+          <BrandingTab organization={profile.data} onSave={saveProfile} />
+        ))}
       {tab === 'general' && (
         <Card title="Business information">
           {profile.isPending ? (
@@ -648,12 +656,7 @@ export function SettingsScreen() {
               groups={[{ fields: profileFields }]}
               initial={initialValues(profileFields, profile.data)}
               onSave={async (values) => {
-                const updated = await api<Organization>(apiPath, {
-                  method: 'PATCH',
-                  body: profilePayload(values),
-                });
-                client.setQueryData(['data', apiPath], updated);
-                void client.invalidateQueries({ queryKey: ['session'] });
+                await saveProfile(profilePayload(values));
                 toast('Business information saved');
               }}
             />

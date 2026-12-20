@@ -975,9 +975,14 @@
   width: 2.6em;
   height: 2.6em;
   border-radius: 0.5em;
-  background: var(--brand, #4f46e5);
-  color: #fff;
+  background: var(--primary);
+  color: var(--primary-foreground);
   font-weight: 700;
+}
+.tv-logo-img {
+  padding: 0.25em;
+  background: #fff;
+  object-fit: contain;
 }
 .tv-status {
   margin-left: 1.5em;

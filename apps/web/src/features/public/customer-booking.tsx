@@ -216,6 +216,14 @@ export function CustomerBooking({
             retry={() => void catalog.refetch()}
           />
         </section>
+      ) : !everyOffering.length ? (
+        <section className="stack">
+          <h1>Online booking is unavailable</h1>
+          <p className="muted">
+            {organization?.name} isn’t taking online bookings right now. Please
+            visit reception to get a token.
+          </p>
+        </section>
       ) : (
         <section className="stack">
           <div>

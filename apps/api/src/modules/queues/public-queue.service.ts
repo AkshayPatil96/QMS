@@ -130,8 +130,8 @@ export class PublicQueueService {
             },
           },
         });
-        if (!queues.length)
-          throw new NotFoundException('Public booking is unavailable');
+        // No bookable queues still returns the branding, so the page shows the business.
+        if (!queues.length) return { organization: branding, offerings: [] };
         const scheduled = queues.filter(({ autoSchedule }) => autoSchedule);
         const now = new Date();
         const schedules = await schedulesFor(

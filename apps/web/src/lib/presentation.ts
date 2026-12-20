@@ -141,7 +141,6 @@ export const previewAdminSections = [
   'settings',
 ];
 export const previewResources = ['workspace', 'analytics'];
-export const previewSettingsTabs = ['branding'];
 
 // Spell the prefix so a TV reads "GC1-012" as "G C 1, 12" rather than a word.
 const spell = (text: string) => text.split('').join(' ');
