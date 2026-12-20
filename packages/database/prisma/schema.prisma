@@ -129,6 +129,7 @@ model Branch {
   organization   Organization       @relation(fields: [organizationId], references: [id], onDelete: Restrict)
   branchServices BranchService[]
   members        MembershipBranch[]
+  display        BranchDisplay?
 
   @@unique([organizationId, slug])
   @@unique([organizationId, id])
@@ -412,6 +413,17 @@ model QueueDisplay {
   queue   Queue  @relation(fields: [queueId], references: [id], onDelete: Cascade)
 
   @@map("queue_displays")
+}
+
+// A private TV link that shows every queue in the branch.
+model BranchDisplay {
+  branchId       String @id @map("branch_id") @db.Uuid
+  organizationId String @map("organization_id") @db.Uuid
+  keyHash        String @unique @map("key_hash")
+  branch         Branch @relation(fields: [organizationId, branchId], references: [organizationId, id], onDelete: Cascade)
+
+  @@unique([organizationId, branchId])
+  @@map("branch_displays")
 }
 
 model QueueSession {

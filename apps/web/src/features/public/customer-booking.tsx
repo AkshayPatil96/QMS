@@ -60,10 +60,13 @@ function bookingKey() {
 export function CustomerBooking({
   slug,
   preferredQueue,
+  branch,
   fromQr,
 }: {
   slug: string;
   preferredQueue?: string;
+  /** A branch slug from a branch booking link. */
+  branch?: string;
   fromQr?: boolean;
 }) {
   const location = useBrowserLocation();
@@ -127,7 +130,11 @@ export function CustomerBooking({
       booking.error.status >= 500 ||
       booking.error.status === 429);
   const organization = catalog.data?.organization;
-  const offerings = catalog.data?.offerings ?? [];
+  const everyOffering = catalog.data?.offerings ?? [];
+  // An unknown or emptied branch link falls back to every branch.
+  const atBranch = everyOffering.filter((item) => item.branch.slug === branch);
+  const offerings = atBranch.length ? atBranch : everyOffering;
+  const groups = [...Map.groupBy(offerings, (item) => item.branch.id).values()];
   const offering =
     offerings.find(({ id }) => id === selected) ??
     (offerings.length === 1 && !selected ? offerings[0] : undefined);
@@ -213,7 +220,23 @@ export function CustomerBooking({
         <section className="stack">
           <div>
             <h1>Join the queue</h1>
-            <p className="muted">Get a token for the current session.</p>
+            <p className="muted">
+              {atBranch[0]
+                ? `Get a token at ${atBranch[0].branch.name}.`
+                : 'Get a token for the current session.'}
+              {atBranch.length > 0 &&
+                atBranch.length < everyOffering.length && (
+                  <>
+                    {' '}
+                    <Link
+                      className="text-link"
+                      href={`/c/${encodeURIComponent(slug)}`}
+                    >
+                      See all branches
+                    </Link>
+                  </>
+                )}
+            </p>
           </div>
           {savedToken && (
             <div className="alert alert-info" role="status">
@@ -260,7 +283,10 @@ export function CustomerBooking({
             >
               {offerings.length > 1 || !offering ? (
                 <label className="field">
-                  <span>{labels?.serviceLabel ?? 'Service'} and branch</span>
+                  <span>
+                    {labels?.serviceLabel ?? 'Service'}
+                    {groups.length > 1 && ' and branch'}
+                  </span>
                   <select
                     className="input"
                     value={offering?.id ?? ''}
@@ -270,14 +296,25 @@ export function CustomerBooking({
                     }}
                   >
                     <option value="">Choose a queue</option>
-                    {offerings.map(
-                      ({ id, branch, service, availability: status }) => (
-                        <option key={id} value={id}>
-                          {branch.name} · {service.name} ({availability[status]}
-                          )
-                        </option>
-                      ),
-                    )}
+                    {groups.map((group) => {
+                      const options = group.map(
+                        ({ id, service, availability: status }) => (
+                          <option key={id} value={id}>
+                            {service.name} ({availability[status]})
+                          </option>
+                        ),
+                      );
+                      return groups.length > 1 ? (
+                        <optgroup
+                          key={group[0]?.branch.id}
+                          label={group[0]?.branch.name}
+                        >
+                          {options}
+                        </optgroup>
+                      ) : (
+                        options
+                      );
+                    })}
                   </select>
                 </label>
               ) : null}

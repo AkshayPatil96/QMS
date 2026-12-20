@@ -425,4 +425,58 @@ test('staff limited to some branches only reach those branches', async (t) => {
       );
     },
   );
+  await t.test('a branch display shows every queue in the branch', async () => {
+    const display = `branches/${north.id}/display`;
+    await expect(404, `branches/${south.id}/display`, adminCookie);
+    await expect(404, `branches/${south.id}/display`, adminCookie, 'POST');
+    await expect(403, display, deskCookie, 'POST');
+    assert.deepEqual(await expect(200, display, adminCookie), {
+      enabled: false,
+    });
+    const { credential } = await expect(201, display, adminCookie, 'POST');
+    assert.deepEqual(await expect(200, display, adminCookie), {
+      enabled: true,
+    });
+    const snapshot = async (key, status = 200) => {
+      const response = await fetch(
+        `${await app.getUrl()}/api/v1/public/display`,
+        {
+          headers: { Authorization: `Bearer ${key}` },
+        },
+      );
+      assert.equal(response.status, status);
+      return response.json();
+    };
+    await prisma.queue.update({
+      where: { id: northQueue.id },
+      data: { allowPublicBooking: true },
+    });
+    const board = await snapshot(credential);
+    assert.equal(board.branchName, 'North');
+    assert.deepEqual(board.booking, {
+      slug: organization.slug,
+      branchSlug: north.slug,
+    });
+    assert.deepEqual(
+      board.queues.map(({ id }) => id),
+      [northQueue.id],
+    );
+
+    const queue = await expect(
+      201,
+      `queues/${southQueue.id}/display`,
+      ownerCookie,
+      'POST',
+    );
+    const single = await snapshot(queue.credential);
+    assert.equal(single.branchName, 'South');
+    assert.equal(single.booking, null);
+    assert.deepEqual(
+      single.queues.map(({ id, name }) => [id, name]),
+      [[southQueue.id, 'South desk']],
+    );
+
+    await expect(204, display, adminCookie, 'DELETE');
+    await snapshot(credential, 404);
+  });
 });

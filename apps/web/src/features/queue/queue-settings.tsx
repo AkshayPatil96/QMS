@@ -107,7 +107,20 @@ export function QueueSettingsScreen({
             groups.map(([branchName, list]) => (
               <div className="branch-group" key={branchName}>
                 {groups.length > 1 && (
-                  <h2 className="branch-group-title">{branchName}</h2>
+                  <div className="row wrap branch-group-head">
+                    <h2 className="branch-group-title">{branchName}</h2>
+                    {list[0] &&
+                      list.some(
+                        ({ allowPublicBooking }) => allowPublicBooking,
+                      ) && (
+                        <BookingShareButton
+                          slug={membership.organization.slug}
+                          target={{ branchSlug: list[0].branch.slug }}
+                          name={`Every online queue at ${branchName}`}
+                          label="Branch booking link"
+                        />
+                      )}
+                  </div>
                 )}
                 <div className="grid-3 queue-settings-grid">
                   {list.map((queue) => (
@@ -203,7 +216,7 @@ export function QueueSettingsScreen({
                           queue.status === 'ACTIVE' && (
                             <BookingShareButton
                               slug={membership.organization.slug}
-                              queueId={queue.id}
+                              target={{ queueId: queue.id }}
                               name={queue.name}
                             />
                           )}

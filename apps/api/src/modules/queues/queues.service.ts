@@ -110,6 +110,7 @@ export class QueuesService {
                   select: {
                     id: true,
                     name: true,
+                    slug: true,
                     timezone: true,
                     status: true,
                   },
