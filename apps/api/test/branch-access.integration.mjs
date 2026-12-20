@@ -391,4 +391,38 @@ test('staff limited to some branches only reach those branches', async (t) => {
       );
     },
   );
+
+  await t.test(
+    'a receptionist needs branches once there are several',
+    async () => {
+      await expect(400, 'staff-invitations', ownerCookie, 'POST', {
+        email: `no-branch-${key}@example.test`,
+        role: 'RECEPTIONIST',
+      });
+      // Invitations from before branch access can still be resent.
+      const legacy = await prisma.staffInvitation.create({
+        data: {
+          organizationId,
+          invitedById: owner.user.id,
+          email: `legacy-${key}@example.test`,
+          role: 'RECEPTIONIST',
+          tokenHash: randomBytes(32).toString('hex'),
+          expiresAt: new Date(Date.now() + 3_600_000),
+        },
+      });
+      const resent = await expect(
+        200,
+        `staff-invitations/${legacy.id}/resend`,
+        ownerCookie,
+        'POST',
+      );
+      assert.deepEqual(resent.branchIds, []);
+      await expect(
+        404,
+        `staff-invitations/${legacy.id}/resend`,
+        adminCookie,
+        'POST',
+      );
+    },
+  );
 });
