@@ -14,6 +14,11 @@ import type {
 } from '@qms/types';
 import { specialDaySchema, weeklyHoursSchema } from '@qms/validation';
 import type { TenantContext } from '../../common/access.js';
+import {
+  type BranchScope,
+  branchWhere,
+  requireBranch,
+} from '../../common/branch-scope.js';
 import { hasPrismaCode } from '../../common/prisma-error.js';
 import {
   type DatabaseClient,
@@ -49,8 +54,6 @@ import {
   validOrBadRequest,
 } from './queue-session.js';
 
-type Tenant = Pick<TenantContext, 'organizationId'>;
-
 function scheduleInput({ weeklyHours }: { weeklyHours?: unknown }) {
   return weeklyHours === undefined
     ? {}
@@ -82,10 +85,16 @@ function specialDayView(day: {
 export class QueuesService {
   constructor(@Inject(PRISMA) private readonly prisma: DatabaseClient) {}
 
-  async list({ organizationId }: TenantContext, query: ListQueuesDto) {
+  async list(tenant: TenantContext, query: ListQueuesDto) {
+    const { organizationId } = tenant;
     const { page, limit, status, branchId, serviceId, sortBy, sortOrder } =
       query;
-    const where = { organizationId, status, branchId, serviceId };
+    const where = {
+      organizationId,
+      status,
+      serviceId,
+      ...branchWhere(tenant, branchId),
+    };
     const [items, total] = await this.prisma.$transaction(
       [
         this.prisma.queue.findMany({
@@ -189,9 +198,13 @@ export class QueuesService {
     };
   }
 
-  async get({ organizationId }: TenantContext, id: string) {
+  async get(tenant: TenantContext, id: string) {
     const queue = await this.prisma.queue.findUnique({
-      where: { id, organizationId },
+      where: {
+        id,
+        organizationId: tenant.organizationId,
+        ...branchWhere(tenant),
+      },
     });
     if (!queue) throw new NotFoundException('Queue not found');
     return queue;
@@ -199,9 +212,11 @@ export class QueuesService {
 
   async create(
     actorUserId: string,
-    { organizationId }: TenantContext,
+    tenant: TenantContext,
     input: CreateQueueDto,
   ) {
+    const { organizationId } = tenant;
+    requireBranch(tenant, input.branchId, 'Branch service offering not found');
     const data = { ...input, ...scheduleInput(input), organizationId };
     try {
       return await this.prisma.$transaction(async (tx) => {
@@ -227,14 +242,15 @@ export class QueuesService {
 
   async update(
     actorUserId: string,
-    { organizationId }: TenantContext,
+    tenant: TenantContext,
     id: string,
     input: UpdateQueueDto,
   ) {
+    const { organizationId } = tenant;
     try {
       return await this.prisma.$transaction(async (tx) => {
         const queue = await tx.queue.update({
-          where: { id, organizationId },
+          where: { id, organizationId, ...branchWhere(tenant) },
           data: { ...input, ...scheduleInput(input) },
         });
         if (input.status === 'ACTIVE') await requireActiveOffering(tx, queue);
@@ -257,21 +273,23 @@ export class QueuesService {
   }
 
   async listSessions(
-    { organizationId }: TenantContext,
+    tenant: TenantContext,
     queueId: string,
     query: ListQueueSessionsDto,
   ) {
+    const { organizationId } = tenant;
     const { page, limit, status, serviceDate, sortOrder } = query;
     const where = {
       organizationId,
       queueId,
+      ...branchWhere(tenant),
       status,
       serviceDate: serviceDate ? new Date(serviceDate) : undefined,
     };
     const [queue, sessions, total] = await this.prisma.$transaction(
       [
         this.prisma.queue.findUnique({
-          where: { organizationId, id: queueId },
+          where: { organizationId, id: queueId, ...branchWhere(tenant) },
           select: { id: true },
         }),
         this.prisma.queueSession.findMany({
@@ -292,11 +310,12 @@ export class QueuesService {
   // running or next slot today, unless that slot already had its session.
   async openSession(
     actorUserId: string | null,
-    { organizationId }: Tenant,
+    scope: BranchScope,
     queueId: string,
     slot?: Slot,
     onlineBooking?: boolean,
   ) {
+    const { organizationId } = scope;
     try {
       return await this.prisma.$transaction(async (tx) => {
         const locked = await tx.$queryRaw<{ id: string }[]>`
@@ -306,6 +325,7 @@ export class QueuesService {
         const queue = await tx.queue.findUniqueOrThrow({
           where: { organizationId, id: queueId },
         });
+        requireBranch(scope, queue.branchId, 'Queue not found');
         if (queue.status !== 'ACTIVE')
           throw new ConflictException('Queue is inactive');
         const { timezone } = await requireActiveOffering(tx, queue);
@@ -381,12 +401,13 @@ export class QueuesService {
 
   changeSession(
     actorUserId: string | null,
-    { organizationId }: Tenant,
+    scope: BranchScope,
     id: string,
     action: QueueSessionAction,
   ) {
+    const { organizationId } = scope;
     return this.prisma.$transaction(async (tx) => {
-      const session = await lockSession(tx, organizationId, id);
+      const session = await lockSession(tx, scope, id);
       if (
         session.status === 'CLOSED' ||
         (action === 'PAUSE' && session.status !== 'OPEN') ||
@@ -479,13 +500,14 @@ export class QueuesService {
   // Walk-ins carry on either way; this only stops or restarts the booking page.
   setOnlineBooking(
     actorUserId: string,
-    { organizationId }: Tenant,
+    scope: BranchScope,
     id: string,
     enabled: boolean,
     message?: string,
   ) {
+    const { organizationId } = scope;
     return this.prisma.$transaction(async (tx) => {
-      const session = await lockSession(tx, organizationId, id);
+      const session = await lockSession(tx, scope, id);
       if (session.status === 'CLOSED')
         throw new ConflictException('Queue session is closed');
       const updated = await tx.queueSession.update({
@@ -531,9 +553,13 @@ export class QueuesService {
     return used ? undefined : slot;
   }
 
-  private async queueWithTimezone(organizationId: string, id: string) {
+  private async queueWithTimezone(scope: BranchScope, id: string) {
     const queue = await this.prisma.queue.findUnique({
-      where: { organizationId, id },
+      where: {
+        organizationId: scope.organizationId,
+        id,
+        ...branchWhere(scope),
+      },
       select: {
         id: true,
         branchId: true,
@@ -547,8 +573,9 @@ export class QueuesService {
     return { ...queue, timezone: queue.branchService.branch.timezone };
   }
 
-  async listSpecialDays({ organizationId }: TenantContext, queueId: string) {
-    const { timezone } = await this.queueWithTimezone(organizationId, queueId);
+  async listSpecialDays(tenant: TenantContext, queueId: string) {
+    const { organizationId } = tenant;
+    const { timezone } = await this.queueWithTimezone(tenant, queueId);
     const days = await this.prisma.queueSpecialDay.findMany({
       where: {
         organizationId,
@@ -572,7 +599,7 @@ export class QueuesService {
       specialDaySchema,
       input,
     );
-    const queue = await this.queueWithTimezone(organizationId, queueId);
+    const queue = await this.queueWithTimezone(context, queueId);
     const today = localDate(new Date(), queue.timezone);
     if (to < today)
       throw new BadRequestException('Choose today or a later date');
@@ -642,10 +669,12 @@ export class QueuesService {
 
   async removeSpecialDay(
     actorUserId: string,
-    { organizationId }: TenantContext,
+    tenant: TenantContext,
     queueId: string,
     id: string,
   ) {
+    const { organizationId } = tenant;
+    await this.queueWithTimezone(tenant, queueId);
     return this.prisma.$transaction(async (tx) => {
       const { count } = await tx.queueSpecialDay.deleteMany({
         where: { organizationId, queueId, id },
@@ -667,11 +696,12 @@ export class QueuesService {
   // queues in the same branch, since they share the branch time zone.
   async copySchedule(
     actorUserId: string,
-    { organizationId }: TenantContext,
+    tenant: TenantContext,
     queueId: string,
     queueIds: string[],
   ) {
-    const source = await this.queueWithTimezone(organizationId, queueId);
+    const { organizationId } = tenant;
+    const source = await this.queueWithTimezone(tenant, queueId);
     const ids = [...new Set(queueIds.map((id) => id.toLowerCase()))].filter(
       (id) => id !== source.id,
     );
@@ -700,14 +730,12 @@ export class QueuesService {
     });
   }
 
-  snapshot(
-    { organizationId }: TenantContext,
-    id: string,
-  ): Promise<QueueSessionSnapshot> {
+  snapshot(tenant: TenantContext, id: string): Promise<QueueSessionSnapshot> {
+    const { organizationId } = tenant;
     return this.prisma.$transaction(
       async (tx) => {
         const session = await tx.queueSession.findUnique({
-          where: { organizationId, id },
+          where: { organizationId, id, ...branchWhere(tenant) },
         });
         if (!session) throw new NotFoundException('Queue session not found');
         const where = { organizationId, sessionId: id };

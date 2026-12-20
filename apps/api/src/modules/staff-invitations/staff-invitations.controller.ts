@@ -11,7 +11,13 @@ import {
   Query,
   Req,
 } from '@nestjs/common';
-import { ApiParam, ApiProperty, ApiTags, OmitType } from '@nestjs/swagger';
+import {
+  ApiParam,
+  ApiProperty,
+  ApiPropertyOptional,
+  ApiTags,
+  OmitType,
+} from '@nestjs/swagger';
 import type { StaffInviteRole } from '@qms/types';
 import {
   ownerSetupCodePattern,
@@ -21,8 +27,12 @@ import {
 } from '@qms/validation';
 import { Transform } from 'class-transformer';
 import {
+  ArrayMaxSize,
+  ArrayUnique,
+  IsArray,
   IsEmail,
   IsIn,
+  IsUUID,
   IsString,
   Length,
   Matches,
@@ -37,7 +47,7 @@ import {
   type TenantContext,
 } from '../../common/access.js';
 import { RequireTrustedOrigin } from '../../common/csrf.js';
-import { ListRecordsDto, trim } from '../../common/dto.js';
+import { ifProvided, ListRecordsDto, trim } from '../../common/dto.js';
 import { StrongPassword } from '../../common/password-policy.js';
 import { AuthRateLimitService } from '../auth/auth-rate-limit.service.js';
 import type { AuthenticatedUser } from '../auth/auth.service.js';
@@ -55,6 +65,18 @@ class CreateInvitationDto {
   @ApiProperty({ enum: [...staffInviteRoles] })
   @IsIn(staffInviteRoles)
   role!: StaffInviteRole;
+
+  @ApiPropertyOptional({
+    type: [String],
+    format: 'uuid',
+    description: 'Branches the new member works in. Empty means every branch.',
+  })
+  @ifProvided()
+  @IsArray()
+  @ArrayMaxSize(200)
+  @ArrayUnique()
+  @IsUUID(undefined, { each: true })
+  branchIds?: string[];
 }
 
 class InvitationCodeDto {
@@ -107,7 +129,7 @@ export class StaffInvitationsController {
     @CurrentTenant() tenant: TenantContext,
     @Query() query: InvitationPageDto,
   ) {
-    return this.invites.list(tenant.organizationId, query.page, query.limit);
+    return this.invites.list(tenant, query.page, query.limit);
   }
 
   @Post()
@@ -118,7 +140,7 @@ export class StaffInvitationsController {
     @Body() input: CreateInvitationDto,
   ) {
     await this.limiter.consume('staff-invitation-send', actor.id, 20, 3600);
-    return this.invites.issue(tenant.organizationId, actor.id, input);
+    return this.invites.issue(tenant, actor.id, input);
   }
 
   @Post(':invitationId/resend')
@@ -130,7 +152,7 @@ export class StaffInvitationsController {
     @Param('invitationId', ParseUUIDPipe) id: string,
   ) {
     await this.limiter.consume('staff-invitation-send', actor.id, 20, 3600);
-    return this.invites.issue(tenant.organizationId, actor.id, { id });
+    return this.invites.issue(tenant, actor.id, { id });
   }
 
   @Delete(':invitationId')
@@ -141,7 +163,7 @@ export class StaffInvitationsController {
     @CurrentUser() actor: AuthenticatedUser,
     @Param('invitationId', ParseUUIDPipe) id: string,
   ) {
-    return this.invites.revoke(tenant.organizationId, actor.id, id);
+    return this.invites.revoke(tenant, actor.id, id);
   }
 }
 

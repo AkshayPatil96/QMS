@@ -66,11 +66,12 @@ import {
 } from '@/lib/presentation';
 import { SessionBadge } from '@/features/sample/badges';
 import { useNow } from '@/features/sample/queue-store';
+import { accessLost, canOperateQueue } from '@/features/queue/queue-data';
 import {
-  accessLost,
-  canOperateQueue,
-  useQueues,
-} from '@/features/queue/queue-data';
+  BranchProvider,
+  BranchSwitcher,
+  useBranchQueues,
+} from './branch-scope';
 import { useSession, type Session } from './session';
 
 type TenantWorkspace = {
@@ -364,7 +365,7 @@ function WorkspaceShell({
   const pathname = usePathname();
   const [mobileMenu, setMobileMenu] = useState(false);
   const organization = membership?.organization;
-  const queues = useQueues(
+  const queues = useBranchQueues(
     membership && canOperateQueue(membership.role)
       ? organization?.id
       : undefined,
@@ -430,6 +431,7 @@ function WorkspaceShell({
           <ArrowLeftRight className="trailing" />
         </Link>
       )}
+      {organization && <BranchSwitcher />}
       <nav
         className="side-nav"
         aria-label={
@@ -594,19 +596,15 @@ export function ProtectedWorkspace({
         </Link>
       </main>
     );
+  if (!membership)
+    return <WorkspaceShell session={session}>{children}</WorkspaceShell>;
   return (
-    <WorkspaceShell
-      session={session}
-      membership={membership}
-      terms={membership ? terms : undefined}
-    >
-      {membership ? (
+    <BranchProvider organizationId={membership.organization.id}>
+      <WorkspaceShell session={session} membership={membership} terms={terms}>
         <Tenant.Provider value={{ membership, userId: session.user.id, terms }}>
           {children}
         </Tenant.Provider>
-      ) : (
-        children
-      )}
-    </WorkspaceShell>
+      </WorkspaceShell>
+    </BranchProvider>
   );
 }

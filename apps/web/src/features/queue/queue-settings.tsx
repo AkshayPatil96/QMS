@@ -38,6 +38,7 @@ import {
   useQueueMutation,
   useQueues,
 } from './queue-data';
+import { useBranch, useBranchQueues } from '@/features/auth/branch-scope';
 import { QueueStale } from './queue-ui';
 import { OnlineBookingSwitch } from './online-booking';
 
@@ -51,7 +52,7 @@ export function QueueSettingsScreen({
   const { membership, terms } = useWorkspace();
   const organizationId = membership.organization.id;
   const manager = canManage(membership.role);
-  const queues = useQueues(manager ? organizationId : undefined);
+  const queues = useBranchQueues(manager ? organizationId : undefined);
   const [edit, setEdit] = useState<QueueSummary | 'new' | undefined>();
   const base = `/dashboard/${organizationId}`;
   if (!manager)
@@ -70,6 +71,13 @@ export function QueueSettingsScreen({
     );
   const editing = edit === 'new' ? undefined : edit;
   const selected = queues.data?.find(({ id }) => id === initialQueue);
+  const ordered = selected
+    ? [selected, ...(queues.data ?? []).filter(({ id }) => id !== selected.id)]
+    : (queues.data ?? []);
+  // Under All branches, cards sit under a heading per branch.
+  const groups = [
+    ...Map.groupBy(ordered, (queue) => queue.branch.name).entries(),
+  ].sort(([a], [b]) => a.localeCompare(b));
   return (
     <>
       <PageHeading
@@ -96,122 +104,128 @@ export function QueueSettingsScreen({
             retry={() => void queues.refetch()}
           />
           {queues.data.length ? (
-            <div className="grid-3 queue-settings-grid">
-              {(selected
-                ? [
-                    selected,
-                    ...queues.data.filter(({ id }) => id !== selected.id),
-                  ]
-                : queues.data
-              ).map((queue) => (
-                <section
-                  className="card"
-                  key={queue.id}
-                  aria-label={queue.name}
-                >
-                  <header className="card-header">
-                    <div>
-                      <h2>{queue.name}</h2>
-                      <p>
-                        {queue.branch.name} · {queue.service.name}
-                      </p>
-                    </div>
-                    <StatusBadge status={queue.status} />
-                  </header>
-                  <div className="card-body">
-                    <dl className="details detail-grid">
-                      <div>
-                        <dt>Token prefix</dt>
-                        <dd className="num">{queue.tokenPrefix}</dd>
-                      </div>
-                      <div>
-                        <dt>Capacity</dt>
-                        <dd>{queue.maxTokens ?? 'Unlimited'}</dd>
-                      </div>
-                      <div>
-                        <dt>Check-in</dt>
-                        <dd>
-                          {queue.requiresCheckIn ? 'Required' : 'Optional'}
-                        </dd>
-                      </div>
-                      <div>
-                        <dt>Online booking</dt>
-                        <dd>
-                          {!queue.allowPublicBooking
-                            ? 'Off'
-                            : queue.onlineBookingQuota === null
-                              ? 'Allowed'
-                              : `Up to ${queue.onlineBookingQuota} a session`}
-                        </dd>
-                      </div>
-                      {queue.allowPublicBooking && (
-                        <div className="detail-wide">
-                          <dt>This session</dt>
-                          <dd className="small">
-                            {queue.activeSession ? (
-                              <OnlineBookingSwitch
-                                queue={queue}
-                                sessionId={queue.activeSession.id}
-                                enabled={queue.activeSession.onlineBooking}
-                              />
-                            ) : (
-                              <span className="muted">
-                                Online booking opens with the next session
-                              </span>
-                            )}
-                          </dd>
+            groups.map(([branchName, list]) => (
+              <div className="branch-group" key={branchName}>
+                {groups.length > 1 && (
+                  <h2 className="branch-group-title">{branchName}</h2>
+                )}
+                <div className="grid-3 queue-settings-grid">
+                  {list.map((queue) => (
+                    <section
+                      className="card"
+                      key={queue.id}
+                      aria-label={queue.name}
+                    >
+                      <header className="card-header">
+                        <div>
+                          <h2>{queue.name}</h2>
+                          <p>
+                            {queue.branch.name} · {queue.service.name}
+                          </p>
                         </div>
-                      )}
-                      <div className="detail-wide">
-                        <dt>Opening hours</dt>
-                        <dd>
-                          {queue.autoSchedule ? (
-                            <>
-                              <ul className="hours-summary">
-                                {hoursSummary(queue.weeklyHours).map((row) => (
-                                  <li key={row.days}>
-                                    <span className="strong">{row.days}</span>{' '}
-                                    {row.hours}
-                                  </li>
-                                ))}
-                              </ul>
-                              <SpecialDayNotices
-                                days={queue.specialDays}
-                                timeZone={queue.branch.timezone}
-                              />
-                            </>
-                          ) : (
-                            'Opened and closed by staff'
+                        <StatusBadge status={queue.status} />
+                      </header>
+                      <div className="card-body">
+                        <dl className="details detail-grid">
+                          <div>
+                            <dt>Token prefix</dt>
+                            <dd className="num">{queue.tokenPrefix}</dd>
+                          </div>
+                          <div>
+                            <dt>Capacity</dt>
+                            <dd>{queue.maxTokens ?? 'Unlimited'}</dd>
+                          </div>
+                          <div>
+                            <dt>Check-in</dt>
+                            <dd>
+                              {queue.requiresCheckIn ? 'Required' : 'Optional'}
+                            </dd>
+                          </div>
+                          <div>
+                            <dt>Online booking</dt>
+                            <dd>
+                              {!queue.allowPublicBooking
+                                ? 'Off'
+                                : queue.onlineBookingQuota === null
+                                  ? 'Allowed'
+                                  : `Up to ${queue.onlineBookingQuota} a session`}
+                            </dd>
+                          </div>
+                          {queue.allowPublicBooking && (
+                            <div className="detail-wide">
+                              <dt>This session</dt>
+                              <dd className="small">
+                                {queue.activeSession ? (
+                                  <OnlineBookingSwitch
+                                    queue={queue}
+                                    sessionId={queue.activeSession.id}
+                                    enabled={queue.activeSession.onlineBooking}
+                                  />
+                                ) : (
+                                  <span className="muted">
+                                    Online booking opens with the next session
+                                  </span>
+                                )}
+                              </dd>
+                            </div>
                           )}
-                        </dd>
+                          <div className="detail-wide">
+                            <dt>Opening hours</dt>
+                            <dd>
+                              {queue.autoSchedule ? (
+                                <>
+                                  <ul className="hours-summary">
+                                    {hoursSummary(queue.weeklyHours).map(
+                                      (row) => (
+                                        <li key={row.days}>
+                                          <span className="strong">
+                                            {row.days}
+                                          </span>{' '}
+                                          {row.hours}
+                                        </li>
+                                      ),
+                                    )}
+                                  </ul>
+                                  <SpecialDayNotices
+                                    days={queue.specialDays}
+                                    timeZone={queue.branch.timezone}
+                                  />
+                                </>
+                              ) : (
+                                'Opened and closed by staff'
+                              )}
+                            </dd>
+                          </div>
+                        </dl>
                       </div>
-                    </dl>
-                  </div>
-                  <footer className="card-footer">
-                    {queue.allowPublicBooking && queue.status === 'ACTIVE' && (
-                      <BookingShareButton
-                        slug={membership.organization.slug}
-                        queueId={queue.id}
-                        name={queue.name}
-                      />
-                    )}
-                    <button
-                      type="button"
-                      className="btn"
-                      onClick={() => setEdit(queue)}
-                    >
-                      Edit queue
-                    </button>
-                    <Link
-                      className="btn"
-                      href={`${base}/queue?queue=${queue.id}`}
-                    >
-                      Open Live Queue
-                    </Link>
-                  </footer>
-                </section>
-              ))}
-            </div>
+                      <footer className="card-footer">
+                        {queue.allowPublicBooking &&
+                          queue.status === 'ACTIVE' && (
+                            <BookingShareButton
+                              slug={membership.organization.slug}
+                              queueId={queue.id}
+                              name={queue.name}
+                            />
+                          )}
+                        <button
+                          type="button"
+                          className="btn"
+                          onClick={() => setEdit(queue)}
+                        >
+                          Edit queue
+                        </button>
+                        <Link
+                          className="btn"
+                          href={`${base}/queue?queue=${queue.id}`}
+                        >
+                          Open Live Queue
+                        </Link>
+                      </footer>
+                    </section>
+                  ))}
+                </div>
+              </div>
+            ))
           ) : (
             <section className="card">
               <EmptyState
@@ -228,7 +242,6 @@ export function QueueSettingsScreen({
           key={editing?.id ?? 'new'}
           organizationId={organizationId}
           queue={editing}
-          queues={queues.data ?? []}
           terms={terms}
           onClose={() => setEdit(undefined)}
         />
@@ -240,19 +253,20 @@ export function QueueSettingsScreen({
 function QueueForm({
   organizationId,
   queue,
-  queues,
   terms,
   onClose,
 }: {
   organizationId: string;
   queue?: QueueSummary;
-  queues: QueueSummary[];
   terms: Terms;
   onClose: () => void;
 }) {
   const field = useId();
   const toast = useToast();
-  const [branchId, setBranchId] = useState('');
+  // Every branch's queues, so an offering that already has one is hidden.
+  const queues = useQueues(organizationId).data ?? [];
+  const current = useBranch().branch;
+  const [branchId, setBranchId] = useState(current?.id ?? '');
   const [serviceId, setServiceId] = useState('');
   const [hours, setHours] = useState(queue?.weeklyHours ?? closedWeek);
   const [hoursError, setHoursError] = useState<string>();

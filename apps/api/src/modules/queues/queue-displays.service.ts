@@ -1,6 +1,7 @@
 import { createHash, randomBytes } from 'node:crypto';
 import { Inject, Injectable, NotFoundException } from '@nestjs/common';
 import type { PublicDisplaySnapshot } from '@qms/types';
+import { type BranchScope, branchWhere } from '../../common/branch-scope.js';
 import {
   type DatabaseClient,
   PRISMA,
@@ -12,9 +13,10 @@ const hash = (key: string) => createHash('sha256').update(key).digest('hex');
 export class QueueDisplaysService {
   constructor(@Inject(PRISMA) private readonly prisma: DatabaseClient) {}
 
-  async status(organizationId: string, queueId: string) {
+  async status(scope: BranchScope, queueId: string) {
+    const { organizationId } = scope;
     const queue = await this.prisma.queue.findUnique({
-      where: { id: queueId, organizationId },
+      where: { id: queueId, organizationId, ...branchWhere(scope) },
       select: { display: { select: { queueId: true } } },
     });
     if (!queue)
@@ -22,12 +24,13 @@ export class QueueDisplaysService {
     return { enabled: queue.display !== null };
   }
 
-  async issue(organizationId: string, queueId: string, userId: string) {
+  async issue(scope: BranchScope, queueId: string, userId: string) {
+    const { organizationId } = scope;
     const credential = randomBytes(32).toString('base64url');
     const keyHash = hash(credential);
     await this.prisma.$transaction(async (tx) => {
       const queue = await tx.queue.findUnique({
-        where: { id: queueId, organizationId },
+        where: { id: queueId, organizationId, ...branchWhere(scope) },
         select: { id: true },
       });
       if (!queue)
@@ -50,10 +53,11 @@ export class QueueDisplaysService {
     return { credential };
   }
 
-  async revoke(organizationId: string, queueId: string, userId: string) {
+  async revoke(scope: BranchScope, queueId: string, userId: string) {
+    const { organizationId } = scope;
     await this.prisma.$transaction(async (tx) => {
       const queue = await tx.queue.findUnique({
-        where: { id: queueId, organizationId },
+        where: { id: queueId, organizationId, ...branchWhere(scope) },
         select: { id: true },
       });
       if (!queue)

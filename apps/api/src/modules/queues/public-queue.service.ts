@@ -225,7 +225,7 @@ export class PublicQueueService {
     try {
       token = await this.tokens.issueToken(
         null,
-        organization.id,
+        { organizationId: organization.id },
         sessionId.toLowerCase(),
         key,
         customer,

@@ -59,6 +59,8 @@ export type Membership = {
   user: Pick<StaffUser, 'id' | 'email' | 'firstName' | 'lastName'> & {
     status: Status;
   };
+  /** Empty means every branch. */
+  branchIds: string[];
 };
 export type Branch = {
   id: string;
@@ -115,6 +117,7 @@ export type StaffInvitation = {
   id: string;
   email: string;
   role: StaffInviteRole;
+  branchIds: string[];
   expiresAt: string;
 };
 export type StaffInvitationResult = StaffInvitation &

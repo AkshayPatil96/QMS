@@ -435,9 +435,34 @@ svg {
   min-width: 0;
   gap: 5px;
 }
-.field label {
+.field label,
+.field-label {
   font-size: 13px;
   font-weight: 600;
+}
+.check-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.field .check {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 36px;
+  padding: 0 12px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  font-weight: 500;
+  cursor: pointer;
+}
+.field .check:has(input:checked) {
+  border-color: var(--primary);
+}
+.check input {
+  width: 16px;
+  height: 16px;
+  accent-color: var(--primary);
 }
 .field-full {
   grid-column: 1 / -1;
@@ -698,6 +723,47 @@ svg {
   display: block;
   color: var(--muted-foreground);
   font-size: 12px;
+}
+.branch-switch {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  min-width: 0;
+  margin-top: -7px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: 0 9px;
+  min-height: 38px;
+  background: var(--card);
+  color: var(--muted-foreground);
+}
+.branch-switch:focus-within,
+.branch-switch:has(select):hover {
+  border-color: var(--ring);
+}
+.branch-switch > svg {
+  width: 16px;
+  height: 16px;
+  flex: none;
+}
+.branch-switch select {
+  flex: 1;
+  min-width: 0;
+  min-height: 36px;
+  border: 0;
+  background: transparent;
+  color: var(--foreground);
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+.branch-switch select:focus-visible {
+  outline: none;
+}
+.branch-switch-name {
+  color: var(--foreground);
+  font-weight: 600;
+  overflow-wrap: anywhere;
 }
 .trailing {
   margin-left: auto;
