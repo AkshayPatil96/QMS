@@ -179,8 +179,8 @@ test('clinic publishes a QR booking and follows it on the tracker and reception 
 
     await page.goto(`${dashboard}/displays`);
     await page
-      .getByRole('combobox', { name: 'Queue', exact: true })
-      .selectOption(queueId);
+      .getByRole('combobox', { name: 'Show on the screen', exact: true })
+      .selectOption(`queues/${queueId}`);
     await page.getByRole('button', { name: 'Create display link' }).click();
     const displayLink = await page
       .getByLabel('Private display link')

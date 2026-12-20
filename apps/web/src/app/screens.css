@@ -657,6 +657,13 @@
   font-size: 15px;
   font-weight: 650;
 }
+.branch-group-head {
+  justify-content: space-between;
+  margin-bottom: 12px;
+}
+.branch-group-head .branch-group-title {
+  margin: 0;
+}
 .queue-settings-grid .card {
   min-width: 0;
 }
@@ -1101,6 +1108,60 @@
   color: #94a3b8;
   font-size: 0.55em;
   font-weight: 500;
+}
+/* A branch screen: one lane per queue. */
+.tv-board {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 16em), 1fr));
+  gap: 1.2em;
+  align-content: start;
+  padding: 1.6em;
+}
+.tv-lane {
+  display: grid;
+  gap: 0.8em;
+  align-content: start;
+}
+.tv-lane-head {
+  display: flex;
+  gap: 0.6em;
+  align-items: center;
+  justify-content: space-between;
+}
+.tv-lane-head h2 {
+  font-size: 1.8em;
+  font-weight: 650;
+}
+.tv-lane-head .badge {
+  flex: none;
+  padding: 0.3em 0.7em;
+  font-size: 1em;
+}
+.tv-lane .tv-now {
+  padding: 1em;
+}
+.tv-lane .tv-now-token {
+  overflow-wrap: anywhere;
+  font-size: clamp(2.5rem, 5vw, 6rem);
+}
+.tv-lane .tv-room {
+  font-size: 1.5em;
+}
+.tv-lane-next {
+  display: grid;
+  gap: 0.5em;
+}
+.tv-lane .tv-next-item {
+  padding: 0.4em 0.8em;
+  font-size: 1.5em;
+}
+.tv-foot {
+  display: flex;
+  gap: 1em;
+  align-items: center;
+  padding: 0.6em 1.6em;
+  border-top: 1px solid #1c2536;
+  font-size: 1.2em;
 }
 /* customer portal */
 .cx-wrap {

@@ -12,21 +12,23 @@ import {
 
 export function BookingShareButton({
   slug,
-  queueId,
+  target,
   name,
+  label = 'Booking link & QR',
 }: {
   slug: string;
-  queueId: string;
+  target: { queueId: string } | { branchSlug: string };
   name: string;
+  label?: string;
 }) {
   const [open, setOpen] = useState(false);
   const location = useBrowserLocation();
   const canvas = useRef<HTMLCanvasElement>(null);
-  const href = bookingHref(slug, queueId);
+  const href = bookingHref(slug, target);
   return (
     <>
       <button className="btn" type="button" onClick={() => setOpen(true)}>
-        <QrCode aria-hidden="true" /> Booking link &amp; QR
+        <QrCode aria-hidden="true" /> {label}
       </button>
       {open && location && (
         <Dialog
@@ -36,7 +38,7 @@ export function BookingShareButton({
         >
           <div className="stack">
             <BookingQr
-              href={bookingHref(slug, queueId, true)}
+              href={bookingHref(slug, target, true)}
               size={256}
               canvasRef={canvas}
             />
@@ -55,7 +57,7 @@ export function BookingShareButton({
                   if (!canvas.current) return;
                   const download = document.createElement('a');
                   download.href = canvas.current.toDataURL();
-                  download.download = `${slug}-booking-qr.png`;
+                  download.download = `${'branchSlug' in target ? `${slug}-${target.branchSlug}` : slug}-booking-qr.png`;
                   download.click();
                 }}
               >

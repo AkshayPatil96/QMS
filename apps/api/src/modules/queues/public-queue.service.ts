@@ -30,6 +30,7 @@ import { TokensService } from './tokens.service.js';
 const branchSelect = {
   id: true,
   name: true,
+  slug: true,
   addressLine1: true,
   addressLine2: true,
   city: true,

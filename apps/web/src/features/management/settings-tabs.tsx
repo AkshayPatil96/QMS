@@ -378,6 +378,11 @@ export function QrTab() {
     ({ allowPublicBooking, status }) =>
       allowPublicBooking && status === 'ACTIVE',
   );
+  const branches = [
+    ...new Map(
+      published?.map(({ branch }) => [branch.id, branch] as const),
+    ).values(),
+  ];
   return (
     <Section
       title="Booking QR codes"
@@ -392,21 +397,38 @@ export function QrTab() {
             retry={() => void queues.refetch()}
           />
         ) : published?.length ? (
-          published.map((queue) => (
-            <div className="row wrap" key={queue.id}>
-              <div className="grow">
-                <strong>{queue.name}</strong>
-                <p className="small muted">
-                  {queue.branch.name} · {queue.service.name}
-                </p>
+          [
+            ...(branches.length > 1 ? branches : []).map((branch) => (
+              <div className="row wrap" key={branch.id}>
+                <div className="grow">
+                  <strong>{branch.name}</strong>
+                  <p className="small muted">
+                    Every online queue at this branch
+                  </p>
+                </div>
+                <BookingShareButton
+                  slug={organization.slug}
+                  target={{ branchSlug: branch.slug }}
+                  name={`Every online queue at ${branch.name}`}
+                />
               </div>
-              <BookingShareButton
-                slug={organization.slug}
-                queueId={queue.id}
-                name={queue.name}
-              />
-            </div>
-          ))
+            )),
+            ...published.map((queue) => (
+              <div className="row wrap" key={queue.id}>
+                <div className="grow">
+                  <strong>{queue.name}</strong>
+                  <p className="small muted">
+                    {queue.branch.name} · {queue.service.name}
+                  </p>
+                </div>
+                <BookingShareButton
+                  slug={organization.slug}
+                  target={{ queueId: queue.id }}
+                  name={queue.name}
+                />
+              </div>
+            )),
+          ]
         ) : (
           <p>Enable public booking for a queue to share its QR code.</p>
         )}

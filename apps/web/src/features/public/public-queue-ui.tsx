@@ -8,8 +8,16 @@ import { ApiError, publicApi } from '@/lib/api';
 import { brandStyle } from '@/lib/utils';
 import { useToast } from '@/providers/query-provider';
 
-export function bookingHref(slug: string, queueId: string, qr = false) {
-  const params = new URLSearchParams({ queue: queueId });
+export function bookingHref(
+  slug: string,
+  target: { queueId: string } | { branchSlug: string },
+  qr = false,
+) {
+  const params = new URLSearchParams(
+    'queueId' in target
+      ? { queue: target.queueId }
+      : { branch: target.branchSlug },
+  );
   if (qr) params.set('via', 'qr');
   return `/c/${encodeURIComponent(slug)}?${params}`;
 }

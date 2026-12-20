@@ -25,13 +25,26 @@ export function DisplaysScreen() {
   const organizationId = membership.organization.id;
   const queues = useBranchQueues(canConfigure ? organizationId : undefined);
   const [picked, setPicked] = useState('');
-  const selected =
-    queues.data?.find(({ id }) => id === picked) ?? queues.data?.[0];
+  // A branch link shows all of the branch's queues; a queue link shows one.
+  const branches = [
+    ...Map.groupBy(queues.data ?? [], ({ branch }) => branch.id).values(),
+  ];
+  const targets = branches.flatMap((group) => [
+    {
+      value: `branches/${group[0]?.branch.id}`,
+      label: `All queues at ${group[0]?.branch.name}`,
+    },
+    ...group.map(({ id, name, branch }) => ({
+      value: `queues/${id}`,
+      label: `${name} · ${branch.name}`,
+    })),
+  ]);
+  const selected = targets.find(({ value }) => value === picked) ?? targets[0];
   return (
     <>
       <PageHeading
         title="Display screens"
-        description="Show token calls on a reception TV. Create a private display link for each queue."
+        description="Show token calls on a reception TV. Create a private display link for a whole branch or a single queue."
       />
       <section className="card card-body stack">
         {!canConfigure ? (
@@ -46,22 +59,22 @@ export function DisplaysScreen() {
         ) : selected ? (
           <>
             <label className="field">
-              <span>Queue</span>
+              <span>Show on the screen</span>
               <select
                 className="input"
-                value={selected.id}
+                value={selected.value}
                 onChange={(event) => setPicked(event.target.value)}
               >
-                {queues.data?.map(({ id, name, branch }) => (
-                  <option key={id} value={id}>
-                    {name} · {branch.name}
+                {targets.map(({ value, label }) => (
+                  <option key={value} value={value}>
+                    {label}
                   </option>
                 ))}
               </select>
             </label>
             <DisplayLink
-              key={selected.id}
-              path={`${queueApi(organizationId)}/queues/${selected.id}/display`}
+              key={selected.value}
+              path={`${queueApi(organizationId)}/${selected.value}/display`}
             />
           </>
         ) : (

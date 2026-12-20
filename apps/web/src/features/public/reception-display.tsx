@@ -1,8 +1,8 @@
 'use client';
 
-import type { PublicDisplaySnapshot } from '@qms/types';
+import type { PublicDisplayQueue, PublicDisplaySnapshot } from '@qms/types';
 import { Clock, Monitor, Volume2, VolumeX } from 'lucide-react';
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { tokenAnnouncement } from '@/lib/presentation';
 import {
   BookingQr,
@@ -12,11 +12,18 @@ import {
 } from './public-queue-ui';
 
 const labels = { OPEN: 'Open', PAUSED: 'Paused', CLOSED: 'Closed' };
+const idle = {
+  OPEN: 'Waiting for the next call',
+  PAUSED: 'Queue paused',
+  CLOSED: 'Queue closed',
+};
 const soundKey = 'qms-display-sound';
+
+type Call = PublicDisplayQueue['serving'][number] & { key: string };
 
 // Browsers only allow speech after someone taps the page, so the display
 // remembers the choice but staff tap once after each reload.
-function useAnnouncer(serving?: PublicDisplaySnapshot['serving']) {
+function useAnnouncer(serving?: Call[]) {
   const [supported, setSupported] = useState(false);
   const [sound, setSound] = useState(false);
   const called = useRef<Set<string>>(undefined);
@@ -44,14 +51,12 @@ function useAnnouncer(serving?: PublicDisplaySnapshot['serving']) {
     if (!serving) return;
     const before = called.current;
     called.current = new Set(
-      serving
-        .filter(({ status }) => status === 'CALLED')
-        .map(({ displayLabel }) => displayLabel),
+      serving.filter(({ status }) => status === 'CALLED').map(({ key }) => key),
     );
     // The first snapshot only records what is already on screen.
     if (!before || !sound) return;
     for (const token of serving)
-      if (token.status === 'CALLED' && !before.has(token.displayLabel))
+      if (token.status === 'CALLED' && !before.has(token.key))
         speak(tokenAnnouncement(token.displayLabel, token.providerLabel));
   }, [serving, sound, speak]);
 
@@ -79,7 +84,22 @@ export function ReceptionDisplay() {
   const unavailable = ready && (!enabled || unusableLink(snapshot.error));
   const data = unavailable ? undefined : snapshot.data;
   const stale = snapshot.isError || snapshot.fetchStatus === 'paused';
-  const announcer = useAnnouncer(data?.serving);
+  const single = data?.queues.length === 1 ? data.queues[0] : undefined;
+  // Two queues can share a token prefix, so calls are keyed by queue too. A
+  // branch screen names the queue when no provider is set.
+  const calls = useMemo(
+    () =>
+      data?.queues.flatMap((queue) =>
+        queue.serving.map((token) => ({
+          ...token,
+          key: `${queue.id}:${token.displayLabel}`,
+          providerLabel:
+            token.providerLabel ?? (data.queues.length > 1 ? queue.name : null),
+        })),
+      ),
+    [data],
+  );
+  const announcer = useAnnouncer(calls);
   return (
     <main id="main-content" className="tv" aria-label="Reception display">
       <header className="tv-head">
@@ -90,15 +110,15 @@ export function ReceptionDisplay() {
           <h1>{data?.organizationName ?? 'Queue display'}</h1>
           {data && (
             <p className="tv-sub">
-              {data.branchName} · {data.queueName}
+              {single ? `${data.branchName} · ${single.name}` : data.branchName}
             </p>
           )}
         </div>
-        {data && (
+        {single && (
           <span
-            className={`badge tv-status ${data.status === 'OPEN' ? 'badge-success' : 'badge-warning'}`}
+            className={`badge tv-status ${single.status === 'OPEN' ? 'badge-success' : 'badge-warning'}`}
           >
-            {labels[data.status]}
+            {labels[single.status]}
           </span>
         )}
         {data && time && (
@@ -134,14 +154,14 @@ export function ReceptionDisplay() {
           Connection interrupted. Showing the last update.
         </p>
       )}
-      {data ? (
+      {single && data ? (
         <div className="tv-main live-tv-main">
           <section
             aria-label="Current tokens"
-            className={`live-tv-calls${data.serving.length > 1 ? ' live-tv-multiple' : ''}`}
+            className={`live-tv-calls${single.serving.length > 1 ? ' live-tv-multiple' : ''}`}
           >
-            {data.serving.length ? (
-              data.serving.map((token) => (
+            {single.serving.length ? (
+              single.serving.map((token) => (
                 <article className="tv-now" key={token.displayLabel}>
                   <span className="tv-now-label">
                     {token.status === 'CALLED' ? 'Now calling' : 'In service'}
@@ -154,20 +174,14 @@ export function ReceptionDisplay() {
               ))
             ) : (
               <article className="tv-now">
-                <span className="tv-now-label">
-                  {data.status === 'CLOSED'
-                    ? 'Queue closed'
-                    : data.status === 'PAUSED'
-                      ? 'Queue paused'
-                      : 'Waiting for the next call'}
-                </span>
+                <span className="tv-now-label">{idle[single.status]}</span>
               </article>
             )}
           </section>
           <aside className="tv-next">
             <h2>Up next</h2>
-            {data.upcoming.length ? (
-              data.upcoming.map((label) => (
+            {single.upcoming.length ? (
+              single.upcoming.map((label) => (
                 <div key={label} className="tv-next-item">
                   {label}
                 </div>
@@ -178,11 +192,7 @@ export function ReceptionDisplay() {
             {data.booking && (
               <div className="tv-qr">
                 <BookingQr
-                  href={bookingHref(
-                    data.booking.slug,
-                    data.booking.queueId,
-                    true,
-                  )}
+                  href={bookingHref(data.booking.slug, data.booking, true)}
                   size={144}
                 />
                 <p>Scan to join the queue</p>
@@ -190,6 +200,77 @@ export function ReceptionDisplay() {
             )}
           </aside>
         </div>
+      ) : data ? (
+        <>
+          <div className="tv-board">
+            {data.queues.length ? (
+              data.queues.map((queue) => (
+                <section
+                  key={queue.id}
+                  className="tv-lane"
+                  aria-label={queue.name}
+                >
+                  <header className="tv-lane-head">
+                    <h2>{queue.name}</h2>
+                    <span
+                      className={`badge ${queue.status === 'OPEN' ? 'badge-success' : 'badge-warning'}`}
+                    >
+                      {labels[queue.status]}
+                    </span>
+                  </header>
+                  {queue.serving.length ? (
+                    queue.serving.slice(0, 2).map((token) => (
+                      <article className="tv-now" key={token.displayLabel}>
+                        <span className="tv-now-label">
+                          {token.status === 'CALLED'
+                            ? 'Now calling'
+                            : 'In service'}
+                        </span>
+                        <strong className="tv-now-token">
+                          {token.displayLabel}
+                        </strong>
+                        {token.providerLabel && (
+                          <span className="tv-room">{token.providerLabel}</span>
+                        )}
+                      </article>
+                    ))
+                  ) : (
+                    <article className="tv-now">
+                      <span className="tv-now-label">{idle[queue.status]}</span>
+                    </article>
+                  )}
+                  <div className="tv-lane-next">
+                    <span className="tv-sub">Up next</span>
+                    {queue.upcoming.length ? (
+                      queue.upcoming.slice(0, 3).map((label) => (
+                        <div key={label} className="tv-next-item">
+                          {label}
+                        </div>
+                      ))
+                    ) : (
+                      <p className="tv-sub">None ready</p>
+                    )}
+                  </div>
+                </section>
+              ))
+            ) : (
+              <section className="tv-now" role="status">
+                <span className="tv-now-label">
+                  No queues are running at this branch.
+                </span>
+              </section>
+            )}
+          </div>
+          {data.booking && (
+            <footer className="tv-foot">
+              <BookingQr
+                href={bookingHref(data.booking.slug, data.booking, true)}
+                size={88}
+              />
+              <p>Scan to join a queue at {data.branchName}</p>
+            </footer>
+          )}
+        </>
       ) : (
         <div className="tv-main">
           <section className="tv-now" role="status">

@@ -184,6 +184,7 @@ export type PublicBookingListing = {
       Branch,
       | 'id'
       | 'name'
+      | 'slug'
       | 'addressLine1'
       | 'addressLine2'
       | 'city'
@@ -240,13 +241,10 @@ export type PublicTrackingSnapshot = {
     brandColor: string | null;
   };
 };
-export type PublicDisplaySnapshot = {
-  organizationName: string;
-  branchName: string;
-  queueName: string;
-  timezone: string;
+export type PublicDisplayQueue = {
+  id: string;
+  name: string;
   status: QueueSessionStatus;
-  booking: { slug: string; queueId: string } | null;
   serving: {
     displayLabel: string;
     providerLabel: string | null;
@@ -254,8 +252,19 @@ export type PublicDisplaySnapshot = {
   }[];
   upcoming: string[];
 };
+/** A queue link shows one queue; a branch link shows every queue in the branch. */
+export type PublicDisplaySnapshot = {
+  organizationName: string;
+  branchName: string;
+  timezone: string;
+  booking:
+    | { slug: string; queueId: string }
+    | { slug: string; branchSlug: string }
+    | null;
+  queues: PublicDisplayQueue[];
+};
 export type QueueSummary = Queue & {
-  branch: Pick<Branch, 'id' | 'name' | 'timezone' | 'status'>;
+  branch: Pick<Branch, 'id' | 'name' | 'slug' | 'timezone' | 'status'>;
   service: Pick<Service, 'id' | 'name' | 'status'>;
   offeringStatus: Status;
   activeSession: {

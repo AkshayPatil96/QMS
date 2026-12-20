@@ -59,34 +59,67 @@ export class QueuesController {
   @Get('queues/:queueId/display')
   @Header('Cache-Control', 'no-store')
   @RequireOrganizationPermission('queues:configure')
-  displayStatus(
+  queueDisplayStatus(
     @CurrentTenant() tenant: TenantContext,
-    @Param('queueId', ParseUUIDPipe) queueId: string,
+    @Param('queueId', ParseUUIDPipe) id: string,
   ) {
-    return this.displays.status(tenant, queueId);
+    return this.displays.status(tenant, { kind: 'queue', id });
   }
 
   @Post('queues/:queueId/display')
   @Header('Cache-Control', 'no-store')
   @RequireOrganizationPermission('queues:configure')
-  issueDisplay(
+  issueQueueDisplay(
     @CurrentTenant() tenant: TenantContext,
     @CurrentUser() user: AuthenticatedUser,
-    @Param('queueId', ParseUUIDPipe) queueId: string,
+    @Param('queueId', ParseUUIDPipe) id: string,
   ) {
-    return this.displays.issue(tenant, queueId, user.id);
+    return this.displays.issue(tenant, { kind: 'queue', id }, user.id);
   }
 
   @Delete('queues/:queueId/display')
   @HttpCode(204)
   @Header('Cache-Control', 'no-store')
   @RequireOrganizationPermission('queues:configure')
-  revokeDisplay(
+  revokeQueueDisplay(
     @CurrentTenant() tenant: TenantContext,
     @CurrentUser() user: AuthenticatedUser,
-    @Param('queueId', ParseUUIDPipe) queueId: string,
+    @Param('queueId', ParseUUIDPipe) id: string,
   ) {
-    return this.displays.revoke(tenant, queueId, user.id);
+    return this.displays.revoke(tenant, { kind: 'queue', id }, user.id);
+  }
+
+  @Get('branches/:branchId/display')
+  @Header('Cache-Control', 'no-store')
+  @RequireOrganizationPermission('queues:configure')
+  branchDisplayStatus(
+    @CurrentTenant() tenant: TenantContext,
+    @Param('branchId', ParseUUIDPipe) id: string,
+  ) {
+    return this.displays.status(tenant, { kind: 'branch', id });
+  }
+
+  @Post('branches/:branchId/display')
+  @Header('Cache-Control', 'no-store')
+  @RequireOrganizationPermission('queues:configure')
+  issueBranchDisplay(
+    @CurrentTenant() tenant: TenantContext,
+    @CurrentUser() user: AuthenticatedUser,
+    @Param('branchId', ParseUUIDPipe) id: string,
+  ) {
+    return this.displays.issue(tenant, { kind: 'branch', id }, user.id);
+  }
+
+  @Delete('branches/:branchId/display')
+  @HttpCode(204)
+  @Header('Cache-Control', 'no-store')
+  @RequireOrganizationPermission('queues:configure')
+  revokeBranchDisplay(
+    @CurrentTenant() tenant: TenantContext,
+    @CurrentUser() user: AuthenticatedUser,
+    @Param('branchId', ParseUUIDPipe) id: string,
+  ) {
+    return this.displays.revoke(tenant, { kind: 'branch', id }, user.id);
   }
 
   @Get('queues')
