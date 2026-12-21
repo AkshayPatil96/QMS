@@ -101,7 +101,7 @@ test('providers serve only their own tokens; desks find tokens and keep prefixes
       },
     });
   const northQueue = await makeQueue(north, 'N');
-  await makeQueue(south, 'S');
+  const southQueue = await makeQueue(south, 'S');
 
   const password = randomBytes(18).toString('hex');
   const passwordHash = await hashPassword(password);
@@ -283,6 +283,54 @@ test('providers serve only their own tokens; desks find tokens and keep prefixes
     });
     assert.equal(busy.status, 409);
     assert.match(busy.body.message, /Dr\. Kavita is still serving N1-002/);
+
+    // A desk limited to South learns only that Kavita is busy elsewhere.
+    await prisma.providerAssignment.create({
+      data: {
+        organizationId,
+        providerId: kavita.id,
+        branchId: south.id,
+        serviceId: service.id,
+      },
+    });
+    const southSession = await expect(
+      201,
+      `queues/${southQueue.id}/sessions`,
+      ownerCookie,
+      'POST',
+      {},
+    );
+    const southPath = `queue-sessions/${southSession.id}`;
+    const ownerView = await expect(200, southPath, ownerCookie);
+    assert.deepEqual(ownerView.busyElsewhere, [
+      {
+        providerId: kavita.id,
+        displayLabel: 'N1-002',
+        queueName: 'North OPD',
+        branchName: 'North',
+      },
+    ]);
+    const deskView = await expect(200, southPath, deskCookie);
+    assert.deepEqual(deskView.busyElsewhere, [
+      {
+        providerId: kavita.id,
+        displayLabel: null,
+        queueName: null,
+        branchName: null,
+      },
+    ]);
+    const hiddenBusy = await send(
+      `${southPath}/call-next`,
+      deskCookie,
+      'POST',
+      {
+        providerId: kavita.id,
+        revision: deskView.revision,
+      },
+    );
+    assert.equal(hiddenBusy.status, 409);
+    assert.match(hiddenBusy.body.message, /at another branch/);
+    assert.doesNotMatch(hiddenBusy.body.message, /N1-002|North/);
   });
 
   await t.test('token search stays inside the member branches', async () => {
@@ -292,8 +340,20 @@ test('providers serve only their own tokens; desks find tokens and keep prefixes
       [asha.id],
     );
     assert.equal(found.items[0].queueName, 'North OPD');
-    const byPhone = await expect(200, 'tokens/search?q=43210', ownerCookie);
-    assert.equal(byPhone.total, 1);
+    // Phones match on the last 4 digits or the full number, never a fragment.
+    for (const [q, total] of [
+      ['3210', 1],
+      ['98765 43210', 1],
+      ['43210', 0],
+      ['876543', 0],
+    ]) {
+      const byPhone = await expect(
+        200,
+        `tokens/search?q=${encodeURIComponent(q)}`,
+        ownerCookie,
+      );
+      assert.equal(byPhone.total, total, q);
+    }
     const hidden = await expect(200, 'tokens/search?q=asha', deskCookie);
     assert.equal(hidden.total, 0);
     await expect(403, 'tokens/search?q=asha', doctorCookie);

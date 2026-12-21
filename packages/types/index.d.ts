@@ -412,11 +412,12 @@ export type QueueCallNextResult = {
 export type QueueSessionSnapshot = QueueSession & {
   eligibleProviders: Pick<Provider, 'id' | 'displayName'>[];
   /** Eligible providers serving a token in another session right now. */
+  /** Details are null when the other session is at a branch the viewer can't see. */
   busyElsewhere: {
     providerId: string;
-    displayLabel: string;
-    queueName: string;
-    branchName: string;
+    displayLabel: string | null;
+    queueName: string | null;
+    branchName: string | null;
   }[];
   counts: Record<QueueTokenStatus, number>;
   currentTokens: Pick<

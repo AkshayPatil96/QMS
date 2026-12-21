@@ -16,6 +16,7 @@ import { specialDaySchema, weeklyHoursSchema } from '@qms/validation';
 import type { TenantContext } from '../../common/access.js';
 import {
   type BranchScope,
+  canSeeBranch,
   branchWhere,
   requireBranch,
 } from '../../common/branch-scope.js';
@@ -843,7 +844,10 @@ export class QueuesService {
                   select: {
                     name: true,
                     branchService: {
-                      select: { branch: { select: { name: true } } },
+                      select: {
+                        branchId: true,
+                        branch: { select: { name: true } },
+                      },
                     },
                   },
                 },
@@ -855,17 +859,22 @@ export class QueuesService {
           ...sessionView(session),
           counts,
           busyElsewhere: elsewhere.flatMap(
-            ({ providerId, displayLabel, session: { queue } }) =>
-              providerId
-                ? [
-                    {
-                      providerId,
-                      displayLabel,
-                      queueName: queue.name,
-                      branchName: queue.branchService.branch.name,
-                    },
-                  ]
-                : [],
+            ({ providerId, displayLabel, session: { queue } }) => {
+              if (!providerId) return [];
+              // Staff limited to other branches learn only that the provider is busy.
+              const visible = canSeeBranch(
+                tenant,
+                queue.branchService.branchId,
+              );
+              return [
+                {
+                  providerId,
+                  displayLabel: visible ? displayLabel : null,
+                  queueName: visible ? queue.name : null,
+                  branchName: visible ? queue.branchService.branch.name : null,
+                },
+              ];
+            },
           ),
           eligibleProviders: providers.map(({ provider }) => provider),
           currentTokens: current.map(

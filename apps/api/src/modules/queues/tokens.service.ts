@@ -11,7 +11,11 @@ import type { Prisma, RecordStatus } from '@qms/database';
 import type { QueueCallNextResult, QueueTokenDetail } from '@qms/types';
 import { queueMaxTokenCapacity } from '@qms/validation';
 import type { TenantContext } from '../../common/access.js';
-import { type BranchScope, branchWhere } from '../../common/branch-scope.js';
+import {
+  type BranchScope,
+  branchWhere,
+  canSeeBranch,
+} from '../../common/branch-scope.js';
 import { hasPrismaCode } from '../../common/prisma-error.js';
 import {
   type DatabaseClient,
@@ -89,8 +93,10 @@ export class TokensService {
       OR: [
         { customerName: { contains: q, mode: 'insensitive' } },
         { displayLabel: { contains: q, mode: 'insensitive' } },
-        ...(digits.length >= 3
-          ? [{ customerPhone: { contains: digits } }]
+        // Staff only see the last 4 digits, so a phone matches on those or on
+        // a full number; a free substring would let search reveal the rest.
+        ...(digits.length === 4 || digits.length >= 10
+          ? [{ customerPhone: { endsWith: digits } }]
           : []),
       ],
       ...((from || to) && {
@@ -402,7 +408,16 @@ export class TokensService {
           select: {
             displayLabel: true,
             sessionId: true,
-            session: { select: { queue: { select: { name: true } } } },
+            session: {
+              select: {
+                queue: {
+                  select: {
+                    name: true,
+                    branchService: { select: { branchId: true } },
+                  },
+                },
+              },
+            },
           },
         });
         // Name who is busy and where, so the desk knows what to close.
@@ -414,7 +429,12 @@ export class TokensService {
           throw new ConflictException(
             serving.sessionId === sessionId
               ? `${displayName} is still serving ${serving.displayLabel}. Complete it first.`
-              : `${displayName} is serving ${serving.displayLabel} in ${serving.session.queue.name}. Complete it there first.`,
+              : canSeeBranch(
+                    tenant,
+                    serving.session.queue.branchService.branchId,
+                  )
+                ? `${displayName} is serving ${serving.displayLabel} in ${serving.session.queue.name}. Complete it there first.`
+                : `${displayName} is serving a token at another branch. That visit must end first.`,
           );
         }
         const next = await tx.token.findFirst({
@@ -467,6 +487,7 @@ export class TokensService {
     sessionId: string,
     id: string,
     input: QueueTokenActionDto,
+    requiredProviderId?: string,
   ) {
     const { organizationId } = scope;
     const { action, reason } = input;
@@ -493,6 +514,11 @@ export class TokensService {
       });
       if (!prior)
         throw new NotFoundException('Token not found in this session');
+      if (
+        requiredProviderId !== undefined &&
+        prior.providerId !== requiredProviderId
+      )
+        throw new ConflictException('This token is not assigned to you');
       if (actorUserId === null) {
         if (!prior.trackingExpiresAt || prior.trackingExpiresAt <= new Date())
           throw new GoneException('Tracking link has expired');

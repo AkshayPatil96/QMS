@@ -1,9 +1,4 @@
-import {
-  ConflictException,
-  Inject,
-  Injectable,
-  NotFoundException,
-} from '@nestjs/common';
+import { Inject, Injectable, NotFoundException } from '@nestjs/common';
 import type { MyQueue, QueueToken } from '@qms/types';
 import type { TenantContext } from '../../common/access.js';
 import { branchWhere } from '../../common/branch-scope.js';
@@ -163,13 +158,13 @@ export class MyQueueService {
     input: MyTokenActionDto,
   ): Promise<QueueToken> {
     const provider = await this.requireProvider(tenant, userId);
-    const token = await this.prisma.token.findUnique({
-      where: { organizationId: tenant.organizationId, sessionId, id: tokenId },
-      select: { providerId: true },
-    });
-    if (!token) throw new NotFoundException('Token not found in this session');
-    if (token.providerId !== provider.id)
-      throw new ConflictException('This token is not assigned to you');
-    return this.tokens.change(userId, tenant, sessionId, tokenId, input);
+    return this.tokens.change(
+      userId,
+      tenant,
+      sessionId,
+      tokenId,
+      input,
+      provider.id,
+    );
   }
 }

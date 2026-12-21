@@ -659,8 +659,10 @@ function ServingCard({
           </>
         ) : elsewhere ? (
           <p className="muted">
-            With {elsewhere.displayLabel} in {elsewhere.queueName} at{' '}
-            {elsewhere.branchName}. Call next is available once that visit ends.
+            {elsewhere.queueName
+              ? `With ${elsewhere.displayLabel} in ${elsewhere.queueName} at ${elsewhere.branchName}.`
+              : 'Serving at another branch.'}{' '}
+            Call next is available once that visit ends.
           </p>
         ) : (
           <p className="muted">No one is being served.</p>
