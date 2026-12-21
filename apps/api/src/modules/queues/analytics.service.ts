@@ -163,17 +163,34 @@ export class AnalyticsService {
     });
 
     const byService = groupBy(current, (row) => row.serviceId);
-    const byProvider = groupBy(
-      current.filter((row) => row.providerId),
-      (row) => row.providerId ?? '',
-    );
-    const [services, providers] = await Promise.all([
+    // Tokens nobody was assigned to (cancelled before a call, for example)
+    // still count, so the table adds up to the total.
+    const byProvider = groupBy(current, (row) => row.providerId ?? '');
+    const [services, providers, options] = await Promise.all([
       this.prisma.service.findMany({
         where: { organizationId, id: { in: [...byService.keys()] } },
         select: { id: true, name: true },
       }),
       this.prisma.serviceProvider.findMany({
-        where: { organizationId, id: { in: [...byProvider.keys()] } },
+        where: {
+          organizationId,
+          id: { in: [...byProvider.keys()].filter(Boolean) },
+        },
+        select: { id: true, displayName: true },
+      }),
+      // The filter offers providers who work in the branches being reported.
+      this.prisma.serviceProvider.findMany({
+        where: {
+          organizationId,
+          status: 'ACTIVE',
+          assignments: {
+            some: {
+              status: 'ACTIVE',
+              ...(branchIds && { branchId: { in: branchIds } }),
+            },
+          },
+        },
+        orderBy: { displayName: 'asc' },
         select: { id: true, displayName: true },
       }),
     ]);
@@ -200,11 +217,20 @@ export class AnalyticsService {
         .sort((a, b) => b.tokens - a.tokens),
       providers: [...byProvider]
         .map(([id, group]) => ({
-          id,
-          name: providerName.get(id) ?? 'Removed provider',
+          id: id || null,
+          name: id
+            ? (providerName.get(id) ?? 'Removed provider')
+            : 'Unassigned',
           ...totals(group),
         }))
-        .sort((a, b) => b.served - a.served),
+        // Unassigned goes last whatever its count.
+        .sort((a, b) =>
+          a.id && b.id ? b.served - a.served : a.id ? -1 : b.id ? 1 : 0,
+        ),
+      providerOptions: options.map(({ id, displayName }) => ({
+        id,
+        name: displayName,
+      })),
     };
   }
 }

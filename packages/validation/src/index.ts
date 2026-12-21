@@ -69,9 +69,10 @@ export function passwordProblem(password: string, email?: string) {
   // Fewer than 4 distinct characters (aaaaaaa1, abababab) is trivially guessable.
   if (commonPasswords.has(lower) || new Set(lower).size < 4)
     return 'This password is too common. Choose one that is harder to guess';
+  // Short, generic local parts (owner, admin, info) are not a real hint.
   const local = email?.split('@')[0]?.toLowerCase();
-  if (local && local.length >= 3 && lower.includes(local))
-    return 'Don’t include your email address in your password';
+  if (local && local.length >= 6 && lower.includes(local))
+    return `Don’t include “${local}” from your email address in your password`;
   return null;
 }
 

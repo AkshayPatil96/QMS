@@ -237,6 +237,7 @@ export function SpecialDays({
           : 'Special hours saved',
     );
     setNote('');
+    setApplyToBranch(false);
     setAdding(false);
     return true;
   };
@@ -340,7 +341,7 @@ export function SpecialDays({
                 checked={applyToBranch}
                 onChange={(event) => setApplyToBranch(event.target.checked)}
               />{' '}
-              Apply to every queue at {queue.branch.name}
+              Apply to every queue with opening hours at {queue.branch.name}
             </label>
           </fieldset>
           {error && <p className="small field-error">{error}</p>}
@@ -454,16 +455,18 @@ export function CopySchedule({
           type="button"
           className="btn"
           disabled={!chosen.length || copy.isPending}
-          onClick={() =>
-            copy.mutate(chosen, {
-              onSuccess: ({ updated }) => {
-                toast(
-                  `Schedule copied to ${updated} queue${updated === 1 ? '' : 's'}`,
-                );
-                setChosen([]);
-              },
-            })
-          }
+          // mutateAsync still resolves if the sheet re-renders away, so the
+          // confirmation always shows.
+          onClick={async () => {
+            const { updated } = await copy.mutateAsync(chosen).catch(() => ({
+              updated: -1, // shown by the ErrorNotice above
+            }));
+            if (updated < 0) return;
+            toast(
+              `Schedule copied to ${updated} queue${updated === 1 ? '' : 's'}`,
+            );
+            setChosen([]);
+          }}
         >
           <Copy aria-hidden="true" />
           {copy.isPending ? 'Copying…' : 'Copy schedule'}

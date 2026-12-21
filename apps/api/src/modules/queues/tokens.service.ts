@@ -22,12 +22,14 @@ import {
   lockSession,
   onlineQuotaTokens,
   requireActiveOffering,
+  sessionView,
 } from './queue-session.js';
 import type {
   CallNextDto,
   IssueWalkInDto,
   ListQueueTokensDto,
   QueueTokenActionDto,
+  SearchTokensDto,
 } from './token.dto.js';
 import {
   nextWaitingTime,
@@ -75,6 +77,69 @@ export class TokensService {
     );
     if (!session) throw new NotFoundException('Queue session not found');
     return { items: tokens.map(tokenView), total, page, limit };
+  }
+
+  async search(tenant: TenantContext, query: SearchTokensDto) {
+    const { organizationId } = tenant;
+    const { q, from, to, page, limit } = query;
+    const digits = q.replace(/\D/g, '');
+    const where: Prisma.TokenWhereInput = {
+      organizationId,
+      ...branchWhere(tenant),
+      OR: [
+        { customerName: { contains: q, mode: 'insensitive' } },
+        { displayLabel: { contains: q, mode: 'insensitive' } },
+        ...(digits.length >= 3
+          ? [{ customerPhone: { contains: digits } }]
+          : []),
+      ],
+      ...((from || to) && {
+        session: {
+          serviceDate: {
+            ...(from && { gte: new Date(from) }),
+            ...(to && { lte: new Date(to) }),
+          },
+        },
+      }),
+    };
+    const [tokens, total] = await this.prisma.$transaction(
+      [
+        this.prisma.token.findMany({
+          where,
+          orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
+          skip: (page - 1) * limit,
+          take: limit,
+          select: {
+            ...tokenSelect,
+            session: {
+              include: {
+                queue: {
+                  select: {
+                    name: true,
+                    branchService: {
+                      select: { branch: { select: { name: true } } },
+                    },
+                  },
+                },
+              },
+            },
+          },
+        }),
+        this.prisma.token.count({ where }),
+      ],
+      { isolationLevel: 'RepeatableRead' },
+    );
+    return {
+      items: tokens.map(({ session, ...token }) => ({
+        ...tokenView(token),
+        queueName: session.queue.name,
+        branchName: session.queue.branchService.branch.name,
+        session: sessionView(session),
+      })),
+      total,
+      page,
+      limit,
+    };
   }
 
   async detail(
@@ -334,10 +399,24 @@ export class TokensService {
             providerId,
             status: { in: [...activeTokenStatuses] },
           },
-          select: { id: true },
+          select: {
+            displayLabel: true,
+            sessionId: true,
+            session: { select: { queue: { select: { name: true } } } },
+          },
         });
-        if (serving)
-          throw new ConflictException('Provider already has an active token');
+        // Name who is busy and where, so the desk knows what to close.
+        if (serving) {
+          const { displayName } = await tx.serviceProvider.findUniqueOrThrow({
+            where: { id: providerId },
+            select: { displayName: true },
+          });
+          throw new ConflictException(
+            serving.sessionId === sessionId
+              ? `${displayName} is still serving ${serving.displayLabel}. Complete it first.`
+              : `${displayName} is serving ${serving.displayLabel} in ${serving.session.queue.name}. Complete it there first.`,
+          );
+        }
         const next = await tx.token.findFirst({
           where: {
             organizationId,

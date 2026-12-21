@@ -11,6 +11,7 @@ import { AnalyticsScreen } from '@/features/queue/insights';
 import { NotificationsScreen } from '@/features/queue/notifications-demo';
 import { DisplaysScreen } from '@/features/queue/display-settings';
 import { LiveQueueScreen } from '@/features/queue/live-queue';
+import { MyQueueScreen } from '@/features/queue/my-queue';
 import { QueueSettingsScreen } from '@/features/queue/queue-settings';
 import { TokenHistoryScreen } from '@/features/queue/token-history';
 import { ProviderWorkspaceScreen } from '@/features/sample/provider-workspace';
@@ -25,6 +26,7 @@ const screens = {
   'queue-settings': QueueSettingsScreen,
   tokens: TokenHistoryScreen,
   workspace: ProviderWorkspaceScreen,
+  'my-queue': MyQueueScreen,
   displays: DisplaysScreen,
   notifications: NotificationsScreen,
   analytics: AnalyticsScreen,
@@ -40,6 +42,7 @@ const titles = {
   'queue-settings': 'Queue settings',
   tokens: 'Token history',
   workspace: 'My workspace',
+  'my-queue': 'My queue',
   displays: 'Display screens',
   notifications: 'Notifications',
   analytics: 'Analytics',

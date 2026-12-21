@@ -14,7 +14,7 @@ import { useEffect, useRef, useState } from 'react';
 import { useForm } from 'react-hook-form';
 import { ErrorNotice, LoadingState } from '@/components/ui';
 import { api, ApiError, changeSession } from '@/lib/api';
-import { PasswordField, passwordHint } from './auth-screens';
+import { PasswordField, passwordHint, setupEmailKey } from './auth-screens';
 
 const endpoint = '/auth/staff-invitation';
 
@@ -130,6 +130,7 @@ function NewStaffForm({
             body: { code, firstName, lastName, password },
             refresh: false,
           });
+          window.sessionStorage.setItem(setupEmailKey, preview.email);
           router.replace('/login?setup=complete');
         } catch (failure) {
           if (failure instanceof ApiError && failure.status === 409)

@@ -35,6 +35,11 @@ export function plural(word: string) {
   return `${word}s`;
 }
 
+/** "1 token", "2 tokens". */
+export function count(value: number, word: string) {
+  return `${value} ${value === 1 ? word : plural(word)}`;
+}
+
 export type Terms = {
   customer: string;
   customers: string;

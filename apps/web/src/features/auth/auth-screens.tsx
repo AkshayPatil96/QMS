@@ -77,6 +77,8 @@ export function PasswordField({
   );
 }
 
+export const setupEmailKey = 'qms-setup-email';
+
 export function LoginScreen({
   setupComplete,
   resetComplete,
@@ -91,11 +93,21 @@ export function LoginScreen({
   const {
     register,
     handleSubmit,
+    setValue,
+    setFocus,
     formState: { errors, isSubmitting },
   } = useForm({ resolver: zodResolver(loginSchema) });
   useEffect(() => {
     if (existing.data) router.replace(defaultWorkspace(existing.data));
   }, [existing.data, router]);
+  // Account setup leaves the email here so the person only types a password.
+  useEffect(() => {
+    const email = window.sessionStorage.getItem(setupEmailKey);
+    if (!email) return;
+    window.sessionStorage.removeItem(setupEmailKey);
+    setValue('email', email);
+    setFocus('password');
+  }, [setValue, setFocus]);
 
   return (
     <form
@@ -171,9 +183,11 @@ export function LoginScreen({
       >
         {isSubmitting ? 'Signing in…' : 'Sign in'}
       </button>
-      <p className="auth-foot">
-        <Link href="/owner-setup">Set up your owner account</Link>
-      </p>
+      {!setupComplete && (
+        <p className="auth-foot">
+          <Link href="/owner-setup">Set up your owner account</Link>
+        </p>
+      )}
     </form>
   );
 }
@@ -215,11 +229,12 @@ export function OwnerSetupScreen({
       onSubmit={handleSubmit(async ({ code, password }) => {
         setError(undefined);
         try {
-          await api(reset ? '/auth/password-reset' : '/auth/owner-setup', {
-            method: 'POST',
-            body: { code, password },
-            refresh: false,
-          });
+          const result = await api<{ email: string } | undefined>(
+            reset ? '/auth/password-reset' : '/auth/owner-setup',
+            { method: 'POST', body: { code, password }, refresh: false },
+          );
+          if (result?.email)
+            window.sessionStorage.setItem(setupEmailKey, result.email);
           router.replace(
             reset ? '/login?reset=complete' : '/login?setup=complete',
           );

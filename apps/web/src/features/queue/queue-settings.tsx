@@ -447,7 +447,20 @@ function QueueForm({
               {offerings.error && <ErrorNotice error={offerings.error} />}
               {branchId && offerings.isSuccess && available.length === 0 && (
                 <p className="small muted">
-                  This branch has no active offerings without a queue.
+                  {offerings.data.length
+                    ? `Every ${terms.service.toLowerCase()} at this branch already has a queue.`
+                    : `No ${terms.services.toLowerCase()} are offered at this branch yet.`}{' '}
+                  Add one under{' '}
+                  <Link href={`/dashboard/${organizationId}/services`}>
+                    {terms.services}
+                  </Link>
+                  , then offer it at this branch from{' '}
+                  <Link
+                    href={`/dashboard/${organizationId}/branches/${branchId}/services`}
+                  >
+                    Branches
+                  </Link>
+                  .
                 </p>
               )}
             </>
@@ -609,6 +622,12 @@ function QueueForm({
           )}
         </fieldset>
         {mutation.error && <ErrorNotice error={mutation.error} />}
+        {!queue && !serviceId && (
+          <p className="small muted">
+            Choose a branch and a {terms.service.toLowerCase()} to create the
+            queue.
+          </p>
+        )}
         <div className="form-actions">
           <button
             className="btn"

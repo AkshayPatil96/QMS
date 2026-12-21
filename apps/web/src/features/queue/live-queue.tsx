@@ -6,6 +6,7 @@ import type {
   QueueSessionAction,
   QueueSessionSnapshot,
   QueueSummary,
+  QueueToken,
   QueueTokenAction,
 } from '@qms/types';
 import {
@@ -281,10 +282,12 @@ function ActiveDesk({
           body: { action: input.action },
         });
       } else if (input.type === 'token') {
-        await api(`${base}/tokens/${input.tokenId}/actions`, {
-          method: 'POST',
-          body: { action: input.action },
-        });
+        const token = await api<QueueToken>(
+          `${base}/tokens/${input.tokenId}/actions`,
+          { method: 'POST', body: { action: input.action } },
+        );
+        if (input.action === 'RECALL')
+          toast(`${token.displayLabel} called again`);
       } else {
         const { token } = await api<QueueCallNextResult>(`${base}/call-next`, {
           method: 'POST',
@@ -366,6 +369,7 @@ function ActiveDesk({
                 queue={queue}
                 sessionId={session.id}
                 enabled={session.onlineBooking}
+                paused={session.status === 'PAUSED'}
               />
               {queue.onlineBookingQuota !== null && (
                 <span className="muted">
@@ -503,6 +507,9 @@ function ActiveDesk({
               current={session.currentTokens.find(
                 ({ providerId }) => providerId === id,
               )}
+              elsewhere={session.busyElsewhere.find(
+                ({ providerId }) => providerId === id,
+              )}
               callDisabled={
                 busy ||
                 staleQueue ||
@@ -558,7 +565,7 @@ function ActiveDesk({
           title={unresolved ? 'End the day?' : 'Close this session?'}
           text={
             unresolved
-              ? `${endDaySummary(session.counts, terms.customers.toLowerCase())} The session then closes, and staff can review it in history.`
+              ? `${endDaySummary(session.counts, terms)} The session then closes, and staff can review it in history.`
               : 'Staff can review its tokens in history after it closes.'
           }
           confirm={unresolved ? 'End day' : 'Close session'}
@@ -577,10 +584,10 @@ function ActiveDesk({
 }
 
 // Mirrors the API's end-of-day rules so staff know what will happen first.
-function endDaySummary(
-  counts: QueueSessionSnapshot['counts'],
-  customers: string,
-) {
+function endDaySummary(counts: QueueSessionSnapshot['counts'], terms: Terms) {
+  const customers = (
+    counts.WAITING === 1 ? terms.customer : terms.customers
+  ).toLowerCase();
   const parts = [
     [counts.WAITING, `waiting ${customers} will be cancelled`],
     [
@@ -603,6 +610,7 @@ function ServingCard({
   name,
   session,
   current,
+  elsewhere,
   callDisabled,
   actionDisabled,
   onCall,
@@ -612,6 +620,7 @@ function ServingCard({
   name: string;
   session: QueueSessionSnapshot;
   current?: QueueSessionSnapshot['currentTokens'][number];
+  elsewhere?: QueueSessionSnapshot['busyElsewhere'][number];
   callDisabled: boolean;
   actionDisabled: boolean;
   onCall: () => void;
@@ -648,6 +657,11 @@ function ServingCard({
               )}
             </div>
           </>
+        ) : elsewhere ? (
+          <p className="muted">
+            With {elsewhere.displayLabel} in {elsewhere.queueName} at{' '}
+            {elsewhere.branchName}. Call next is available once that visit ends.
+          </p>
         ) : (
           <p className="muted">No one is being served.</p>
         )}
@@ -656,7 +670,7 @@ function ServingCard({
         <button
           type="button"
           className={current ? 'btn btn-large' : 'btn btn-primary btn-large'}
-          disabled={callDisabled || !!current}
+          disabled={callDisabled || !!current || !!elsewhere}
           onClick={onCall}
         >
           <Megaphone aria-hidden="true" /> Call next

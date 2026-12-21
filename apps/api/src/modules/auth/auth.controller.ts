@@ -137,14 +137,15 @@ export class AuthController {
 
   @Public()
   @Post('owner-setup')
-  @HttpCode(204)
+  @HttpCode(200)
   @Header('Cache-Control', 'no-store')
   async completeOwnerSetup(
     @Body() input: OwnerSetupDto,
     @Req() request: Request,
   ) {
     await this.limiter.consume('owner-setup', clientIp(request), 10, 900);
-    await this.setup.claim(input.code, input.password);
+    // The email lets the sign-in page fill it in; the code proved ownership.
+    return { email: await this.setup.claim(input.code, input.password) };
   }
 
   @Public()

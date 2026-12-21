@@ -22,8 +22,9 @@ import {
 } from '@/components/ui';
 import { useBranch, useBranchQueues } from '@/features/auth/branch-scope';
 import { useWorkspace } from '@/features/auth/workspace';
-import { useQueueProviders } from '@/features/queue/queue-data';
 import { api } from '@/lib/api';
+import { canManage, count } from '@/lib/presentation';
+import Link from 'next/link';
 
 const ranges = [
   [1, 'Today'],
@@ -79,14 +80,35 @@ function downloadCsv(report: AnalyticsReport) {
 }
 
 export function AnalyticsScreen() {
+  const { membership } = useWorkspace();
+  if (!canManage(membership.role))
+    return (
+      <section className="card">
+        <EmptyState
+          title="Analytics are restricted"
+          description="An owner or administrator can view analytics."
+          action={
+            <Link
+              className="btn"
+              href={`/dashboard/${membership.organization.id}`}
+            >
+              Back to overview
+            </Link>
+          }
+        />
+      </section>
+    );
+  return <AnalyticsReportScreen />;
+}
+
+function AnalyticsReportScreen() {
   const { membership, terms } = useWorkspace();
   const organizationId = membership.organization.id;
-  const { branch } = useBranch();
+  const { branch, branches } = useBranch();
   const [days, setDays] = useState(14);
   const [serviceId, setServiceId] = useState('');
   const [providerId, setProviderId] = useState('');
   const queues = useBranchQueues(organizationId);
-  const providers = useQueueProviders(organizationId);
   const services = [
     ...new Map(
       (queues.data ?? []).map(({ service }) => [service.id, service]),
@@ -113,7 +135,12 @@ export function AnalyticsScreen() {
     <>
       <PageHeading
         title="Analytics"
-        description={`${branch?.name ?? 'All branches'} · ${range}`}
+        description={`${
+          branch?.name ??
+          (membership.allBranches
+            ? 'All branches'
+            : branches.map(({ name }) => name).join(', '))
+        } · ${range}`}
         action={
           <button
             type="button"
@@ -159,9 +186,9 @@ export function AnalyticsScreen() {
           onChange={(event) => setProviderId(event.target.value)}
         >
           <option value="">All {terms.providers.toLowerCase()}</option>
-          {(providers.data ?? []).map(({ id, displayName }) => (
+          {(data?.providerOptions ?? []).map(({ id, name }) => (
             <option key={id} value={id}>
-              {displayName}
+              {name}
             </option>
           ))}
         </select>
@@ -199,8 +226,9 @@ function Report({
 }) {
   const { summary, previous, days } = report;
   const labels = report.daily.map(({ date }) => shortDate(date));
-  const first = report.hourly[0]?.hour ?? 0;
-  const last = report.hourly.at(-1)?.hour ?? 0;
+  // A fixed working-day axis keeps one busy hour from filling the chart.
+  const first = Math.min(8, report.hourly[0]?.hour ?? 8);
+  const last = Math.max(20, report.hourly.at(-1)?.hour ?? 20);
   const hours = Array.from({ length: last - first + 1 }, (_, index) => {
     const hour = first + index;
     return {
@@ -243,13 +271,13 @@ function Report({
         <Kpi
           label="Cancellation rate"
           value={percent(summary.cancelled, summary.tokens)}
-          note={`${summary.cancelled} tokens`}
+          note={count(summary.cancelled, 'token')}
           icon={CircleX}
         />
         <Kpi
           label="No-show rate"
           value={percent(summary.noShow, summary.tokens)}
-          note={`${summary.noShow} tokens`}
+          note={count(summary.noShow, 'token')}
           icon={UserX}
         />
       </div>
@@ -369,8 +397,10 @@ function Report({
                 </thead>
                 <tbody>
                   {report.providers.map((provider) => (
-                    <tr key={provider.id}>
-                      <td>{provider.name}</td>
+                    <tr key={provider.id ?? 'unassigned'}>
+                      <td className={provider.id ? undefined : 'muted'}>
+                        {provider.name}
+                      </td>
                       <td className="num">{provider.tokens}</td>
                       <td className="num">{provider.served}</td>
                       <td className="num">

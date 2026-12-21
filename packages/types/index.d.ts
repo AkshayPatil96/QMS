@@ -41,6 +41,8 @@ export type Organization = {
 };
 export type SessionMembership = {
   role: OrganizationRole;
+  /** False when the member is limited to some branches. */
+  allBranches: boolean;
   organization: Pick<
     Organization,
     'id' | 'name' | 'slug' | 'businessCategory' | 'status'
@@ -237,6 +239,8 @@ export type PublicTrackingSnapshot = {
   providerLabel: string | null;
   organization: {
     name: string;
+    /** For a link back to the booking page. */
+    slug: string;
     logoUrl: string | null;
     brandColor: string | null;
   };
@@ -293,7 +297,10 @@ export type AnalyticsReport = {
   }[];
   hourly: { hour: number; tokens: number }[];
   services: { id: string; name: string; tokens: number }[];
-  providers: ({ id: string; name: string } & AnalyticsTotals)[];
+  /** id is null for tokens no provider was assigned to. */
+  providers: ({ id: string | null; name: string } & AnalyticsTotals)[];
+  /** Providers working in the reported branches, for the filter. */
+  providerOptions: { id: string; name: string }[];
 };
 export type QueueSummary = Queue & {
   branch: Pick<Branch, 'id' | 'name' | 'slug' | 'timezone' | 'status'>;
@@ -404,6 +411,13 @@ export type QueueCallNextResult = {
 };
 export type QueueSessionSnapshot = QueueSession & {
   eligibleProviders: Pick<Provider, 'id' | 'displayName'>[];
+  /** Eligible providers serving a token in another session right now. */
+  busyElsewhere: {
+    providerId: string;
+    displayLabel: string;
+    queueName: string;
+    branchName: string;
+  }[];
   counts: Record<QueueTokenStatus, number>;
   currentTokens: Pick<
     QueueToken,
@@ -417,4 +431,30 @@ export type QueueSessionSnapshot = QueueSession & {
     | 'calledAt'
     | 'startedAt'
   >[];
+};
+/** A service provider's own view of the sessions they can serve. */
+export type MyQueueSession = {
+  id: string;
+  queueName: string;
+  branchName: string;
+  serviceName: string;
+  status: QueueSessionStatus;
+  revision: number;
+  requiresCheckIn: boolean;
+  /** Waiting tokens this provider may call: assigned to them or to anyone. */
+  waiting: number;
+  current: QueueToken | null;
+  upNext: QueueToken[];
+};
+export type MyQueue = {
+  provider: Pick<Provider, 'id' | 'displayName'> | null;
+  /** Token held by this provider in a session not listed here, if any. */
+  busyElsewhere: { displayLabel: string; queueName: string } | null;
+  sessions: MyQueueSession[];
+};
+/** A token found by search, with where and when it was issued. */
+export type TokenSearchResult = QueueToken & {
+  queueName: string;
+  branchName: string;
+  session: QueueSession;
 };

@@ -1,6 +1,14 @@
 'use client';
 
-import { CirclePlay, ListOrdered, Users } from 'lucide-react';
+import { useQuery } from '@tanstack/react-query';
+import type { Page } from '@qms/types';
+import {
+  Circle,
+  CircleCheck,
+  CirclePlay,
+  ListOrdered,
+  Users,
+} from 'lucide-react';
 import Link from 'next/link';
 import { Kpi } from '@/components/kit';
 import {
@@ -11,7 +19,8 @@ import {
 } from '@/components/ui';
 import { useWorkspace } from '@/features/auth/workspace';
 import { SessionBadge } from '@/features/sample/badges';
-import { canManage, showPreviews } from '@/lib/presentation';
+import { api } from '@/lib/api';
+import { canManage, type Terms } from '@/lib/presentation';
 import { accessLost, canOperateQueue } from './queue-data';
 import { useBranchQueues } from '@/features/auth/branch-scope';
 import { QueueStale } from './queue-ui';
@@ -30,17 +39,11 @@ export function BusinessOverview() {
         <section className="card">
           <EmptyState
             title={`${terms.provider} workspace`}
-            description={
-              showPreviews
-                ? `Explore the sample workspace for ${terms.providers.toLowerCase()}.`
-                : `Reception calls your ${terms.customers.toLowerCase()} from the live queue. Your own queue screen is coming soon.`
-            }
+            description={`See the ${terms.customers.toLowerCase()} waiting for you, call the next one, and start and complete their visits.`}
             action={
-              showPreviews && (
-                <Link className="btn" href={`${base}/workspace`}>
-                  View workspace preview
-                </Link>
-              )
+              <Link className="btn btn-primary" href={`${base}/my-queue`}>
+                Open my queue
+              </Link>
             }
           />
         </section>
@@ -160,6 +163,8 @@ export function BusinessOverview() {
             </div>
           </section>
         </>
+      ) : manager ? (
+        <SetupChecklist organizationId={id} terms={terms} />
       ) : (
         <section className="card">
           <EmptyState
@@ -184,5 +189,88 @@ export function BusinessOverview() {
         </section>
       )}
     </>
+  );
+}
+
+// A new organization needs these in order before a queue can open.
+function SetupChecklist({
+  organizationId,
+  terms,
+}: {
+  organizationId: string;
+  terms: Terms;
+}) {
+  const base = `/dashboard/${organizationId}`;
+  const total = (resource: string) => ({
+    queryKey: ['data', organizationId, resource, 'setup'],
+    queryFn: ({ signal }: { signal: AbortSignal }) =>
+      api<Page<unknown>>(
+        `/organizations/${organizationId}/${resource}?status=ACTIVE&limit=1`,
+        { signal },
+      ).then(({ total }) => total),
+  });
+  const services = useQuery(total('services'));
+  const providers = useQuery(total('providers'));
+  const steps = [
+    {
+      done: !!services.data,
+      title: `Add your ${terms.services.toLowerCase()}`,
+      detail: `What ${terms.customers.toLowerCase()} come for. Then offer each one at a branch from Branches.`,
+      href: `${base}/services`,
+      action: `Open ${terms.services}`,
+    },
+    {
+      done: !!providers.data,
+      title: `Add your ${terms.providers.toLowerCase()}`,
+      detail: `Assign each one to the ${terms.services.toLowerCase()} they handle at a branch.`,
+      href: `${base}/providers`,
+      action: `Open ${terms.providers}`,
+    },
+    {
+      done: false,
+      title: 'Create your first queue',
+      detail:
+        'Set its token prefix and opening hours, then open it from Live Queue.',
+      href: `${base}/queue-settings`,
+      action: 'Create a queue',
+    },
+  ];
+  const next = steps.findIndex(({ done }) => !done);
+  return (
+    <section className="card" aria-labelledby="setup-title">
+      <header className="card-header">
+        <div>
+          <h2 id="setup-title">Get ready to open your first queue</h2>
+          <p>Three steps, in this order.</p>
+        </div>
+      </header>
+      <ol className="card-body stack">
+        {steps.map((step, index) => (
+          <li key={step.title} className="row wrap">
+            {step.done ? (
+              <CircleCheck
+                aria-hidden="true"
+                style={{ color: 'var(--success)' }}
+              />
+            ) : (
+              <Circle aria-hidden="true" />
+            )}
+            <div className="grow">
+              <strong>
+                {step.title}
+                {step.done && <span className="sr-only"> (done)</span>}
+              </strong>
+              <p className="small muted">{step.detail}</p>
+            </div>
+            <Link
+              className={index === next ? 'btn btn-primary' : 'btn'}
+              href={step.href}
+            >
+              {step.action}
+            </Link>
+          </li>
+        ))}
+      </ol>
+    </section>
   );
 }

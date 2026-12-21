@@ -174,7 +174,7 @@ test('platform onboarding is transactional and supports one-time owner setup and
   const { code } = await replacement.json();
   assert.notEqual(code, firstCode);
   const claims = await Promise.all([claim(code), claim(code)]);
-  assert.deepEqual(claims.map(({ status }) => status).sort(), [204, 401]);
+  assert.deepEqual(claims.map(({ status }) => status).sort(), [200, 401]);
   assert.equal(
     await prisma.staffCredentialSetup.count({ where: { userId: ownerId } }),
     0,

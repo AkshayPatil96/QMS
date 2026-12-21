@@ -9,7 +9,8 @@ export type OrganizationPermission =
   | 'owners:manage'
   | 'queues:operate'
   | 'queues:configure'
-  | 'provider:assignments:read-own';
+  | 'provider:assignments:read-own'
+  | 'queues:serve-own';
 
 const platform: Record<PlatformRole, readonly PlatformPermission[]> = {
   SUPER_ADMIN: ['platform:organizations:manage', 'platform:notifications:test'],
@@ -28,6 +29,7 @@ const organization: Record<
     'queues:operate',
     'queues:configure',
     'provider:assignments:read-own',
+    'queues:serve-own',
   ],
   ADMIN: [
     'organization:read',
@@ -36,9 +38,14 @@ const organization: Record<
     'queues:operate',
     'queues:configure',
     'provider:assignments:read-own',
+    'queues:serve-own',
   ],
   RECEPTIONIST: ['organization:read', 'queues:operate'],
-  SERVICE_PROVIDER: ['organization:read', 'provider:assignments:read-own'],
+  SERVICE_PROVIDER: [
+    'organization:read',
+    'provider:assignments:read-own',
+    'queues:serve-own',
+  ],
 };
 
 export function hasPlatformPermission(
