@@ -1,5 +1,10 @@
-import { Inject, Injectable, NotFoundException } from '@nestjs/common';
-import type { RecordStatus } from '@qms/database';
+import {
+  ConflictException,
+  Inject,
+  Injectable,
+  NotFoundException,
+} from '@nestjs/common';
+import type { Prisma, RecordStatus } from '@qms/database';
 import type { TenantContext } from '../../common/access.js';
 import { requireBranch } from '../../common/branch-scope.js';
 import type { ListNamedRecordsDto, ListRecordsDto } from '../../common/dto.js';
@@ -9,6 +14,33 @@ import {
   PRISMA,
 } from '../../infrastructure/infrastructure.module.js';
 import type { CreateServiceDto, UpdateServiceDto } from './service.dto.js';
+
+// Customers pick a service by name, so two active ones with the same name
+// look like one choice offered twice. Checked after the write to roll back.
+async function requireUniqueName(
+  tx: Prisma.TransactionClient,
+  service: {
+    id: string;
+    organizationId: string;
+    name: string;
+    status: RecordStatus;
+  },
+) {
+  if (service.status !== 'ACTIVE') return;
+  const clash = await tx.service.findFirst({
+    where: {
+      organizationId: service.organizationId,
+      id: { not: service.id },
+      status: 'ACTIVE',
+      name: { equals: service.name.trim(), mode: 'insensitive' },
+    },
+    select: { id: true },
+  });
+  if (clash)
+    throw new ConflictException(
+      `"${service.name}" already exists. Choose a different name.`,
+    );
+}
 
 @Injectable()
 export class ServicesService {
@@ -51,6 +83,7 @@ export class ServicesService {
       const service = await tx.service.create({
         data: { ...input, organizationId },
       });
+      await requireUniqueName(tx, service);
       await tx.auditLog.create({
         data: {
           organizationId,
@@ -76,6 +109,7 @@ export class ServicesService {
           where: { organizationId_id: { organizationId, id } },
           data: input,
         });
+        await requireUniqueName(tx, service);
         await tx.auditLog.create({
           data: {
             organizationId,

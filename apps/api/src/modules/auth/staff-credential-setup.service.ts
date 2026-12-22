@@ -82,6 +82,7 @@ export class StaffCredentialSetupService {
         },
       });
     });
+    return pending.user.email;
   }
 
   // Always resolves, so the response never reveals whether an account exists.

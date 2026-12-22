@@ -16,6 +16,7 @@ import { ErrorNotice, ErrorState, LoadingState } from '@/components/ui';
 import { CheckInBadge } from '@/features/sample/badges';
 import { api } from '@/lib/api';
 import type { Terms } from '@/lib/presentation';
+import { useToast } from '@/providers/query-provider';
 import {
   accessLost,
   sessionApi,
@@ -73,6 +74,7 @@ export function TokenDrawer({
   const [reason, setReason] =
     useState<QueueTokenResolutionReason>('CUSTOMER_REQUEST');
   const [choice, setChoice] = useState<string>();
+  const toast = useToast();
   const query = useQueueToken(
     session.organizationId,
     session.id,
@@ -164,7 +166,16 @@ export function TokenDrawer({
                     type="button"
                     key={action}
                     disabled={mutation.isPending}
-                    onClick={() => mutation.mutate({ action })}
+                    onClick={() =>
+                      mutation.mutate(
+                        { action },
+                        {
+                          onSuccess: (updated) =>
+                            action === 'RECALL' &&
+                            toast(`${updated.displayLabel} called again`),
+                        },
+                      )
+                    }
                   >
                     {label}
                   </button>
@@ -220,11 +231,18 @@ export function TokenDrawer({
                           )
                         }
                       >
-                        {Object.entries(reasons).map(([key, label]) => (
-                          <option key={key} value={key}>
-                            {label}
-                          </option>
-                        ))}
+                        {Object.entries(reasons)
+                          // A no-show is about absence, not a request or duplicate.
+                          .filter(
+                            ([key]) =>
+                              resolution === 'CANCEL' ||
+                              !['CUSTOMER_REQUEST', 'DUPLICATE'].includes(key),
+                          )
+                          .map(([key, label]) => (
+                            <option key={key} value={key}>
+                              {label}
+                            </option>
+                          ))}
                       </select>
                     </label>
                     <div className="form-actions">

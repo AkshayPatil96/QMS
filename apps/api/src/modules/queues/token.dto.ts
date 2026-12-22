@@ -10,6 +10,7 @@ import {
 } from '@qms/validation';
 import {
   IsBoolean,
+  IsDateString,
   IsEnum,
   IsIn,
   IsInt,
@@ -134,4 +135,53 @@ export class ListQueueTokensDto extends OmitType(ListRecordsDto, [
   @ifProvided()
   @IsIn(['asc', 'desc'])
   sortOrder?: 'asc' | 'desc';
+}
+
+export class MyCallNextDto extends OmitType(CallNextDto, ['providerId']) {}
+
+const myTokenActions = [
+  'RECALL',
+  'START',
+  'COMPLETE',
+  'SKIP',
+  'NO_SHOW',
+] satisfies QueueTokenAction[];
+
+export class MyTokenActionDto {
+  @ApiProperty({ enum: myTokenActions })
+  @IsIn(myTokenActions)
+  action!: (typeof myTokenActions)[number];
+
+  @ApiPropertyOptional({
+    enum: resolutionReasons,
+    description: 'Required for NO_SHOW',
+  })
+  @ifProvided()
+  @IsIn(resolutionReasons)
+  reason?: QueueTokenResolutionReason;
+}
+
+export class SearchTokensDto extends OmitType(ListRecordsDto, [
+  'status',
+  'sortOrder',
+] as const) {
+  @ApiProperty({
+    description: 'Customer name, phone digits or token label',
+    minLength: 2,
+    maxLength: 60,
+  })
+  @trim()
+  @IsString()
+  @Length(2, 60)
+  q!: string;
+
+  @ApiPropertyOptional({ format: 'date', description: 'First service day' })
+  @ifProvided()
+  @IsDateString({ strict: true })
+  from?: string;
+
+  @ApiPropertyOptional({ format: 'date', description: 'Last service day' })
+  @ifProvided()
+  @IsDateString({ strict: true })
+  to?: string;
 }

@@ -45,6 +45,28 @@ const availability = {
   ONLINE_FULL: 'Online slots full',
 };
 
+// Why a queue can't take a booking right now, and what to do instead.
+const unavailable: Partial<
+  Record<keyof typeof availability, [string, string]>
+> = {
+  PAUSED: [
+    'This queue is paused for a moment',
+    'Please check back shortly or visit the reception.',
+  ],
+  CLOSED: [
+    'This queue is closed right now',
+    'Please check back when it opens.',
+  ],
+  FULL: [
+    'All tokens for this session are taken',
+    'Please try another day or visit the reception.',
+  ],
+  UNAVAILABLE: [
+    'No one is available to serve this queue',
+    'Please check back later or visit the reception.',
+  ],
+};
+
 function bookingKey() {
   if (crypto.randomUUID) return crypto.randomUUID();
   // getRandomValues also works on a clinic's local HTTP network.
@@ -305,13 +327,18 @@ export function CustomerBooking({
                   >
                     <option value="">Choose a queue</option>
                     {groups.map((group) => {
-                      const options = group.map(
-                        ({ id, service, availability: status }) => (
+                      // Queues taking bookings come first.
+                      const options = group
+                        .toSorted(
+                          (a, b) =>
+                            Number(b.availability === 'OPEN') -
+                            Number(a.availability === 'OPEN'),
+                        )
+                        .map(({ id, service, availability: status }) => (
                           <option key={id} value={id}>
                             {service.name} ({availability[status]})
                           </option>
-                        ),
-                      );
+                        ));
                       return groups.length > 1 ? (
                         <optgroup
                           key={group[0]?.branch.id}
@@ -371,6 +398,21 @@ export function CustomerBooking({
                         </p>
                       </div>
                     )}
+                    {!catalog.isError &&
+                      unavailable[offering.availability] &&
+                      !(
+                        offering.availability === 'CLOSED' &&
+                        offering.schedule?.opensAt
+                      ) && (
+                        <div className="booking-paused" role="status">
+                          <p className="strong">
+                            {unavailable[offering.availability]?.[0]}
+                          </p>
+                          <p className="small muted">
+                            {unavailable[offering.availability]?.[1]}
+                          </p>
+                        </div>
+                      )}
                     {offering.schedule && (
                       <>
                         {offering.schedule.specialDays
@@ -389,13 +431,18 @@ export function CustomerBooking({
                           ))}
                         {offering.availability === 'CLOSED' &&
                           offering.schedule.opensAt && (
-                            <p className="strong">
-                              Opens{' '}
-                              {openingLabel(
-                                offering.schedule.opensAt,
-                                offering.branch.timezone,
-                              )}
-                            </p>
+                            <div className="booking-paused" role="status">
+                              <p className="strong">
+                                Closed now. Opens{' '}
+                                {openingLabel(
+                                  offering.schedule.opensAt,
+                                  offering.branch.timezone,
+                                )}
+                              </p>
+                              <p className="small muted">
+                                You can book once it opens.
+                              </p>
+                            </div>
                           )}
                         <ul
                           className="hours-summary small muted"

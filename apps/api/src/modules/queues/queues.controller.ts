@@ -41,6 +41,8 @@ import {
   UpdateQueueDto,
 } from './queue.dto.js';
 import { QueuesService } from './queues.service.js';
+import { SearchTokensDto } from './token.dto.js';
+import { TokensService } from './tokens.service.js';
 
 @ApiTags('queues')
 @ApiParam({
@@ -57,7 +59,20 @@ export class QueuesController {
     private readonly queues: QueuesService,
     private readonly displays: QueueDisplaysService,
     private readonly analytics: AnalyticsService,
+    private readonly tokens: TokensService,
   ) {}
+
+  @Get('tokens/search')
+  @Header('Cache-Control', 'no-store')
+  @ApiOperation({
+    summary: 'Find tokens across sessions by customer name, phone or label',
+  })
+  searchTokens(
+    @CurrentTenant() tenant: TenantContext,
+    @Query() query: SearchTokensDto,
+  ) {
+    return this.tokens.search(tenant, query);
+  }
 
   @Get('analytics')
   @Header('Cache-Control', 'no-store')

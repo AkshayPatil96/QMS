@@ -444,9 +444,10 @@ test('queues open and close on their opening hours', async (t) => {
           [tomorrow, 'Doctor on leave'],
         ],
       );
+      // The sibling is a manual queue: it has no hours to replace, so it is skipped.
       assert.equal(
         (await queues.listSpecialDays(tenant, sibling.id)).length,
-        2,
+        0,
       );
       assert.equal(
         (await queues.listSpecialDays(tenant, elsewhere.id)).length,

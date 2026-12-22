@@ -25,10 +25,13 @@ export function OnlineBookingSwitch({
   queue,
   sessionId,
   enabled,
+  paused = false,
 }: {
   queue: QueueSummary;
   sessionId: string;
   enabled: boolean;
+  /** A paused queue takes no bookings whatever the switch says. */
+  paused?: boolean;
 }) {
   const field = useId();
   const toast = useToast();
@@ -66,6 +69,9 @@ export function OnlineBookingSwitch({
           }}
         />{' '}
         Online booking {enabled ? 'on' : 'off'}
+        {paused && enabled && (
+          <span className="muted"> (paused with the queue)</span>
+        )}
       </label>
       {change.error && !asking && <ErrorNotice error={change.error} />}
       {asking && (

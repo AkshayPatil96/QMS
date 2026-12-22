@@ -154,8 +154,8 @@ function navItems(
   const items: (NavItem | false)[] = [
     { label: 'Overview', href: base, icon: LayoutDashboard, exact: true },
     role === 'SERVICE_PROVIDER' && {
-      label: 'My workspace',
-      href: `${base}/workspace`,
+      label: 'My queue',
+      href: `${base}/my-queue`,
       icon: MonitorPlay,
     },
     desk && {

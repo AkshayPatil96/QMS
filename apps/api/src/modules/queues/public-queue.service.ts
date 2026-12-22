@@ -402,6 +402,7 @@ export class PublicQueueService {
                           select: {
                             status: true,
                             name: true,
+                            slug: true,
                             logoUrl: true,
                             brandColor: true,
                           },

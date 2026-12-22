@@ -55,6 +55,7 @@ export const profileFields: Field[] = [
     label: 'Organization slug',
     required: true,
     validation: slug,
+    hint: 'Part of your booking link. Changing it breaks links and QR codes you have already shared.',
   },
   {
     name: 'businessCategory',

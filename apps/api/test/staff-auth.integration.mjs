@@ -294,6 +294,7 @@ test('staff sessions rotate and revoke, browser mutations require a trusted orig
         businessCategory: 'OTHER',
         status: 'ACTIVE',
       },
+      allBranches: true,
     },
   ]);
   await prisma.organization.update({

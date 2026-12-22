@@ -16,6 +16,7 @@ import { specialDaySchema, weeklyHoursSchema } from '@qms/validation';
 import type { TenantContext } from '../../common/access.js';
 import {
   type BranchScope,
+  canSeeBranch,
   branchWhere,
   requireBranch,
 } from '../../common/branch-scope.js';
@@ -79,6 +80,33 @@ function specialDayView(day: {
     slots: day.slots as OpeningSlot[],
     note: day.note,
   };
+}
+
+// Two queues at one branch calling "G-001" would confuse people at the
+// shared TV. Checked after the write so the transaction rolls back.
+// ponytail: app-level check; a unique index needs existing duplicates fixed first.
+async function requireUniquePrefix(
+  tx: Prisma.TransactionClient,
+  queue: {
+    id: string;
+    organizationId: string;
+    branchId: string;
+    tokenPrefix: string;
+  },
+) {
+  const clash = await tx.queue.findFirst({
+    where: {
+      organizationId: queue.organizationId,
+      branchId: queue.branchId,
+      id: { not: queue.id },
+      tokenPrefix: { equals: queue.tokenPrefix, mode: 'insensitive' },
+    },
+    select: { name: true },
+  });
+  if (clash)
+    throw new ConflictException(
+      `Token prefix ${queue.tokenPrefix} is already used by ${clash.name} at this branch. Choose another prefix.`,
+    );
 }
 
 @Injectable()
@@ -223,6 +251,7 @@ export class QueuesService {
       return await this.prisma.$transaction(async (tx) => {
         await requireActiveOffering(tx, data);
         const queue = await tx.queue.create({ data });
+        await requireUniquePrefix(tx, queue);
         await tx.auditLog.create({
           data: {
             organizationId,
@@ -255,6 +284,8 @@ export class QueuesService {
           data: { ...input, ...scheduleInput(input) },
         });
         if (input.status === 'ACTIVE') await requireActiveOffering(tx, queue);
+        if (input.tokenPrefix !== undefined)
+          await requireUniquePrefix(tx, queue);
         await tx.auditLog.create({
           data: {
             organizationId,
@@ -604,9 +635,15 @@ export class QueuesService {
     const today = localDate(new Date(), queue.timezone);
     if (to < today)
       throw new BadRequestException('Choose today or a later date');
+    // Manual queues have no opening hours to replace, and their settings
+    // hide special days, so they are left out.
     const targets = applyToBranch
       ? await this.prisma.queue.findMany({
-          where: { organizationId, branchId: queue.branchId },
+          where: {
+            organizationId,
+            branchId: queue.branchId,
+            OR: [{ autoSchedule: true }, { id: queueId }],
+          },
           select: { id: true },
         })
       : [{ id: queueId }];
@@ -789,9 +826,56 @@ export class QueuesService {
           } satisfies Prisma.TokenSelect,
           orderBy: { number: 'asc' },
         });
+        // A provider can only hold one token, so one serving in another
+        // queue cannot be called here until that visit ends.
+        const elsewhere = await tx.token.findMany({
+          where: {
+            organizationId,
+            sessionId: { not: id },
+            providerId: { in: providers.map(({ provider }) => provider.id) },
+            status: { in: [...activeTokenStatuses] },
+          },
+          select: {
+            providerId: true,
+            displayLabel: true,
+            session: {
+              select: {
+                queue: {
+                  select: {
+                    name: true,
+                    branchService: {
+                      select: {
+                        branchId: true,
+                        branch: { select: { name: true } },
+                      },
+                    },
+                  },
+                },
+              },
+            },
+          },
+        });
         return {
           ...sessionView(session),
           counts,
+          busyElsewhere: elsewhere.flatMap(
+            ({ providerId, displayLabel, session: { queue } }) => {
+              if (!providerId) return [];
+              // Staff limited to other branches learn only that the provider is busy.
+              const visible = canSeeBranch(
+                tenant,
+                queue.branchService.branchId,
+              );
+              return [
+                {
+                  providerId,
+                  displayLabel: visible ? displayLabel : null,
+                  queueName: visible ? queue.name : null,
+                  branchName: visible ? queue.branchService.branch.name : null,
+                },
+              ];
+            },
+          ),
           eligibleProviders: providers.map(({ provider }) => provider),
           currentTokens: current.map(
             ({ checkedInAt, calledAt, startedAt, ...token }) => ({

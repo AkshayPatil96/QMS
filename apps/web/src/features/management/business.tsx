@@ -111,6 +111,8 @@ type CatalogProps<T> = {
   mayEdit?: (record: T) => boolean;
   links?: (record: T) => ReactNode;
   createLabel?: string;
+  /** Shown instead of the create button when creating is not allowed. */
+  createBlocked?: string;
   onCreate?: (values: FormValues) => Promise<void>;
   emptyDescription?: string;
   after?: ReactNode;
@@ -128,6 +130,7 @@ function Catalog<T extends { id: string }>({
   mayEdit,
   links,
   createLabel = `Add ${singular}`,
+  createBlocked,
   onCreate,
   emptyDescription,
   after,
@@ -136,16 +139,21 @@ function Catalog<T extends { id: string }>({
   const client = useQueryClient();
   const toast = useToast();
   const visibleFields = record === undefined ? [] : fields(record);
-  const createButton = writable && (
-    <button
-      type="button"
-      className="btn btn-primary"
-      onClick={() => setRecord(null)}
-    >
-      <Plus />
-      {createLabel}
-    </button>
-  );
+  const createButton =
+    writable && createBlocked ? (
+      <span className="small muted">{createBlocked}</span>
+    ) : (
+      writable && (
+        <button
+          type="button"
+          className="btn btn-primary"
+          onClick={() => setRecord(null)}
+        >
+          <Plus />
+          {createLabel}
+        </button>
+      )
+    );
   return (
     <>
       <PageHeading
@@ -237,7 +245,8 @@ const branchColumns: Column<Branch>[] = [
 ];
 
 export function BranchesScreen() {
-  const { apiPath, href, writable } = useTenantPath();
+  const { apiPath, href, writable, terms } = useTenantPath();
+  const { membership } = useWorkspace();
   return (
     <Catalog<Branch>
       path={`${apiPath}/branches`}
@@ -246,6 +255,11 @@ export function BranchesScreen() {
       description="Each physical location has its own queues, booking link and display."
       emptyDescription="Add your first branch to start serving from a location."
       writable={writable}
+      createBlocked={
+        membership.allBranches
+          ? undefined
+          : 'Only staff with access to all branches can add a branch.'
+      }
       columns={branchColumns}
       fields={(record) =>
         record ? [...branchFields, statusField] : branchFields
@@ -253,7 +267,8 @@ export function BranchesScreen() {
       payload={branchPayload}
       links={(branch) => (
         <Link className="btn" href={`${href}/branches/${branch.id}/services`}>
-          Services<span className="sr-only"> for {branch.name}</span>
+          {terms.services}
+          <span className="sr-only"> for {branch.name}</span>
         </Link>
       )}
     />
@@ -598,7 +613,20 @@ export function SettingsScreen() {
     queryFn: ({ signal }) => api<Organization>(apiPath, { signal }),
   });
   const settings = useSettings(organization.id);
-  const tab = useSearchParams().get('tab') ?? 'general';
+  // Roles that can't change settings only see what they can read or use.
+  const allowed = writable
+    ? [
+        'general',
+        'branding',
+        'terminology',
+        'booking',
+        'notifications',
+        'security',
+        'qr',
+      ]
+    : ['general', 'terminology', 'security'];
+  const asked = useSearchParams().get('tab') ?? 'general';
+  const tab = allowed.includes(asked) ? asked : 'general';
   const tabs = [
     ['general', 'General'],
     ['branding', 'Branding'],
@@ -607,11 +635,13 @@ export function SettingsScreen() {
     ['notifications', 'Notifications'],
     ['security', 'Security'],
     ['qr', 'QR code'],
-  ].map(([key = '', label = '']) => ({
-    key,
-    label,
-    href: `/dashboard/${organization.id}/settings?tab=${key}`,
-  }));
+  ]
+    .filter(([key = '']) => allowed.includes(key))
+    .map(([key = '', label = '']) => ({
+      key,
+      label,
+      href: `/dashboard/${organization.id}/settings?tab=${key}`,
+    }));
   const saveProfile = async (body: object) => {
     const updated = await api<Organization>(apiPath, { method: 'PATCH', body });
     client.setQueryData(['data', apiPath], updated);
@@ -627,7 +657,11 @@ export function SettingsScreen() {
     <>
       <PageHeading
         title="Settings"
-        description="Manage business information and the terms used in your workspace."
+        description={
+          writable
+            ? 'Manage business information and the terms used in your workspace.'
+            : 'Only an owner or administrator can change these settings. You can change your own password under Security.'
+        }
       />
       <LinkTabs label="Settings sections" tabs={tabs} active={tab} />
       {Sample && <Sample />}
@@ -656,6 +690,13 @@ export function SettingsScreen() {
               groups={[{ fields: profileFields }]}
               initial={initialValues(profileFields, profile.data)}
               onSave={async (values) => {
+                if (
+                  values.slug !== profile.data.slug &&
+                  !window.confirm(
+                    `Change your booking link to /c/${String(values.slug)}? Links and QR codes already shared with /c/${profile.data.slug} will stop working.`,
+                  )
+                )
+                  return;
                 await saveProfile(profilePayload(values));
                 toast('Business information saved');
               }}

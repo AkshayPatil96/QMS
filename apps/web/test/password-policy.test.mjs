@@ -6,6 +6,11 @@ test('rejects guessable passwords and accepts reasonable ones', () => {
   for (const weak of ['short', 'password', 'aaaaaaaa1', 'abababab', '12121212'])
     assert.ok(passwordProblem(weak), weak);
   assert.ok(passwordProblem('rita.tester99', 'rita.tester@example.test'));
+  // A short, generic mailbox name is not a hint about the password.
+  assert.equal(
+    passwordProblem('Sunrise-Owner-2026', 'owner@sunrise-health.test'),
+    null,
+  );
   for (const fine of ['Abcd@1234', 'Lantern-Orbit-42'])
     assert.equal(passwordProblem(fine), null, fine);
 });

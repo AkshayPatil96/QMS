@@ -2,6 +2,7 @@
 
 import type { PublicTrackingSnapshot } from '@qms/types';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
+import Link from 'next/link';
 import { useState } from 'react';
 import { ConfirmDialog } from '@/components/dialog';
 import { ErrorNotice, ErrorState, LoadingState } from '@/components/ui';
@@ -142,6 +143,14 @@ export function LiveTracking() {
               >
                 Refresh status
               </button>
+              {['CANCELLED', 'COMPLETED', 'NO_SHOW'].includes(data.status) && (
+                <Link
+                  className="btn btn-primary"
+                  href={`/c/${data.organization.slug}?branch=${data.branch.slug}`}
+                >
+                  Book again
+                </Link>
+              )}
               {data.status === 'WAITING' && credential && (
                 <button
                   type="button"
