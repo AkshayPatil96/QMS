@@ -1,6 +1,6 @@
 # QMS
 
-QMS is a queue management system for service businesses. The Next.js workspaces support staff sign-in, organization onboarding, business configuration, and live queues for walk-ins and online bookings.
+QMS is a queue management system for clinics and other healthcare establishments. The Next.js workspaces support staff sign-in, organization onboarding, business configuration, and live queues for walk-ins and online bookings.
 
 ## Local development
 
@@ -24,7 +24,7 @@ Use Node.js 24 LTS (`.nvmrc`), pnpm 11.28.8 (`packageManager`), and Docker with 
 
 To create the first local superadmin and onboard a tenant through the API, follow the [staff authentication and onboarding guide](docs/authentication-authorization.md).
 
-To explore a fictional clinic and salon, set the seed credentials in `.env` or your shell and run `pnpm db:seed` after migrating. See the [environment variables and demo accounts](docs/local-development.md#choose-a-sign-in-path).
+To explore a fictional clinic and dental clinic, set the seed credentials in `.env` or your shell and run `pnpm db:seed` after migrating. See the [environment variables and demo accounts](docs/local-development.md#choose-a-sign-in-path).
 
 For endpoints that manage organizations, settings, branches, services, providers, and staff, see the [organization management API](docs/management-api.md).
 

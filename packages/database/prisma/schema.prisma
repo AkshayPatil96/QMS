@@ -43,6 +43,21 @@ enum BusinessCategory {
   @@map("business_category")
 }
 
+// Matches the establishment categories in healthcare registration rules.
+enum EstablishmentType {
+  CLINIC
+  DENTAL_CLINIC
+  PHYSIOTHERAPY
+  AYUSH
+  DIAGNOSTIC_LAB
+  IMAGING_CENTRE
+  DAY_CARE
+  NURSING_HOME
+  HOSPITAL
+
+  @@map("establishment_type")
+}
+
 model User {
   id           String       @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
   firstName    String       @map("first_name")
@@ -110,21 +125,22 @@ model Membership {
 }
 
 model Branch {
-  id             String       @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  organizationId String       @map("organization_id") @db.Uuid
-  name           String
-  slug           String
-  addressLine1   String       @map("address_line_1")
-  addressLine2   String?      @map("address_line_2")
-  city           String
-  state          String
-  postalCode     String       @map("postal_code")
-  country        String       @default("India")
-  phone          String?
-  timezone       String       @default("Asia/Kolkata")
-  status         RecordStatus @default(ACTIVE)
-  createdAt      DateTime     @default(now()) @map("created_at") @db.Timestamptz(3)
-  updatedAt      DateTime     @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
+  id                String             @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  organizationId    String             @map("organization_id") @db.Uuid
+  name              String
+  slug              String
+  addressLine1      String             @map("address_line_1")
+  addressLine2      String?            @map("address_line_2")
+  city              String
+  state             String
+  postalCode        String             @map("postal_code")
+  country           String             @default("India")
+  phone             String?
+  timezone          String             @default("Asia/Kolkata")
+  establishmentType EstablishmentType? @map("establishment_type")
+  status            RecordStatus       @default(ACTIVE)
+  createdAt         DateTime           @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt         DateTime           @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
 
   organization   Organization       @relation(fields: [organizationId], references: [id], onDelete: Restrict)
   branchServices BranchService[]

@@ -16,6 +16,8 @@ const examples = [
     name: 'City Care Clinic',
     slug: 'demo-city-care-clinic',
     businessCategory: 'HEALTHCARE',
+    establishmentType: 'CLINIC',
+    tokenPrefix: 'C',
     settings: {
       customerLabel: 'Patient',
       providerLabel: 'Doctor',
@@ -40,30 +42,32 @@ const examples = [
     ],
   },
   {
-    name: 'Studio Line Salon',
-    slug: 'demo-studio-line-salon',
-    businessCategory: 'BEAUTY_AND_WELLNESS',
+    name: 'Smile Care Dental Clinic',
+    slug: 'demo-smile-care-dental',
+    businessCategory: 'HEALTHCARE',
+    establishmentType: 'DENTAL_CLINIC',
+    tokenPrefix: 'D',
     settings: {
-      customerLabel: 'Client',
-      providerLabel: 'Stylist',
+      customerLabel: 'Patient',
+      providerLabel: 'Dentist',
       serviceLabel: 'Treatment',
     },
     owner: {
-      email: 'salon.owner@qms-demo.test',
+      email: 'dental.owner@qms-demo.test',
       firstName: 'Ira',
       lastName: 'Sen',
       role: 'OWNER',
     },
     provider: {
-      email: 'salon.provider@qms-demo.test',
+      email: 'dental.provider@qms-demo.test',
       firstName: 'Riya',
       lastName: 'Das',
       role: 'SERVICE_PROVIDER',
-      specialization: 'Hair styling',
+      specialization: 'General dentistry',
     },
     services: [
-      ['Haircut', 30],
-      ['Hair Styling', 45],
+      ['Dental Check-up', 20],
+      ['Scaling and Polishing', 40],
     ],
   },
 ];
@@ -199,6 +203,7 @@ async function seedOrganization(tx, example, demoHashes) {
       city: 'Sample City',
       state: 'Maharashtra',
       postalCode: '400001',
+      establishmentType: example.establishmentType,
     },
     update: {},
   });
@@ -248,7 +253,7 @@ async function seedOrganization(tx, example, demoHashes) {
         create: {
           ...offering,
           name: `${serviceName} queue`,
-          tokenPrefix: businessCategory === 'HEALTHCARE' ? 'C' : 'S',
+          tokenPrefix: example.tokenPrefix,
           requiresCheckIn: true,
         },
         update: {},
@@ -288,7 +293,9 @@ async function main() {
       },
       { isolationLevel: 'Serializable' },
     );
-    stdout.write(`${result}\nSeeded City Care Clinic and Studio Line Salon.\n`);
+    stdout.write(
+      `${result}\nSeeded City Care Clinic and Smile Care Dental Clinic.\n`,
+    );
   } finally {
     await prisma.$disconnect();
   }

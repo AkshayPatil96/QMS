@@ -5,7 +5,7 @@
 | Area         | Implementation                                                                                                                                 |
 | ------------ | ---------------------------------------------------------------------------------------------------------------------------------------------- |
 | Workspace    | pnpm and Turborepo, shared TypeScript and lint configuration, Docker Compose, tested Next.js and NestJS startup                                |
-| Persistence  | Prisma schema and migrations with tenant-scoped foreign keys, plus repeatable clinic and salon demo data                                       |
+| Persistence  | Prisma schema and migrations with tenant-scoped foreign keys, plus repeatable clinic and dental demo data                                      |
 | Identity     | Operator bootstrap, staff sign-in, HttpOnly cookies, refresh rotation, session revocation, Redis rate limits and one-time owner password setup |
 | Platform     | Organization creation, list, detail, profile edits and status changes                                                                          |
 | Organization | Settings, branches, services, providers, branch offerings, assignments and staff membership management                                         |
@@ -27,12 +27,12 @@ See [architecture](architecture.md), [multi-tenancy](multi-tenancy.md) and [auth
 
 ## Verification results
 
-| Check                                | Result                                                                                                                                                                                                                                        |
-| ------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Docker Compose and root `pnpm dev`   | Verified that PostgreSQL and Redis became healthy and that the login page, API liveness, readiness and Swagger responded with HTTP 200.                                                                                                       |
-| `pnpm db:migrate` and `pnpm db:seed` | Verified the migrations and seeded a disposable database twice. The original admin and staff credentials still worked after the rerun used different passwords. Verified that production mode refuses the seed.                               |
-| `pnpm db:test`                       | Passed the schema constraints suite and six API integration cases and subtests, including role, refresh, revocation, onboarding, and cross-tenant denials.                                                                                    |
-| `pnpm test:e2e`                      | Passed both browser tests. The first creates an organization, sets up and signs in its owner, and assigns a provider to a service at a branch. The second switches between the clinic and salon as seeded staff and checks their terminology. |
+| Check                                | Result                                                                                                                                                                                                                                                |
+| ------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Docker Compose and root `pnpm dev`   | Verified that PostgreSQL and Redis became healthy and that the login page, API liveness, readiness and Swagger responded with HTTP 200.                                                                                                               |
+| `pnpm db:migrate` and `pnpm db:seed` | Verified the migrations and seeded a disposable database twice. The original admin and staff credentials still worked after the rerun used different passwords. Verified that production mode refuses the seed.                                       |
+| `pnpm db:test`                       | Passed the schema constraints suite and six API integration cases and subtests, including role, refresh, revocation, onboarding, and cross-tenant denials.                                                                                            |
+| `pnpm test:e2e`                      | Passed both browser tests. The first creates an organization, sets up and signs in its owner, and assigns a provider to a service at a branch. The second switches between the clinic and dental clinic as seeded staff and checks their terminology. |
 
 Workspace formatting, linting, type checking, unit tests and production builds passed. For the full command list and test database setup, see the [testing strategy](testing-strategy.md).
 
@@ -40,4 +40,4 @@ Workspace formatting, linting, type checking, unit tests and production builds p
 
 Owners receive a setup link shared by the superadmin. Tenant managers can invite staff by email. Production delivery uses Resend, and local development shows a copyable invitation link. The automated browser suite uses Chromium. [Staff invitations](staff-invitations.md)
 
-Phase 2 connects the staff workspace to tenant-scoped queue configuration, daily sessions, walk-in issuance, call-next, token actions, and history. The clinic and salon browser tests cover the receptionist workflow. Phase 3 adds customer booking, public token tracking, and real display updates. [Local queue walkthrough](local-development.md#try-a-walk-in-queue) · [Queue API](queue-api.md)
+Phase 2 connects the staff workspace to tenant-scoped queue configuration, daily sessions, walk-in issuance, call-next, token actions, and history. The clinic and dental clinic browser tests cover the receptionist workflow. Phase 3 adds customer booking, public token tracking, and real display updates. [Local queue walkthrough](local-development.md#try-a-walk-in-queue) · [Queue API](queue-api.md)

@@ -44,8 +44,8 @@ test('platform onboarding through provider assignment', async ({
     'Phone number': '5550100100',
   });
   await page
-    .getByLabel('Business category', { exact: true })
-    .selectOption('OTHER');
+    .getByLabel('Establishment type', { exact: true })
+    .selectOption('PHYSIOTHERAPY');
   await continueWizard();
   await fill(page, {
     'First name': 'Mina',
@@ -61,6 +61,14 @@ test('platform onboarding through provider assignment', async ({
     'Postal code': branchFields['Postal code'],
   });
   await continueWizard();
+  await expect(page.getByLabel('Provider label', { exact: true })).toHaveValue(
+    'Physiotherapist',
+  );
+  await fill(page, {
+    'Customer label': 'Customer',
+    'Provider label': 'Provider',
+    'Service label': 'Service',
+  });
   await continueWizard();
   await page
     .getByRole('button', { name: 'Create organization', exact: true })
@@ -199,7 +207,7 @@ test('platform onboarding through provider assignment', async ({
   }
 });
 
-test('seeded reception staff switch between clinic and salon terminology', async ({
+test('seeded reception staff switch between clinic and dental terminology', async ({
   page,
 }) => {
   await signIn(page, 'reception@qms-demo.test', env.SEED_DEMO_PASSWORD);
@@ -218,10 +226,10 @@ test('seeded reception staff switch between clinic and salon terminology', async
   ).toHaveCount(0);
 
   await page.goto('/organizations');
-  await page.getByRole('link', { name: /Studio Line Salon/ }).click();
+  await page.getByRole('link', { name: /Smile Care Dental Clinic/ }).click();
   await expect(nav).toBeVisible();
   await page.goto(`${page.url()}/providers`);
   await expect(
-    page.getByRole('columnheader', { name: 'Stylist', exact: true }),
+    page.getByRole('columnheader', { name: 'Dentist', exact: true }),
   ).toBeVisible();
 });

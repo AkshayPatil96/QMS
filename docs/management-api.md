@@ -24,7 +24,7 @@ Settings updates can change `customerLabel`, `providerLabel`, `serviceLabel`, an
 | `POST`  | `/branches`                                 | Owner or admin              |
 | `PATCH` | `/branches/:branchId`                       | Owner or admin              |
 
-Branch creation requires `name`, `slug`, `addressLine1`, `city`, `state`, and `postalCode`. The timezone defaults to the organization's timezone. Branch slugs are unique within their organization. Updates can set `status` to `INACTIVE` or `ACTIVE`, and `phone` or `addressLine2` to `null` to clear them.
+Branch creation requires `name`, `slug`, `addressLine1`, `city`, `state`, and `postalCode`. The timezone defaults to the organization's timezone. Branch slugs are unique within their organization. Updates can set `status` to `INACTIVE` or `ACTIVE`, and `phone`, `addressLine2` or `establishmentType` to `null` to clear them. The optional `establishmentType` is one of `CLINIC`, `DENTAL_CLINIC`, `PHYSIOTHERAPY`, `AYUSH`, `DIAGNOSTIC_LAB`, `IMAGING_CENTRE`, `DAY_CARE`, `NURSING_HOME` or `HOSPITAL`.
 
 Branch and platform organization lists accept `page`, `limit`, `status`, `sortBy` (`name` or `createdAt`), and `sortOrder` (`asc` or `desc`). They return `{ items, total, page, limit }`. The default is 20 items sorted by most recent creation.
 

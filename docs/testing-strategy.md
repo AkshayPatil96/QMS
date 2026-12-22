@@ -33,6 +33,6 @@ pnpm exec playwright install chromium
 pnpm test:e2e
 ```
 
-The foundation tests cover platform onboarding, owner setup, branch and provider configuration, role enforcement, and organization switching. The queue tests create unique offerings, configure queues as owners, and run the walk-in workflow as receptionists in the clinic and salon. They verify cross-browser polling, check-in, call-next, completion, persisted history, and recovery when a committed issuance response is lost. The runner requires a disposable local database named `qms_e2e`.
+The foundation tests cover platform onboarding, owner setup, branch and provider configuration, role enforcement, and organization switching. The queue tests create unique offerings, configure queues as owners, and run the walk-in workflow as receptionists in the clinic and dental clinic. They verify cross-browser polling, check-in, call-next, completion, persisted history, and recovery when a committed issuance response is lost. The runner requires a disposable local database named `qms_e2e`.
 
 GitHub Actions runs the workspace checks, integration suite, repeat seed and Playwright smoke tests with PostgreSQL and Redis service containers.

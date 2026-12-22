@@ -1,5 +1,5 @@
 import { ApiProperty, ApiPropertyOptional, PartialType } from '@nestjs/swagger';
-import { RecordStatus } from '@qms/database';
+import { EstablishmentType, RecordStatus } from '@qms/database';
 import {
   IsEnum,
   IsOptional,
@@ -70,6 +70,11 @@ export class CreateBranchDto {
   @IsOptional()
   @PhoneNumber()
   phone?: string | null;
+
+  @ApiPropertyOptional({ enum: EstablishmentType, nullable: true })
+  @IsOptional()
+  @IsEnum(EstablishmentType)
+  establishmentType?: EstablishmentType | null;
 
   @ApiPropertyOptional({ description: 'Defaults to the organization timezone' })
   @IsOptional()

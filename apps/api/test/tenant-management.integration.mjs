@@ -238,18 +238,38 @@ test('tenant management applies permissions and scopes records to the active org
   const branch = await created.json();
   assert.equal(branch.timezone, alpha.timezone);
   assert.equal(branch.organizationId, alpha.id);
+  assert.equal(branch.establishmentType, null);
   assert.equal(
     (await send(branchPath, ownerCookie, 'POST', input)).status,
     409,
+  );
+  assert.equal(
+    (
+      await send(branchPath, ownerCookie, 'POST', {
+        ...input,
+        slug: 'unknown-type',
+        establishmentType: 'SALON',
+      })
+    ).status,
+    400,
   );
   const updated = await send(
     `${branchPath}/${branch.id}`,
     ownerCookie,
     'PATCH',
-    { phone: null, status: 'INACTIVE' },
+    { phone: null, status: 'INACTIVE', establishmentType: 'DENTAL_CLINIC' },
   );
   assert.equal(updated.status, 200);
-  assert.equal((await updated.json()).phone, null);
+  const updatedBranch = await updated.json();
+  assert.equal(updatedBranch.phone, null);
+  assert.equal(updatedBranch.establishmentType, 'DENTAL_CLINIC');
+  const cleared = await send(
+    `${branchPath}/${branch.id}`,
+    ownerCookie,
+    'PATCH',
+    { establishmentType: null },
+  );
+  assert.equal((await cleared.json()).establishmentType, null);
   const list = await send(
     `${branchPath}?sortBy=name&sortOrder=asc&status=INACTIVE&limit=1`,
     receptionistCookie,

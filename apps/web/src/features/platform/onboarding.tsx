@@ -1,7 +1,7 @@
 'use client';
 
 import { useQueryClient } from '@tanstack/react-query';
-import type { BusinessCategory, Organization, OwnerSetup } from '@qms/types';
+import type { EstablishmentType, Organization, OwnerSetup } from '@qms/types';
 import {
   Check,
   CircleCheck,
@@ -24,9 +24,13 @@ import {
 } from 'react';
 import { ErrorNotice, PageHeading } from '@/components/ui';
 import { api } from '@/lib/api';
-import { categoryLabels, toSlug } from '@/lib/presentation';
+import {
+  categoryForEstablishment,
+  establishmentLabels,
+  establishmentTerms,
+  toSlug,
+} from '@/lib/presentation';
 import { useToast } from '@/providers/query-provider';
-import { categoryTerms } from '@/features/sample/data';
 import { SetupLink } from '@/features/auth/setup-link';
 
 type Created = {
@@ -143,11 +147,14 @@ function Notice({
   );
 }
 
+const type = (d: Values) =>
+  (d.establishmentType as EstablishmentType | undefined) ?? 'CLINIC';
+
 function payload(d: Values) {
   return {
     name: d.name,
     slug: d.slug,
-    businessCategory: d.businessCategory,
+    businessCategory: categoryForEstablishment(type(d)),
     timezone: d.timezone || undefined,
     email: d.email,
     phone: d.phone,
@@ -178,6 +185,7 @@ function payload(d: Values) {
       country: d.country || undefined,
       phone: d.branchPhone || null,
       timezone: d.timezone || undefined,
+      establishmentType: type(d),
     },
   };
 }
@@ -191,7 +199,7 @@ export function CreateOrganization() {
   // Furthest step reached, so editing an earlier step doesn't lock later ones.
   const [reached, setReached] = useState(0);
   const [d, setD] = useState<Values>({
-    businessCategory: 'HEALTHCARE',
+    establishmentType: 'CLINIC',
     ownerMode: 'new',
     branchName: 'Main Branch',
     country: 'India',
@@ -201,8 +209,7 @@ export function CreateOrganization() {
   const [busy, setBusy] = useState(false);
   const [created, setCreated] = useState<{ result: Created; values: Values }>();
 
-  const terms =
-    categoryTerms[(d.businessCategory as BusinessCategory) ?? 'OTHER'];
+  const terms = establishmentTerms[type(d)];
   const label = (key: string, fallback: string) => d[key] ?? fallback;
   const collect = (form: HTMLFormElement | null) =>
     form ? { ...d, ...(Object.fromEntries(new FormData(form)) as Values) } : d;
@@ -254,7 +261,7 @@ export function CreateOrganization() {
         onAgain={() => {
           setCreated(undefined);
           setD({
-            businessCategory: 'HEALTHCARE',
+            establishmentType: 'CLINIC',
             ownerMode: 'new',
             branchName: 'Main Branch',
             country: 'India',
@@ -280,10 +287,10 @@ export function CreateOrganization() {
         }}
       />
       <Select
-        label="Business category"
-        name="businessCategory"
+        label="Establishment type"
+        name="establishmentType"
         values={d}
-        options={Object.entries(categoryLabels)}
+        options={Object.entries(establishmentLabels)}
       />
       <Input
         label="Slug"
@@ -405,9 +412,8 @@ export function CreateOrganization() {
     </div>,
     <div className="stack" key="settings">
       <p className="small muted">
-        Defaults for{' '}
-        {categoryLabels[d.businessCategory as BusinessCategory]?.toLowerCase()}.
-        The owner can change these later.
+        Defaults for {establishmentLabels[type(d)].toLowerCase()}. The owner can
+        change these later.
       </p>
       <div className="form-grid">
         <Input
@@ -449,10 +455,7 @@ export function CreateOrganization() {
             0,
             [
               ['Name', d.name],
-              [
-                'Category',
-                categoryLabels[d.businessCategory as BusinessCategory],
-              ],
+              ['Type', establishmentLabels[type(d)]],
               ['Slug', d.slug],
               ['Contact', d.email],
               ['Phone', d.phone],

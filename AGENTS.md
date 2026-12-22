@@ -1,6 +1,6 @@
 # QMS workspace instructions
 
-QMS is a multi-tenant queue management system for service businesses. Work from the `qms-app` repository root. Read `README.md`, `docs/architecture.md`, and the nearest app's `AGENTS.md` before changing an app.
+QMS is a multi-tenant queue management system for clinics and other healthcare establishments; see `docs/product-vision.md`. Work from the `qms-app` repository root. Read `README.md`, `docs/architecture.md`, and the nearest app's `AGENTS.md` before changing an app.
 
 ## Branch workflow
 

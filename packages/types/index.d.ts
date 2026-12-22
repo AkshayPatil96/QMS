@@ -19,6 +19,16 @@ export type BusinessCategory =
   | 'RESTAURANT'
   | 'RETAIL'
   | 'OTHER';
+export type EstablishmentType =
+  | 'CLINIC'
+  | 'DENTAL_CLINIC'
+  | 'PHYSIOTHERAPY'
+  | 'AYUSH'
+  | 'DIAGNOSTIC_LAB'
+  | 'IMAGING_CENTRE'
+  | 'DAY_CARE'
+  | 'NURSING_HOME'
+  | 'HOSPITAL';
 export type StaffUser = {
   id: string;
   email: string;
@@ -76,6 +86,7 @@ export type Branch = {
   country: string;
   phone: string | null;
   timezone: string;
+  establishmentType: EstablishmentType | null;
   status: Status;
 };
 export type Service = {
