@@ -158,21 +158,21 @@ test('clinic publishes a QR booking and follows it on the tracker and reception 
     expect((await desk.request.post(displayApi, { headers })).status()).toBe(
       403,
     );
-    const salon = await browser.newContext({ baseURL });
+    const dental = await browser.newContext({ baseURL });
     try {
-      const salonOwner = await salon.newPage();
-      await signIn(salonOwner, 'salon.owner@qms-demo.test');
-      const salonId = new URL(salonOwner.url()).pathname.split('/')[2];
+      const dentalOwner = await dental.newPage();
+      await signIn(dentalOwner, 'dental.owner@qms-demo.test');
+      const dentalId = new URL(dentalOwner.url()).pathname.split('/')[2];
       expect(
         (
-          await salonOwner.request.post(
-            `${api}/organizations/${salonId}/queues/${queueId}/display`,
+          await dentalOwner.request.post(
+            `${api}/organizations/${dentalId}/queues/${queueId}/display`,
             { headers },
           )
         ).status(),
       ).toBe(404);
     } finally {
-      await salon.close();
+      await dental.close();
     }
     await desk.goto(`${dashboard}/queue?queue=${queueId}`);
     await desk.getByRole('button', { name: 'Open queue', exact: true }).click();
@@ -331,13 +331,13 @@ for (const fixture of [
     verifyRetry: true,
   },
   {
-    name: 'Studio Line Salon',
-    slug: 'demo-studio-line-salon',
-    owner: 'salon.owner@qms-demo.test',
+    name: 'Smile Care Dental Clinic',
+    slug: 'demo-smile-care-dental',
+    owner: 'dental.owner@qms-demo.test',
     service: 'Treatment',
-    customer: 'Client',
-    provider: 'Stylist',
-    prefix: 'SL',
+    customer: 'Patient',
+    provider: 'Dentist',
+    prefix: 'SC',
     verifyRetry: false,
   },
 ]) {

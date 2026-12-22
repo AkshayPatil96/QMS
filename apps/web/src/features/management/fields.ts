@@ -3,6 +3,7 @@ import { emailSchema } from '@qms/validation';
 import type { Field, FormValues, Option } from '@/components/record-form';
 import {
   categoryLabels,
+  establishmentLabels,
   roleLabels,
   timeZoneOptions,
   toSlug,
@@ -106,6 +107,15 @@ export const branchFields: Field[] = [
     derivedFrom: { field: 'name', transform: toSlug },
     hint: 'Filled from the branch name. Lowercase letters, numbers and hyphens.',
   },
+  {
+    name: 'establishmentType',
+    label: 'Establishment type',
+    options: Object.entries(establishmentLabels).map(([value, label]) => ({
+      value,
+      label,
+    })),
+    hint: 'Used for registration details and disclosures.',
+  },
   { name: 'addressLine1', label: 'Address line 1', required: true },
   { name: 'addressLine2', label: 'Address line 2' },
   { name: 'city', label: 'City', required: true },
@@ -133,7 +143,7 @@ export const terminologyFields: Field[] = [
     name: 'providerLabel',
     label: 'Provider label',
     required: true,
-    hint: 'Singular, such as Doctor or Stylist.',
+    hint: 'Singular, such as Doctor or Dentist.',
   },
   {
     name: 'serviceLabel',
@@ -172,6 +182,7 @@ export function branchPayload({
   timezone,
   addressLine2,
   phone,
+  establishmentType,
   ...fields
 }: FormValues) {
   return {
@@ -180,6 +191,7 @@ export function branchPayload({
     timezone: timezone || undefined,
     addressLine2: addressLine2 || null,
     phone: phone || null,
+    establishmentType: establishmentType || null,
   };
 }
 

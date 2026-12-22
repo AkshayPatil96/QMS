@@ -12,5 +12,5 @@ All API errors use `statusCode`, `message`, and `requestId`. The API generates a
 
 - A shared database and composite foreign keys enforce same-tenant relationships. The API scopes each tenant lookup and update to the organization from the verified request context.
 - The browser uses HttpOnly cookies and a shared refresh request within each tab. Web Locks coordinate tabs where supported. A protected layout selects the workspace UI based on the signed-in user and active memberships. The API enforces every operation independently.
-- Business settings supply customer, service and provider terminology. The clinic and salon seeds share the same tables, permission model and routes.
+- Business settings supply customer, service and provider terminology. The clinic and dental clinic seeds share the same tables, permission model and routes.
 - The seed adds fictional fixtures transactionally and uses stable fixture IDs. Repeat runs preserve data that has already been created, including existing credentials and settings.

@@ -1,4 +1,44 @@
-import type { BusinessCategory, OrganizationRole } from '@qms/types';
+import type {
+  BusinessCategory,
+  EstablishmentType,
+  OrganizationRole,
+} from '@qms/types';
+
+export const establishmentLabels: Record<EstablishmentType, string> = {
+  CLINIC: 'Clinic',
+  DENTAL_CLINIC: 'Dental clinic',
+  PHYSIOTHERAPY: 'Physiotherapy centre',
+  AYUSH: 'Ayurveda or homoeopathy clinic',
+  DIAGNOSTIC_LAB: 'Pathology or diagnostic lab',
+  IMAGING_CENTRE: 'Radiology or imaging centre',
+  DAY_CARE: 'Day-care centre',
+  NURSING_HOME: 'Nursing or maternity home',
+  HOSPITAL: 'Hospital',
+};
+
+// Customer, provider and service labels suggested for each establishment.
+export const establishmentTerms: Record<
+  EstablishmentType,
+  [string, string, string]
+> = {
+  CLINIC: ['Patient', 'Doctor', 'Consultation'],
+  DENTAL_CLINIC: ['Patient', 'Dentist', 'Treatment'],
+  PHYSIOTHERAPY: ['Patient', 'Physiotherapist', 'Session'],
+  AYUSH: ['Patient', 'Doctor', 'Consultation'],
+  DIAGNOSTIC_LAB: ['Patient', 'Technician', 'Test'],
+  IMAGING_CENTRE: ['Patient', 'Radiologist', 'Scan'],
+  DAY_CARE: ['Patient', 'Doctor', 'Procedure'],
+  NURSING_HOME: ['Patient', 'Doctor', 'Consultation'],
+  HOSPITAL: ['Patient', 'Doctor', 'Consultation'],
+};
+
+export function categoryForEstablishment(
+  type: EstablishmentType,
+): BusinessCategory {
+  return type === 'DIAGNOSTIC_LAB' || type === 'IMAGING_CENTRE'
+    ? 'DIAGNOSTICS'
+    : 'HEALTHCARE';
+}
 
 export const categoryLabels: Record<BusinessCategory, string> = {
   HEALTHCARE: 'Healthcare',

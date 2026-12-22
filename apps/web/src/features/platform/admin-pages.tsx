@@ -98,7 +98,7 @@ export function Users_() {
     ['Kabir Mehta', 'Meridian Diagnostics', 'User', active, 'Today'],
     [
       'Kiran Deshpande',
-      'City Care Clinic, Urban Style Salon',
+      'City Care Clinic, Smile Care Dental Clinic',
       'User',
       active,
       'Today',

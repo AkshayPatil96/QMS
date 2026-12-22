@@ -2,15 +2,15 @@
 
 PostgreSQL stores QMS records in one schema. Prisma uses camelCase field names and maps them to snake_case tables and columns. Primary keys are database-generated UUIDs. Timestamps use PostgreSQL `timestamptz`, which stores time instants independently of the time zone used for display. Branch and organization time zones are stored separately.
 
-| Models                                  | Relationship                                                                                                                                                                                       |
-| --------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `User`, `Organization`, `Membership`    | A user can belong to several organizations, with one membership and organization role per organization. The platform role belongs to the user.                                                     |
-| `Branch`, `Service`, `BranchService`    | An organization owns its branches and service catalog. Each branch can offer a service once. Branch slugs are unique within the organization.                                                      |
-| `ServiceProvider`, `ProviderAssignment` | A provider belongs to an organization and can optionally link to a user with a membership there. An assignment requires an existing branch-service pair and a provider from the same organization. |
-| `BusinessSettings`                      | One settings record per organization holds the customer, provider, and service labels and default locale.                                                                                          |
-| `RefreshSession`                        | A user can have multiple sessions. The unique token hash identifies a session. Expiry and revocation fields support rotation and logout.                                                           |
-| `StaffCredentialSetup`                  | A pending account can have one current setup code. The database keeps its unique hash and expiry, and the setup transaction consumes it.                                                           |
-| `AuditLog`                              | Each event has a user actor. An optional organization distinguishes tenant events from platform events. Only allowlisted, non-sensitive metadata belongs in an audit record.                       |
+| Models                                  | Relationship                                                                                                                                                                                                                                            |
+| --------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `User`, `Organization`, `Membership`    | A user can belong to several organizations, with one membership and organization role per organization. The platform role belongs to the user.                                                                                                          |
+| `Branch`, `Service`, `BranchService`    | An organization owns its branches and service catalog. Each branch can offer a service once. Branch slugs are unique within the organization. A branch records its optional healthcare establishment type, since registration applies to each location. |
+| `ServiceProvider`, `ProviderAssignment` | A provider belongs to an organization and can optionally link to a user with a membership there. An assignment requires an existing branch-service pair and a provider from the same organization.                                                      |
+| `BusinessSettings`                      | One settings record per organization holds the customer, provider, and service labels and default locale.                                                                                                                                               |
+| `RefreshSession`                        | A user can have multiple sessions. The unique token hash identifies a session. Expiry and revocation fields support rotation and logout.                                                                                                                |
+| `StaffCredentialSetup`                  | A pending account can have one current setup code. The database keeps its unique hash and expiry, and the setup transaction consumes it.                                                                                                                |
+| `AuditLog`                              | Each event has a user actor. An optional organization distinguishes tenant events from platform events. Only allowlisted, non-sensitive metadata belongs in an audit record.                                                                            |
 
 ## Tenant constraints
 
@@ -28,7 +28,7 @@ Composite foreign keys tie each token to its session’s offering, including whe
 
 Run `pnpm db:migrate` to apply the migration to your local development database after starting Docker Compose. For automated checks, use a disposable local database named `qms_test` and a disposable local Redis instance. Set `DATABASE_URL` to the test database when applying migrations, then set `QMS_TEST_DATABASE_URL` and `QMS_TEST_REDIS_URL` when running `pnpm db:test`. Constraint tests roll back their fixtures, and HTTP tests clean up the PostgreSQL rows they create. Redis test counters expire. GitHub CI provides both services.
 
-`pnpm db:seed` creates the fictional clinic, salon and staff fixtures in a separate transaction. Stable IDs keep repeat runs from duplicating fixture records, and the seed preserves existing credentials and configuration. See [demo setup](local-development.md#choose-a-sign-in-path) for the inputs.
+`pnpm db:seed` creates the fictional clinic, dental clinic and staff fixtures in a separate transaction. Stable IDs keep repeat runs from duplicating fixture records, and the seed preserves existing credentials and configuration. See [demo setup](local-development.md#choose-a-sign-in-path) for the inputs.
 
 ## Later models
 
