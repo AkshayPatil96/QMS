@@ -561,6 +561,8 @@ for (const fixture of [
     const key = randomBytes(3).toString('hex');
     const name = `Walk-ins ${key}`;
     const offering = `${fixture.service} ${key}`;
+    // The booking test already holds fixture.prefix at Main Branch.
+    const prefix = `${fixture.prefix}W`;
     await signIn(page, fixture.owner);
     const [, , organizationId] = new URL(page.url()).pathname.split('/');
     await addOffering(page, organizationId, offering);
@@ -581,7 +583,7 @@ for (const fixture of [
       .getByRole('combobox', { name: fixture.service, exact: true })
       .selectOption({ label: offering });
     await dialog.getByLabel('Queue name').fill(name);
-    await dialog.getByLabel('Token prefix').fill(fixture.prefix);
+    await dialog.getByLabel('Token prefix').fill(prefix);
     await dialog.getByLabel('Maximum tokens per session').fill('1');
     await dialog
       .getByRole('button', { name: 'Create queue', exact: true })
@@ -658,7 +660,7 @@ for (const fixture of [
         ).toHaveValue('Demo Guest');
         await walkIn.getByRole('button', { name: 'Retry issuance' }).click();
       }
-      const number = `${fixture.prefix}1-001`;
+      const number = `${prefix}1-001`;
       await expect(walkIn.getByTestId('issued-token')).toHaveText(number);
       if (fixture.verifyRetry) {
         expect(issuanceKeys).toHaveLength(2);
