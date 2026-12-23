@@ -71,6 +71,18 @@ Organizations, branches, services, providers and branch services accept `transla
 }
 ```
 
+## Files
+
+Managers upload logos, doctor photos and registration certificates in three steps; see [File storage](file-storage.md).
+
+| Request                            | Result                                                                                                  |
+| ---------------------------------- | ------------------------------------------------------------------------------------------------------- |
+| `POST .../media/uploads`           | Body `{ kind, contentType, byteSize, fileName }`. Returns `{ assetId, uploadUrl, headers, expiresAt }`. |
+| `POST .../media/:assetId/complete` | Checks the stored object. Returns `{ id, kind, fileName, url }`; `url` is `null` for certificates.      |
+| `GET .../media/:assetId/download`  | Certificates only. Returns `{ url, expiresAt }`, valid for 5 minutes.                                   |
+
+Providers accept `photoId` and return `photoUrl`. Branches accept `registrationCertificateId` and return `registrationCertificate` as `{ id, fileName }`. Both accept `null` to remove the file. An id that is not a finished upload of that kind in the organization returns `422`, as does completing an upload that is missing or differs from what was declared. Unconfigured or unreachable storage returns `503`.
+
 ## Staff memberships
 
 | Method  | Path under `/organizations/:organizationId` | Access         |

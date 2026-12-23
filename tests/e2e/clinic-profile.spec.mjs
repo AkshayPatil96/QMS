@@ -1,6 +1,9 @@
 import { env } from 'node:process';
 import { expect, test } from '@playwright/test';
 
+const onePixelPng =
+  'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==';
+
 test('dental owner records a fee, doctor credentials and Marathi names', async ({
   page,
 }) => {
@@ -54,6 +57,12 @@ test('dental owner records a fee, doctor credentials and Marathi names', async (
   await editor
     .getByLabel('Registration council', { exact: true })
     .fill('Dental Council of India');
+  await editor.getByLabel('Photo', { exact: true }).setInputFiles({
+    name: 'riya.png',
+    mimeType: 'image/png',
+    buffer: Buffer.from(onePixelPng, 'base64'),
+  });
+  await expect(editor.getByRole('img', { name: 'Current file' })).toBeVisible();
   await editor.getByRole('button', { name: 'Save changes' }).click();
   await expect(editor).toBeHidden();
 
@@ -67,4 +76,9 @@ test('dental owner records a fee, doctor credentials and Marathi names', async (
   await expect(
     editor.getByLabel('Registration council', { exact: true }),
   ).toHaveValue('Dental Council of India');
+  const photo = editor.getByRole('img', { name: 'Current file' });
+  await expect(photo).toHaveAttribute('src', /\/qms-public\/org\/.+\.png$/);
+  await expect
+    .poll(() => photo.evaluate((image) => image.naturalWidth))
+    .toBe(1);
 });

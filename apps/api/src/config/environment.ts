@@ -62,6 +62,18 @@ const schema = z.object({
     (value) => (value === '' ? undefined : value),
     z.hostname().optional(),
   ),
+  // S3-compatible file storage: Cloudflare R2 in production, MinIO locally.
+  STORAGE_ENDPOINT: optional(z.url({ protocol: /^https?$/ })),
+  STORAGE_REGION: z.string().trim().min(1).default('auto'),
+  STORAGE_ACCESS_KEY_ID: optional(z.string().trim().min(1)),
+  STORAGE_SECRET_ACCESS_KEY: optional(z.string().trim().min(1)),
+  STORAGE_PUBLIC_BUCKET: z.string().trim().min(3).default('qms-public'),
+  STORAGE_PRIVATE_BUCKET: z.string().trim().min(3).default('qms-private'),
+  STORAGE_PUBLIC_BASE_URL: optional(
+    z
+      .url({ protocol: /^https?$/ })
+      .transform((value) => value.replace(/\/+$/, '')),
+  ),
   SWAGGER_ENABLED: z
     .enum(['true', 'false'])
     .default('false')
@@ -99,6 +111,17 @@ export function validateEnvironment(
   )
     throw new Error(
       'PUBLIC_TRACKING_KEYS must be separate from JWT_ACCESS_SECRET',
+    );
+  const storage = [
+    'STORAGE_ENDPOINT',
+    'STORAGE_ACCESS_KEY_ID',
+    'STORAGE_SECRET_ACCESS_KEY',
+    'STORAGE_PUBLIC_BASE_URL',
+  ] as const;
+  const missing = storage.filter((key) => !result.data[key]);
+  if (missing.length && missing.length < storage.length)
+    throw new Error(
+      `Set every file storage variable or none: missing ${missing.join(', ')}`,
     );
   return result.data;
 }

@@ -13,7 +13,13 @@ import {
   type DatabaseClient,
   PRISMA,
 } from '../../infrastructure/infrastructure.module.js';
+import { requireMedia } from '../media/media.service.js';
 import type { CreateBranchDto, UpdateBranchDto } from './branch.dto.js';
+
+// Lets the dashboard show the attached certificate by name.
+const include = {
+  registrationCertificate: { select: { id: true, fileName: true } },
+};
 
 @Injectable()
 export class BranchesService {
@@ -32,6 +38,7 @@ export class BranchesService {
       [
         this.prisma.branch.findMany({
           where,
+          include,
           orderBy: [{ [sortBy]: sortOrder }, { id: sortOrder }],
           skip: (page - 1) * limit,
           take: limit,
@@ -48,6 +55,7 @@ export class BranchesService {
     requireBranch(tenant, id, 'Branch not found');
     const branch = await this.prisma.branch.findUnique({
       where: { organizationId_id: { organizationId, id } },
+      include,
     });
     if (!branch) throw new NotFoundException('Branch not found');
     return branch;
@@ -71,7 +79,15 @@ export class BranchesService {
         });
         if (!organization)
           throw new NotFoundException('Organization not found');
+        await requireMedia(
+          tx,
+          organizationId,
+          { userId: actorUserId, branchIds },
+          input.registrationCertificateId,
+          'REGISTRATION_CERTIFICATE',
+        );
         const branch = await tx.branch.create({
+          include,
           data: {
             ...input,
             organizationId,
@@ -107,8 +123,16 @@ export class BranchesService {
     requireBranch(tenant, id, 'Branch not found');
     try {
       return await this.prisma.$transaction(async (tx) => {
+        await requireMedia(
+          tx,
+          organizationId,
+          { userId: actorUserId, branchIds: tenant.branchIds },
+          input.registrationCertificateId,
+          'REGISTRATION_CERTIFICATE',
+        );
         const branch = await tx.branch.update({
           where: { organizationId_id: { organizationId, id } },
+          include,
           data: {
             ...input,
             country: input.country ?? undefined,

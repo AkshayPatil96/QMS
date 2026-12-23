@@ -55,10 +55,12 @@ import { useToast } from '@/providers/query-provider';
 import { StaffInvitations } from './staff-invitations';
 import {
   branchFields,
+  certificateField,
   branchPayload,
   credentialFields,
   initialValues,
   orNull,
+  photoField,
   profileFields,
   profilePayload,
   roleOptions,
@@ -255,7 +257,7 @@ const branchColumns: Column<Branch>[] = [
 ];
 
 export function BranchesScreen() {
-  const { apiPath, href, writable, terms } = useTenantPath();
+  const { apiPath, href, writable, terms, organization } = useTenantPath();
   const { membership } = useWorkspace();
   return (
     <Catalog<Branch>
@@ -273,6 +275,7 @@ export function BranchesScreen() {
       columns={branchColumns}
       fields={(record) => [
         ...branchFields,
+        certificateField(organization.id, record),
         ...(record ? [statusField] : []),
         ...branchTranslationFields,
       ]}
@@ -412,7 +415,8 @@ const providerColumns = (provider: string): Column<Provider>[] => [
 ];
 
 export function ProvidersScreen() {
-  const { apiPath, href, role, writable, terms } = useTenantPath();
+  const { apiPath, href, role, writable, terms, organization } =
+    useTenantPath();
   const { userId } = useWorkspace();
   const staff = useQuery({
     queryKey: ['data', `${apiPath}/memberships`, 'options'],
@@ -444,6 +448,7 @@ export function ProvidersScreen() {
           });
         return [
           ...providerFields,
+          photoField(organization.id, record),
           {
             name: 'userId',
             label: 'Linked staff account',
@@ -465,6 +470,7 @@ export function ProvidersScreen() {
             qualifications,
             registrationCouncil,
             registrationNumber,
+            photoId,
             ...rest
           },
           translations,
@@ -477,6 +483,7 @@ export function ProvidersScreen() {
           registrationCouncil: orNull(registrationCouncil),
           registrationNumber: orNull(registrationNumber),
           userId: userId || null,
+          photoId: photoId || null,
         };
       }}
       links={(provider) =>

@@ -26,6 +26,10 @@ Staff emails must be lowercased and whitespace-free before insertion, and the da
 
 Composite foreign keys tie each token to its session’s offering, including when assigning a provider. Partial unique indexes allow only one open or paused session per queue and one called or in-service token per provider across the organization. A token number and issuance key are each unique within a session.
 
+## Files
+
+`media_assets` records each upload: kind, `PENDING` or `READY`, storage key, type, size, file name and uploader. `service_providers.photo_id` and `branches.registration_certificate_id` reference it through `(organization_id, id)`, so a record can only use its own organization's files. Asset rows are kept after use.
+
 ## Database verification
 
 Run `pnpm db:migrate` to apply the migration to your local development database after starting Docker Compose. For automated checks, use a disposable local database named `qms_test` and a disposable local Redis instance. Set `DATABASE_URL` to the test database when applying migrations, then set `QMS_TEST_DATABASE_URL` and `QMS_TEST_REDIS_URL` when running `pnpm db:test`. Constraint tests roll back their fixtures, and HTTP tests clean up the PostgreSQL rows they create. Redis test counters expire. GitHub CI provides both services.

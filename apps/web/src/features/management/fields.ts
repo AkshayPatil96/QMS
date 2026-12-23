@@ -5,6 +5,7 @@ import {
   translatableFields,
   translationLocales,
 } from '@qms/validation';
+import type { Branch, Provider } from '@qms/types';
 import type { Field, FormValues, Option } from '@/components/record-form';
 import {
   categoryLabels,
@@ -163,6 +164,48 @@ function registrationFields(): Field[] {
   ];
 }
 
+export function certificateField(
+  organizationId: string,
+  branch: Branch | null,
+): Field {
+  return {
+    name: 'registrationCertificateId',
+    label: 'Registration certificate',
+    type: 'file',
+    group: 'Registration',
+    full: true,
+    hint: 'PDF or image up to 10 MB. Only your staff can open it.',
+    media: {
+      kind: 'REGISTRATION_CERTIFICATE',
+      organizationId,
+      preview: branch?.registrationCertificate && {
+        url: null,
+        fileName: branch.registrationCertificate.fileName,
+      },
+    },
+  };
+}
+
+export function photoField(
+  organizationId: string,
+  provider: Provider | null,
+): Field {
+  return {
+    name: 'photoId',
+    label: 'Photo',
+    type: 'file',
+    full: true,
+    hint: 'JPEG, PNG or WEBP up to 5 MB. Shown to patients.',
+    media: {
+      kind: 'PROVIDER_PHOTO',
+      organizationId,
+      preview: provider?.photoUrl
+        ? { url: provider.photoUrl, fileName: 'Photo' }
+        : null,
+    },
+  };
+}
+
 export const credentialFields: Field[] = [
   {
     name: 'qualifications',
@@ -309,6 +352,7 @@ export function branchPayload(values: FormValues) {
       registrationNumber,
       registrationAuthority,
       registrationValidUntil,
+      registrationCertificateId,
       ...fields
     },
     translations,
@@ -316,6 +360,11 @@ export function branchPayload(values: FormValues) {
   return {
     ...fields,
     translations,
+    // Absent when the form has no upload field, which leaves the file as it is.
+    registrationCertificateId:
+      registrationCertificateId === undefined
+        ? undefined
+        : registrationCertificateId || null,
     registrationNumber: orNull(registrationNumber),
     registrationAuthority: orNull(registrationAuthority),
     registrationValidUntil: registrationValidUntil || null,

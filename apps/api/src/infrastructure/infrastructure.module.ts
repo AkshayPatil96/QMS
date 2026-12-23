@@ -9,6 +9,7 @@ import { ConfigService } from '@nestjs/config';
 import { createPrismaClient } from '@qms/database';
 import { Redis } from 'ioredis';
 import type { Environment } from '../config/environment.js';
+import { STORAGE, Storage } from './storage.js';
 
 export const PRISMA = Symbol('prisma');
 export const REDIS = Symbol('redis');
@@ -50,8 +51,32 @@ class InfrastructureShutdown implements OnApplicationShutdown {
         return redis;
       },
     },
+    {
+      provide: STORAGE,
+      inject: [ConfigService],
+      useFactory: (config: ConfigService<Environment, true>) =>
+        new Storage({
+          STORAGE_ENDPOINT: config.get('STORAGE_ENDPOINT', { infer: true }),
+          STORAGE_REGION: config.get('STORAGE_REGION', { infer: true }),
+          STORAGE_ACCESS_KEY_ID: config.get('STORAGE_ACCESS_KEY_ID', {
+            infer: true,
+          }),
+          STORAGE_SECRET_ACCESS_KEY: config.get('STORAGE_SECRET_ACCESS_KEY', {
+            infer: true,
+          }),
+          STORAGE_PUBLIC_BUCKET: config.get('STORAGE_PUBLIC_BUCKET', {
+            infer: true,
+          }),
+          STORAGE_PRIVATE_BUCKET: config.get('STORAGE_PRIVATE_BUCKET', {
+            infer: true,
+          }),
+          STORAGE_PUBLIC_BASE_URL: config.get('STORAGE_PUBLIC_BASE_URL', {
+            infer: true,
+          }),
+        }),
+    },
     InfrastructureShutdown,
   ],
-  exports: [PRISMA, REDIS],
+  exports: [PRISMA, REDIS, STORAGE],
 })
 export class InfrastructureModule {}
