@@ -57,6 +57,11 @@ test('dental owner records a fee, doctor credentials and Marathi names', async (
   await editor
     .getByLabel('Registration council', { exact: true })
     .fill('Dental Council of India');
+  // Closing the file picker without a choice must not close the drawer.
+  await editor
+    .getByLabel('Photo', { exact: true })
+    .dispatchEvent('cancel', { bubbles: true });
+  await expect(editor).toBeVisible();
   await editor.getByLabel('Photo', { exact: true }).setInputFiles({
     name: 'riya.png',
     mimeType: 'image/png',

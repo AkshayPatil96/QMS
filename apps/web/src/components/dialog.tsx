@@ -32,6 +32,8 @@ export function Dialog({
       aria-labelledby={titleId}
       aria-describedby={description ? descriptionId : undefined}
       onCancel={(event) => {
+        // A file picker closed without a choice also sends "cancel", and it bubbles here.
+        if (event.target !== event.currentTarget) return;
         event.preventDefault();
         onClose();
       }}

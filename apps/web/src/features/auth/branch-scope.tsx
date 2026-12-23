@@ -90,7 +90,9 @@ export function BranchSwitcher() {
     return (
       <div className="branch-switch" aria-label="Branch">
         <MapPin aria-hidden="true" />
-        <span className="branch-switch-name">{branches[0]?.name}</span>
+        <span className="branch-switch-name" title={branches[0]?.name}>
+          {branches[0]?.name}
+        </span>
       </div>
     );
   return (
@@ -98,6 +100,7 @@ export function BranchSwitcher() {
       <MapPin aria-hidden="true" />
       <select
         aria-label="Branch"
+        title={branch?.name ?? 'All branches'}
         value={branch?.id ?? ''}
         onChange={(event) => choose(event.target.value)}
       >

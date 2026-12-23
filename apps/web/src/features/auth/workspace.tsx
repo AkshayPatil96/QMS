@@ -421,6 +421,7 @@ function WorkspaceShell({
         <Link
           className="org-switch"
           href="/organizations"
+          title={organization.name}
           onClick={() => setMobileMenu(false)}
         >
           <Avatar name={organization.name} />

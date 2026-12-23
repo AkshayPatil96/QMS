@@ -9,6 +9,7 @@ import { useId, useState, type FormEvent, type ReactNode } from 'react';
 import { useForm } from 'react-hook-form';
 import type { Organization } from '@qms/types';
 import {
+  FilePicker,
   mediaAccept,
   uploadErrorMessage,
   uploadMedia,
@@ -227,16 +228,14 @@ export function BrandingTab({
             full
           >
             {(id, describedBy) => (
-              <input
+              <FilePicker
                 id={id}
-                type="file"
                 accept={mediaAccept('LOGO')}
-                aria-describedby={describedBy}
-                disabled={uploading}
-                onChange={async (event) => {
-                  const file = event.target.files?.[0];
-                  event.target.value = '';
-                  if (!file) return;
+                describedBy={describedBy}
+                busy={uploading}
+                image
+                replacing={!!logo}
+                onFile={async (file) => {
                   setUploadError(undefined);
                   setUploading(true);
                   try {
@@ -257,7 +256,7 @@ export function BrandingTab({
             )}
           </Field>
           {uploading && (
-            <p className="field-full field-hint" role="status">
+            <p className="sr-only" role="status">
               Uploading…
             </p>
           )}
