@@ -18,6 +18,11 @@ const examples = [
     businessCategory: 'HEALTHCARE',
     establishmentType: 'CLINIC',
     tokenPrefix: 'C',
+    translations: {
+      mr: { name: 'सिटी केअर क्लिनिक' },
+      hi: { name: 'सिटी केयर क्लिनिक' },
+    },
+    registrationNumber: 'DEMO-REG-0001',
     settings: {
       customerLabel: 'Patient',
       providerLabel: 'Doctor',
@@ -35,10 +40,42 @@ const examples = [
       lastName: 'Shah',
       role: 'SERVICE_PROVIDER',
       specialization: 'Primary care',
+      qualifications: 'MBBS, MD (Medicine)',
+      registrationCouncil: 'Maharashtra Medical Council',
+      registrationNumber: 'MMC-DEMO-1001',
+      translations: {
+        mr: {
+          displayName: 'मीरा शहा',
+          qualifications: 'एमबीबीएस, एमडी (मेडिसिन)',
+          specialization: 'प्राथमिक उपचार',
+        },
+        hi: {
+          displayName: 'मीरा शाह',
+          qualifications: 'एमबीबीएस, एमडी (मेडिसिन)',
+          specialization: 'प्राथमिक चिकित्सा',
+        },
+      },
     },
     services: [
-      ['General Consultation', 20],
-      ['Follow-up Consultation', 15],
+      {
+        name: 'General Consultation',
+        minutes: 20,
+        feePaise: 50_000,
+        providerFeePaise: 60_000,
+        translations: {
+          mr: { name: 'सामान्य सल्ला' },
+          hi: { name: 'सामान्य परामर्श' },
+        },
+      },
+      {
+        name: 'Follow-up Consultation',
+        minutes: 15,
+        feePaise: 30_000,
+        translations: {
+          mr: { name: 'पुन्हा तपासणी' },
+          hi: { name: 'फॉलो-अप परामर्श' },
+        },
+      },
     ],
   },
   {
@@ -47,6 +84,11 @@ const examples = [
     businessCategory: 'HEALTHCARE',
     establishmentType: 'DENTAL_CLINIC',
     tokenPrefix: 'D',
+    translations: {
+      mr: { name: 'स्माईल केअर डेंटल क्लिनिक' },
+      hi: { name: 'स्माइल केयर डेंटल क्लिनिक' },
+    },
+    registrationNumber: 'DEMO-REG-0002',
     settings: {
       customerLabel: 'Patient',
       providerLabel: 'Dentist',
@@ -64,10 +106,46 @@ const examples = [
       lastName: 'Das',
       role: 'SERVICE_PROVIDER',
       specialization: 'General dentistry',
+      qualifications: 'BDS',
+      registrationCouncil: 'Maharashtra State Dental Council',
+      registrationNumber: 'MSDC-DEMO-2001',
+      translations: {
+        mr: {
+          displayName: 'रिया दास',
+          qualifications: 'बीडीएस',
+          specialization: 'सामान्य दंतचिकित्सा',
+        },
+        hi: {
+          displayName: 'रिया दास',
+          qualifications: 'बीडीएस',
+          specialization: 'सामान्य दंत चिकित्सा',
+        },
+      },
     },
     services: [
-      ['Dental Check-up', 20],
-      ['Scaling and Polishing', 40],
+      {
+        name: 'Dental Check-up',
+        minutes: 20,
+        feePaise: 30_000,
+        translations: {
+          mr: { name: 'दंत तपासणी' },
+          hi: { name: 'दंत जांच' },
+        },
+      },
+      {
+        name: 'Scaling and Polishing',
+        minutes: 40,
+        feePaise: 150_000,
+        feeNote: 'Starting from',
+        feeNoteTranslations: {
+          mr: { feeNote: 'सुरुवातीची किंमत' },
+          hi: { feeNote: 'शुरुआती कीमत' },
+        },
+        translations: {
+          mr: { name: 'स्केलिंग आणि पॉलिशिंग' },
+          hi: { name: 'स्केलिंग और पॉलिशिंग' },
+        },
+      },
     ],
   },
 ];
@@ -157,6 +235,7 @@ async function seedOrganization(tx, example, demoHashes) {
       businessCategory,
       email: `${slug}@qms-demo.test`,
       phone: '5550100000',
+      translations: example.translations,
     },
     update: {},
   });
@@ -204,11 +283,28 @@ async function seedOrganization(tx, example, demoHashes) {
       state: 'Maharashtra',
       postalCode: '400001',
       establishmentType: example.establishmentType,
+      // Fictional registration details for the demo only.
+      registrationNumber: example.registrationNumber,
+      registrationAuthority: 'Demo Municipal Corporation',
+      registrationValidUntil: new Date('2028-03-31T00:00:00Z'),
+      translations: {
+        mr: { name: 'मुख्य शाखा', city: 'नमुना शहर' },
+        hi: { name: 'मुख्य शाखा', city: 'नमूना शहर' },
+      },
     },
     update: {},
   });
   const providerId = fixtureId(`${slug}:provider`);
-  const { email, firstName, lastName, specialization } = example.provider;
+  const {
+    email,
+    firstName,
+    lastName,
+    specialization,
+    qualifications,
+    registrationCouncil,
+    registrationNumber,
+    translations: providerTranslations,
+  } = example.provider;
   await tx.serviceProvider.upsert({
     where: { organizationId_id: { organizationId, id: providerId } },
     create: {
@@ -219,11 +315,23 @@ async function seedOrganization(tx, example, demoHashes) {
       lastName,
       displayName: `${firstName} ${lastName}`,
       specialization,
+      qualifications,
+      registrationCouncil,
+      registrationNumber,
+      translations: providerTranslations,
     },
     update: {},
   });
 
-  for (const [serviceName, defaultDurationMinutes] of example.services) {
+  for (const {
+    name: serviceName,
+    minutes: defaultDurationMinutes,
+    translations,
+    feePaise,
+    feeNote,
+    feeNoteTranslations,
+    providerFeePaise,
+  } of example.services) {
     const serviceId = fixtureId(`${slug}:${serviceName}`);
     await tx.service.upsert({
       where: { organizationId_id: { organizationId, id: serviceId } },
@@ -232,22 +340,28 @@ async function seedOrganization(tx, example, demoHashes) {
         organizationId,
         name: serviceName,
         defaultDurationMinutes,
+        translations,
       },
       update: {},
     });
     const offering = { organizationId, branchId, serviceId };
     await tx.branchService.upsert({
       where: { organizationId_branchId_serviceId: offering },
-      create: offering,
+      create: {
+        ...offering,
+        feePaise,
+        feeNote,
+        translations: feeNoteTranslations,
+      },
       update: {},
     });
     const assignment = { ...offering, providerId };
     await tx.providerAssignment.upsert({
       where: { organizationId_providerId_branchId_serviceId: assignment },
-      create: assignment,
+      create: { ...assignment, feePaise: providerFeePaise },
       update: {},
     });
-    if (serviceName === example.services[0][0]) {
+    if (serviceName === example.services[0]?.name) {
       await tx.queue.upsert({
         where: { organizationId_branchId_serviceId: offering },
         create: {

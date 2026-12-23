@@ -9,7 +9,7 @@ export {
   RecordStatus,
   TokenStatus,
 } from './generated/prisma/enums';
-export type { Prisma } from './generated/prisma/client';
+export { Prisma } from './generated/prisma/client';
 export type { PlatformRole } from './generated/prisma/enums';
 export { hashPassword } from './password';
 

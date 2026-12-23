@@ -89,6 +89,7 @@ model Organization {
   status           RecordStatus     @default(ACTIVE)
   logoUrl          String?          @map("logo_url")
   brandColor       String?          @map("brand_color")
+  translations     Json?
   createdAt        DateTime         @default(now()) @map("created_at") @db.Timestamptz(3)
   updatedAt        DateTime         @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
 
@@ -125,22 +126,26 @@ model Membership {
 }
 
 model Branch {
-  id                String             @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  organizationId    String             @map("organization_id") @db.Uuid
-  name              String
-  slug              String
-  addressLine1      String             @map("address_line_1")
-  addressLine2      String?            @map("address_line_2")
-  city              String
-  state             String
-  postalCode        String             @map("postal_code")
-  country           String             @default("India")
-  phone             String?
-  timezone          String             @default("Asia/Kolkata")
-  establishmentType EstablishmentType? @map("establishment_type")
-  status            RecordStatus       @default(ACTIVE)
-  createdAt         DateTime           @default(now()) @map("created_at") @db.Timestamptz(3)
-  updatedAt         DateTime           @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
+  id                     String             @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  organizationId         String             @map("organization_id") @db.Uuid
+  name                   String
+  slug                   String
+  addressLine1           String             @map("address_line_1")
+  addressLine2           String?            @map("address_line_2")
+  city                   String
+  state                  String
+  postalCode             String             @map("postal_code")
+  country                String             @default("India")
+  phone                  String?
+  timezone               String             @default("Asia/Kolkata")
+  establishmentType      EstablishmentType? @map("establishment_type")
+  registrationNumber     String?            @map("registration_number")
+  registrationAuthority  String?            @map("registration_authority")
+  registrationValidUntil DateTime?          @map("registration_valid_until") @db.Date
+  translations           Json?
+  status                 RecordStatus       @default(ACTIVE)
+  createdAt              DateTime           @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt              DateTime           @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
 
   organization   Organization       @relation(fields: [organizationId], references: [id], onDelete: Restrict)
   branchServices BranchService[]
@@ -173,6 +178,7 @@ model Service {
   name                   String
   description            String?
   defaultDurationMinutes Int          @map("default_duration_minutes")
+  translations           Json?
   status                 RecordStatus @default(ACTIVE)
   createdAt              DateTime     @default(now()) @map("created_at") @db.Timestamptz(3)
   updatedAt              DateTime     @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
@@ -189,6 +195,10 @@ model BranchService {
   organizationId String       @map("organization_id") @db.Uuid
   branchId       String       @map("branch_id") @db.Uuid
   serviceId      String       @map("service_id") @db.Uuid
+  // Paise; null means the fee is not published.
+  feePaise       Int?         @map("fee_paise")
+  feeNote        String?      @map("fee_note")
+  translations   Json?
   status         RecordStatus @default(ACTIVE)
   createdAt      DateTime     @default(now()) @map("created_at") @db.Timestamptz(3)
   updatedAt      DateTime     @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
@@ -204,16 +214,20 @@ model BranchService {
 }
 
 model ServiceProvider {
-  id             String       @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  organizationId String       @map("organization_id") @db.Uuid
-  userId         String?      @map("user_id") @db.Uuid
-  firstName      String       @map("first_name")
-  lastName       String       @map("last_name")
-  displayName    String       @map("display_name")
-  specialization String?
-  status         RecordStatus @default(ACTIVE)
-  createdAt      DateTime     @default(now()) @map("created_at") @db.Timestamptz(3)
-  updatedAt      DateTime     @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
+  id                  String       @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  organizationId      String       @map("organization_id") @db.Uuid
+  userId              String?      @map("user_id") @db.Uuid
+  firstName           String       @map("first_name")
+  lastName            String       @map("last_name")
+  displayName         String       @map("display_name")
+  specialization      String?
+  qualifications      String?
+  registrationCouncil String?      @map("registration_council")
+  registrationNumber  String?      @map("registration_number")
+  translations        Json?
+  status              RecordStatus @default(ACTIVE)
+  createdAt           DateTime     @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt           DateTime     @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
 
   organization Organization         @relation(fields: [organizationId], references: [id], onDelete: Restrict)
   membership   Membership?          @relation(fields: [organizationId, userId], references: [organizationId, userId], onDelete: Restrict)
@@ -230,6 +244,8 @@ model ProviderAssignment {
   providerId     String       @map("provider_id") @db.Uuid
   branchId       String       @map("branch_id") @db.Uuid
   serviceId      String       @map("service_id") @db.Uuid
+  // Overrides the branch service fee for this provider.
+  feePaise       Int?         @map("fee_paise")
   status         RecordStatus @default(ACTIVE)
   createdAt      DateTime     @default(now()) @map("created_at") @db.Timestamptz(3)
   updatedAt      DateTime     @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)

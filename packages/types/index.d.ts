@@ -29,6 +29,10 @@ export type EstablishmentType =
   | 'DAY_CARE'
   | 'NURSING_HOME'
   | 'HOSPITAL';
+/** Marathi and Hindi values; English stays in the record's own fields. */
+export type Translations<F extends string> = Partial<
+  Record<'mr' | 'hi', Partial<Record<F, string>>>
+> | null;
 export type StaffUser = {
   id: string;
   email: string;
@@ -47,6 +51,7 @@ export type Organization = {
   status: Status;
   logoUrl: string | null;
   brandColor: string | null;
+  translations: Translations<'name'>;
   createdAt: string;
 };
 export type SessionMembership = {
@@ -87,6 +92,11 @@ export type Branch = {
   phone: string | null;
   timezone: string;
   establishmentType: EstablishmentType | null;
+  registrationNumber: string | null;
+  registrationAuthority: string | null;
+  /** ISO timestamp at midnight UTC; the date part is what matters. */
+  registrationValidUntil: string | null;
+  translations: Translations<'name' | 'addressLine1' | 'addressLine2' | 'city'>;
   status: Status;
 };
 export type Service = {
@@ -94,6 +104,7 @@ export type Service = {
   name: string;
   description: string | null;
   defaultDurationMinutes: number;
+  translations: Translations<'name' | 'description'>;
   status: Status;
 };
 export type Provider = {
@@ -102,6 +113,12 @@ export type Provider = {
   lastName: string;
   displayName: string;
   specialization: string | null;
+  qualifications: string | null;
+  registrationCouncil: string | null;
+  registrationNumber: string | null;
+  translations: Translations<
+    'displayName' | 'qualifications' | 'specialization'
+  >;
   userId: string | null;
   status: Status;
 };
@@ -109,6 +126,10 @@ export type BranchService = {
   id: string;
   branchId: string;
   serviceId: string;
+  /** Paise; 0 is free and null is not published. */
+  feePaise: number | null;
+  feeNote: string | null;
+  translations: Translations<'feeNote'>;
   status: Status;
   service: Service;
 };
@@ -116,6 +137,8 @@ export type ProviderAssignment = {
   id: string;
   branchId: string;
   serviceId: string;
+  /** Overrides the branch service fee; null uses it. */
+  feePaise: number | null;
   status: Status;
 };
 export type Page<T> = {

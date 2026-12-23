@@ -17,13 +17,13 @@ import {
   RequireOrganizationPermission,
   type TenantContext,
 } from '../../common/access.js';
-import {
-  ListNamedRecordsDto,
-  ListRecordsDto,
-  SetRecordStatusDto,
-} from '../../common/dto.js';
+import { ListNamedRecordsDto, ListRecordsDto } from '../../common/dto.js';
 import type { AuthenticatedUser } from '../auth/auth.service.js';
-import { CreateServiceDto, UpdateServiceDto } from './service.dto.js';
+import {
+  CreateServiceDto,
+  SetBranchServiceDto,
+  UpdateServiceDto,
+} from './service.dto.js';
 import { ServicesService } from './services.service.js';
 
 @ApiTags('services')
@@ -95,14 +95,14 @@ export class ServicesController {
     @CurrentUser() user: AuthenticatedUser,
     @Param('branchId', ParseUUIDPipe) branchId: string,
     @Param('serviceId', ParseUUIDPipe) serviceId: string,
-    @Body() input: SetRecordStatusDto,
+    @Body() input: SetBranchServiceDto,
   ) {
     return this.services.setBranchService(
       user.id,
       tenant,
       branchId,
       serviceId,
-      input.status,
+      input,
     );
   }
 }

@@ -19,6 +19,7 @@ import type {
 import { z } from 'zod';
 import { Dialog } from '@/components/dialog';
 import {
+  groupFields,
   RecordForm,
   type Field,
   type FormValues,
@@ -55,12 +56,16 @@ import { StaffInvitations } from './staff-invitations';
 import {
   branchFields,
   branchPayload,
+  credentialFields,
   initialValues,
+  orNull,
   profileFields,
   profilePayload,
   roleOptions,
+  splitTranslations,
   statusField,
   terminologyFields,
+  translationFields,
 } from './fields';
 
 function useTenantPath() {
@@ -75,6 +80,11 @@ function useTenantPath() {
     organization,
   };
 }
+
+const generalFields = [
+  ...profileFields,
+  ...translationFields('organization', { name: 'Organization name' }),
+];
 
 function OrganizationFacts({ org }: { org: Organization }) {
   return (
@@ -193,7 +203,7 @@ function Catalog<T extends { id: string }>({
           onClose={() => setRecord(undefined)}
         >
           <RecordForm
-            groups={[{ fields: visibleFields }]}
+            groups={groupFields(visibleFields)}
             initial={record ? initialValues(visibleFields, record) : {}}
             submitLabel={record ? 'Save changes' : createLabel}
             onCancel={() => setRecord(undefined)}
@@ -261,9 +271,11 @@ export function BranchesScreen() {
           : 'Only staff with access to all branches can add a branch.'
       }
       columns={branchColumns}
-      fields={(record) =>
-        record ? [...branchFields, statusField] : branchFields
-      }
+      fields={(record) => [
+        ...branchFields,
+        ...(record ? [statusField] : []),
+        ...branchTranslationFields,
+      ]}
       payload={branchPayload}
       links={(branch) => (
         <Link className="btn" href={`${href}/branches/${branch.id}/services`}>
@@ -274,6 +286,13 @@ export function BranchesScreen() {
     />
   );
 }
+
+const branchTranslationFields = translationFields('branch', {
+  name: 'Branch name',
+  addressLine1: 'Address line 1',
+  addressLine2: 'Address line 2',
+  city: 'City',
+});
 
 const serviceFields = (service: string): Field[] => [
   { name: 'name', label: `${service} name`, required: true },
@@ -297,6 +316,10 @@ const serviceFields = (service: string): Field[] => [
     full: true,
     hint: 'Shown on the booking page.',
   },
+  ...translationFields('service', {
+    name: `${service} name`,
+    description: 'Description',
+  }),
 ];
 const serviceColumns = (service: string): Column<Service>[] => [
   {
@@ -331,11 +354,18 @@ export function ServicesScreen() {
       writable={writable}
       columns={serviceColumns(terms.service)}
       fields={(record) => (record ? [...fields, statusField] : fields)}
-      payload={({ defaultDurationMinutes, description, ...values }) => ({
-        ...values,
-        defaultDurationMinutes: Number(defaultDurationMinutes),
-        description: description || null,
-      })}
+      payload={(values) => {
+        const {
+          rest: { defaultDurationMinutes, description, ...rest },
+          translations,
+        } = splitTranslations(values);
+        return {
+          ...rest,
+          translations,
+          defaultDurationMinutes: Number(defaultDurationMinutes),
+          description: description || null,
+        };
+      }}
     />
   );
 }
@@ -350,7 +380,13 @@ const providerFields: Field[] = [
     hint: 'Shown to customers and on the TV display.',
   },
   { name: 'specialization', label: 'Specialization' },
+  ...credentialFields,
 ];
+const providerTranslationFields = translationFields('provider', {
+  displayName: 'Display name',
+  qualifications: 'Qualifications',
+  specialization: 'Specialization',
+});
 const providerColumns = (provider: string): Column<Provider>[] => [
   {
     label: provider,
@@ -418,13 +454,31 @@ export function ProvidersScreen() {
               : `Optional. Link one if this ${terms.provider.toLowerCase()} should sign in to call ${terms.customers.toLowerCase()}.`,
           },
           ...(record ? [statusField] : []),
+          ...providerTranslationFields,
         ];
       }}
-      payload={({ specialization, userId, ...values }) => ({
-        ...values,
-        specialization: specialization || null,
-        userId: userId || null,
-      })}
+      payload={(values) => {
+        const {
+          rest: {
+            specialization,
+            userId,
+            qualifications,
+            registrationCouncil,
+            registrationNumber,
+            ...rest
+          },
+          translations,
+        } = splitTranslations(values);
+        return {
+          ...rest,
+          translations,
+          specialization: orNull(specialization),
+          qualifications: orNull(qualifications),
+          registrationCouncil: orNull(registrationCouncil),
+          registrationNumber: orNull(registrationNumber),
+          userId: userId || null,
+        };
+      }}
       links={(provider) =>
         (role !== 'SERVICE_PROVIDER' || provider.userId === userId) && (
           <Link
@@ -687,8 +741,8 @@ export function SettingsScreen() {
             />
           ) : writable ? (
             <RecordForm
-              groups={[{ fields: profileFields }]}
-              initial={initialValues(profileFields, profile.data)}
+              groups={groupFields(generalFields)}
+              initial={initialValues(generalFields, profile.data)}
               onSave={async (values) => {
                 if (
                   values.slug !== profile.data.slug &&
@@ -697,7 +751,11 @@ export function SettingsScreen() {
                   )
                 )
                   return;
-                await saveProfile(profilePayload(values));
+                const { rest, translations } = splitTranslations(values);
+                await saveProfile({
+                  ...profilePayload(rest),
+                  translations,
+                });
                 toast('Business information saved');
               }}
             />

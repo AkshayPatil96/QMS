@@ -11,12 +11,17 @@ export type Field = {
   name: string;
   label: string;
   // A checkbox list keeps its choices as one comma-separated value.
-  type?: 'email' | 'tel' | 'url' | 'number' | 'textarea' | 'checkboxes';
+  type?:
+    'email' | 'tel' | 'url' | 'number' | 'date' | 'textarea' | 'checkboxes';
   required?: boolean;
   full?: boolean;
   hint?: string;
   options?: Option[];
   validation?: z.ZodString;
+  /** Language of the value, such as mr for a Marathi translation. */
+  lang?: string;
+  /** Section title; fields with the same group render together. */
+  group?: string;
   // Fills this field from another one until the user edits it, e.g. a slug from a name.
   derivedFrom?: { field: string; transform: (value: string) => string };
   // Shows the field only while the current values match.
@@ -108,6 +113,7 @@ export function RecordForm({
                   id: controlId,
                   'aria-invalid': !!message,
                   'aria-required': field.required || undefined,
+                  lang: field.lang,
                   'aria-describedby':
                     message || field.hint ? `${controlId}-help` : undefined,
                   ...registered,
@@ -218,4 +224,12 @@ export function RecordForm({
       </div>
     </form>
   );
+}
+
+// Splits a flat field list into form sections by each field's group.
+export function groupFields(fields: Field[]) {
+  const groups = new Map<string | undefined, Field[]>();
+  for (const field of fields)
+    groups.set(field.group, [...(groups.get(field.group) ?? []), field]);
+  return [...groups].map(([title, fields]) => ({ title, fields }));
 }
