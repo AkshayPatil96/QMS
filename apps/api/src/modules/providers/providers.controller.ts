@@ -17,11 +17,12 @@ import {
   RequireOrganizationPermission,
   type TenantContext,
 } from '../../common/access.js';
-import { ListRecordsDto, SetRecordStatusDto } from '../../common/dto.js';
+import { ListRecordsDto } from '../../common/dto.js';
 import type { AuthenticatedUser } from '../auth/auth.service.js';
 import {
   CreateProviderDto,
   ListProvidersDto,
+  SetProviderAssignmentDto,
   UpdateProviderDto,
 } from './provider.dto.js';
 import { ProvidersService } from './providers.service.js';
@@ -97,13 +98,13 @@ export class ProvidersController {
     @Param('providerId', ParseUUIDPipe) providerId: string,
     @Param('branchId', ParseUUIDPipe) branchId: string,
     @Param('serviceId', ParseUUIDPipe) serviceId: string,
-    @Body() input: SetRecordStatusDto,
+    @Body() input: SetProviderAssignmentDto,
   ) {
     return this.providers.setAssignment(
       user.id,
       tenant,
       { providerId, branchId, serviceId },
-      input.status,
+      input,
     );
   }
 }

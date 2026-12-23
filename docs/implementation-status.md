@@ -41,3 +41,7 @@ Workspace formatting, linting, type checking, unit tests and production builds p
 Owners receive a setup link shared by the superadmin. Tenant managers can invite staff by email. Production delivery uses Resend, and local development shows a copyable invitation link. The automated browser suite uses Chromium. [Staff invitations](staff-invitations.md)
 
 Phase 2 connects the staff workspace to tenant-scoped queue configuration, daily sessions, walk-in issuance, call-next, token actions, and history. The clinic and dental clinic browser tests cover the receptionist workflow. Phase 3 adds customer booking, public token tracking, and real display updates. [Local queue walkthrough](local-development.md#try-a-walk-in-queue) · [Queue API](queue-api.md)
+
+## Healthcare Phase 1
+
+The dashboard records fees per branch service with optional provider fees, doctor qualifications and council registration, branch registration details, and Marathi and Hindi text for clinic, branch, service, provider and fee-note fields. File uploads and the public rate card follow. [Spec](superpowers/specs/2026-12-23-clinic-profile-data-design.md) · [Management API](management-api.md#clinic-profile-and-translations)

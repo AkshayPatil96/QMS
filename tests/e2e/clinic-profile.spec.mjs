@@ -1,0 +1,70 @@
+import { env } from 'node:process';
+import { expect, test } from '@playwright/test';
+
+test('dental owner records a fee, doctor credentials and Marathi names', async ({
+  page,
+}) => {
+  await page.goto('/login');
+  await page
+    .getByLabel('Email address', { exact: true })
+    .fill('dental.owner@qms-demo.test');
+  await page
+    .getByLabel('Password', { exact: true })
+    .fill(env.SEED_DEMO_PASSWORD);
+  await page.getByRole('button', { name: 'Sign in', exact: true }).click();
+  const nav = page.getByRole('navigation', { name: 'Organization navigation' });
+  await expect(nav).toBeVisible();
+  const dashboard = page.url().replace(/(\/dashboard\/[^/?#]+).*/, '$1');
+
+  await page.goto(`${dashboard}/branches`);
+  await page.getByRole('link', { name: 'Treatments for Main Branch' }).click();
+  const checkUp = page.getByRole('row', { name: /Dental Check-up/ });
+  await checkUp.getByRole('button', { name: 'Edit' }).click();
+  const offering = page.getByRole('dialog', { name: 'Update Dental Check-up' });
+  await offering.getByLabel('Fee (₹)', { exact: true }).fill('350.505');
+  await offering.getByRole('button', { name: 'Save changes' }).click();
+  await expect(offering.getByText(/at most 2 decimals/)).toBeVisible();
+  await offering.getByLabel('Fee (₹)', { exact: true }).fill('350.50');
+  await offering.getByLabel('Fee note', { exact: true }).fill('Per visit');
+  await offering
+    .getByLabel('Fee note in Marathi', { exact: true })
+    .fill('प्रति भेट');
+  await offering.getByRole('button', { name: 'Save changes' }).click();
+  await expect(offering).toBeHidden();
+  await expect(checkUp.getByText('₹350.50', { exact: true })).toBeVisible();
+  await expect(checkUp.getByText('Per visit', { exact: true })).toBeVisible();
+
+  await page.goto(`${dashboard}/providers`);
+  await page
+    .getByRole('row', { name: /Riya Das/ })
+    .getByRole('button', { name: 'Edit' })
+    .click();
+  const editor = page.getByRole('dialog', { name: 'Edit dentist' });
+  await expect(
+    editor.getByLabel('Qualifications', { exact: true }),
+  ).toHaveValue('BDS');
+  await expect(
+    editor.getByLabel('Registration number', { exact: true }),
+  ).toHaveValue('MSDC-DEMO-2001');
+  const marathiName = editor.getByLabel('Display name in Marathi', {
+    exact: true,
+  });
+  await expect(marathiName).toHaveAttribute('lang', 'mr');
+  await marathiName.fill('डॉ. रिया दास');
+  await editor
+    .getByLabel('Registration council', { exact: true })
+    .fill('Dental Council of India');
+  await editor.getByRole('button', { name: 'Save changes' }).click();
+  await expect(editor).toBeHidden();
+
+  await page
+    .getByRole('row', { name: /Riya Das/ })
+    .getByRole('button', { name: 'Edit' })
+    .click();
+  await expect(
+    editor.getByLabel('Display name in Marathi', { exact: true }),
+  ).toHaveValue('डॉ. रिया दास');
+  await expect(
+    editor.getByLabel('Registration council', { exact: true }),
+  ).toHaveValue('Dental Council of India');
+});

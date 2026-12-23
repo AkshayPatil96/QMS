@@ -1,5 +1,5 @@
 import { ApiProperty, ApiPropertyOptional, PartialType } from '@nestjs/swagger';
-import { RecordStatus } from '@qms/database';
+import { Prisma, RecordStatus } from '@qms/database';
 import {
   IsEnum,
   IsInt,
@@ -9,7 +9,14 @@ import {
   Max,
   Min,
 } from 'class-validator';
-import { ifProvided, trim } from '../../common/dto.js';
+import {
+  FeePaise,
+  ifProvided,
+  OptionalText,
+  SetRecordStatusDto,
+  trim,
+  Translations,
+} from '../../common/dto.js';
 
 export class CreateServiceDto {
   @ApiProperty()
@@ -30,6 +37,9 @@ export class CreateServiceDto {
   @Min(1)
   @Max(2_147_483_647)
   defaultDurationMinutes!: number;
+
+  @Translations('service')
+  translations?: Prisma.InputJsonValue | Prisma.NullableJsonNullValueInput;
 }
 
 export class UpdateServiceDto extends PartialType(CreateServiceDto, {
@@ -39,4 +49,15 @@ export class UpdateServiceDto extends PartialType(CreateServiceDto, {
   @ifProvided()
   @IsEnum(RecordStatus)
   status?: RecordStatus;
+}
+
+export class SetBranchServiceDto extends SetRecordStatusDto {
+  @FeePaise()
+  feePaise?: number | null;
+
+  @OptionalText(120)
+  feeNote?: string | null;
+
+  @Translations('branchService')
+  translations?: Prisma.InputJsonValue | Prisma.NullableJsonNullValueInput;
 }

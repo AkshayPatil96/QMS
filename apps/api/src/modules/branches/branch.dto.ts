@@ -1,5 +1,5 @@
 import { ApiProperty, ApiPropertyOptional, PartialType } from '@nestjs/swagger';
-import { EstablishmentType, RecordStatus } from '@qms/database';
+import { EstablishmentType, Prisma, RecordStatus } from '@qms/database';
 import {
   IsEnum,
   IsOptional,
@@ -9,10 +9,13 @@ import {
   Matches,
 } from 'class-validator';
 import {
+  CalendarDate,
   ifProvided,
+  OptionalText,
   PhoneNumber,
   slugPattern,
   trim,
+  Translations,
 } from '../../common/dto.js';
 
 export class CreateBranchDto {
@@ -75,6 +78,18 @@ export class CreateBranchDto {
   @IsOptional()
   @IsEnum(EstablishmentType)
   establishmentType?: EstablishmentType | null;
+
+  @OptionalText(60)
+  registrationNumber?: string | null;
+
+  @OptionalText(160)
+  registrationAuthority?: string | null;
+
+  @CalendarDate()
+  registrationValidUntil?: Date | null;
+
+  @Translations('branch')
+  translations?: Prisma.InputJsonValue | Prisma.NullableJsonNullValueInput;
 
   @ApiPropertyOptional({ description: 'Defaults to the organization timezone' })
   @IsOptional()

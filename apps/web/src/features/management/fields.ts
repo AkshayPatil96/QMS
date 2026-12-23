@@ -1,5 +1,10 @@
 import { z } from 'zod';
-import { emailSchema } from '@qms/validation';
+import {
+  emailSchema,
+  type TranslatableEntity,
+  translatableFields,
+  translationLocales,
+} from '@qms/validation';
 import type { Field, FormValues, Option } from '@/components/record-form';
 import {
   categoryLabels,
@@ -123,6 +128,7 @@ export const branchFields: Field[] = [
   { name: 'postalCode', label: 'Postal code', required: true },
   { name: 'country', label: 'Country' },
   { name: 'phone', label: 'Branch phone', type: 'tel' },
+  ...registrationFields(),
   {
     name: 'timezone',
     label: 'Branch timezone',
@@ -131,6 +137,81 @@ export const branchFields: Field[] = [
     hint: 'Leave as None to use the organization timezone.',
   },
 ];
+
+function registrationFields(): Field[] {
+  const group = 'Registration';
+  return [
+    {
+      name: 'registrationNumber',
+      label: 'Registration number',
+      group,
+      validation: z.string().trim().max(60),
+    },
+    {
+      name: 'registrationAuthority',
+      label: 'Issuing authority',
+      group,
+      validation: z.string().trim().max(160),
+      hint: 'For example, the municipal corporation or district authority.',
+    },
+    {
+      name: 'registrationValidUntil',
+      label: 'Valid until',
+      type: 'date',
+      group,
+    },
+  ];
+}
+
+export const credentialFields: Field[] = [
+  {
+    name: 'qualifications',
+    label: 'Qualifications',
+    validation: z.string().trim().max(200),
+    hint: 'For example, MBBS, MD (Medicine).',
+  },
+  {
+    name: 'registrationCouncil',
+    label: 'Registration council',
+    validation: z.string().trim().max(160),
+    hint: 'For example, Maharashtra Medical Council.',
+  },
+  {
+    name: 'registrationNumber',
+    label: 'Registration number',
+    validation: z.string().trim().max(60),
+  },
+];
+
+const languageNames = {
+  mr: { group: 'Marathi (मराठी)', label: 'Marathi' },
+  hi: { group: 'Hindi (हिंदी)', label: 'Hindi' },
+};
+const separator = '__';
+
+// Marathi and Hindi boxes for an entity's translatable fields, named like
+// mr__name. Empty boxes fall back to English on public pages.
+export function translationFields<E extends TranslatableEntity>(
+  entity: E,
+  labels: Record<keyof (typeof translatableFields)[E], string>,
+): Field[] {
+  const limits: Record<string, number> = translatableFields[entity];
+  const names = labels as Record<string, string>;
+  return translationLocales.flatMap((lang) =>
+    Object.keys(limits).map((field) => ({
+      name: `${lang}${separator}${field}`,
+      label: `${names[field] ?? field} in ${languageNames[lang].label}`,
+      lang,
+      group: languageNames[lang].group,
+      type: field === 'description' ? ('textarea' as const) : undefined,
+      full: field === 'description',
+      validation: z
+        .string()
+        .trim()
+        .max(limits[field] ?? 0),
+    })),
+  );
+}
 
 export const terminologyFields: Field[] = [
   {
@@ -161,10 +242,50 @@ export const terminologyFields: Field[] = [
 
 export function initialValues(fields: Field[], source: object): FormValues {
   const entries = new Map<string, unknown>(Object.entries(source));
+  const translations = (entries.get('translations') ?? {}) as Record<
+    string,
+    Record<string, string> | undefined
+  >;
   return Object.fromEntries(
-    fields.map(({ name }) => [name, String(entries.get(name) ?? '')]),
+    fields.map(({ name, type }) => {
+      const [lang, field] = name.split(separator);
+      const value = field
+        ? translations[lang ?? '']?.[field]
+        : entries.get(name);
+      const text = String(value ?? '');
+      // Dates arrive as midnight UTC timestamps; the input wants the date.
+      return [name, type === 'date' ? text.slice(0, 10) : text];
+    }),
   );
 }
+
+// Moves mr__name style values into a translations object. Returns undefined
+// when the form had no translation fields, so the saved value is untouched.
+export function splitTranslations(values: FormValues) {
+  const rest: FormValues = {};
+  const translations: Record<string, Record<string, string>> = {};
+  let present = false;
+  for (const [name, value] of Object.entries(values)) {
+    const [lang, field] = name.split(separator);
+    if (!field || !lang) {
+      rest[name] = value;
+      continue;
+    }
+    present = true;
+    if (value.trim()) (translations[lang] ??= {})[field] = value.trim();
+  }
+  return {
+    rest,
+    translations: present
+      ? Object.keys(translations).length
+        ? translations
+        : null
+      : undefined,
+  };
+}
+
+// Optional text the API stores as null when cleared.
+export const orNull = (value: string | undefined) => value?.trim() || null;
 
 // Empty branding clears it; branding left out of the form stays as it is.
 export function profilePayload({ timezone, ...fields }: FormValues) {
@@ -177,16 +298,27 @@ export function profilePayload({ timezone, ...fields }: FormValues) {
   return payload;
 }
 
-export function branchPayload({
-  country,
-  timezone,
-  addressLine2,
-  phone,
-  establishmentType,
-  ...fields
-}: FormValues) {
+export function branchPayload(values: FormValues) {
+  const {
+    rest: {
+      country,
+      timezone,
+      addressLine2,
+      phone,
+      establishmentType,
+      registrationNumber,
+      registrationAuthority,
+      registrationValidUntil,
+      ...fields
+    },
+    translations,
+  } = splitTranslations(values);
   return {
     ...fields,
+    translations,
+    registrationNumber: orNull(registrationNumber),
+    registrationAuthority: orNull(registrationAuthority),
+    registrationValidUntil: registrationValidUntil || null,
     country: country || undefined,
     timezone: timezone || undefined,
     addressLine2: addressLine2 || null,

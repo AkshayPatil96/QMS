@@ -1,8 +1,9 @@
 import { Inject, Injectable, NotFoundException } from '@nestjs/common';
-import type { Prisma, RecordStatus } from '@qms/database';
+import type { Prisma } from '@qms/database';
 import type { TenantContext } from '../../common/access.js';
 import { branchWhere, requireBranch } from '../../common/branch-scope.js';
 import type { ListRecordsDto } from '../../common/dto.js';
+import { feeChange } from '../../common/fees.js';
 import { hasPrismaCode } from '../../common/prisma-error.js';
 import {
   type DatabaseClient,
@@ -11,6 +12,7 @@ import {
 import type {
   CreateProviderDto,
   ListProvidersDto,
+  SetProviderAssignmentDto,
   UpdateProviderDto,
 } from './provider.dto.js';
 
@@ -144,7 +146,7 @@ export class ProvidersService {
       branchId,
       serviceId,
     }: { providerId: string; branchId: string; serviceId: string },
-    status: RecordStatus,
+    { status, feePaise }: SetProviderAssignmentDto,
   ) {
     const { organizationId } = tenant;
     requireBranch(tenant, branchId, 'Branch-service combination not found');
@@ -167,19 +169,24 @@ export class ProvidersService {
       });
       if (!branchService)
         throw new NotFoundException('Branch-service combination not found');
+      const where = { organizationId_providerId_branchId_serviceId: key };
+      const before = await tx.providerAssignment.findUnique({
+        where,
+        select: { feePaise: true },
+      });
       const assignment = await tx.providerAssignment.upsert({
-        where: { organizationId_providerId_branchId_serviceId: key },
-        create: { ...key, status },
-        update: { status },
+        where,
+        create: { ...key, status, feePaise },
+        update: { status, feePaise },
       });
       await tx.auditLog.create({
         data: {
           organizationId,
           actorUserId,
-          action: 'provider_assignment.status_set',
+          action: 'provider_assignment.updated',
           entityType: 'ProviderAssignment',
           entityId: assignment.id,
-          metadata: { status },
+          metadata: { status, ...feeChange(before?.feePaise, feePaise) },
         },
       });
       return assignment;

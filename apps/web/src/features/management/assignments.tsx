@@ -8,10 +8,13 @@ import type {
   ProviderAssignment,
   Service,
 } from '@qms/types';
+import { paiseToRupees, rupeesToPaise } from '@qms/validation';
 import { Plus } from 'lucide-react';
+import { z } from 'zod';
 import { useId, useState } from 'react';
 import { Dialog } from '@/components/dialog';
 import {
+  groupFields,
   RecordForm,
   type Field,
   type FormValues,
@@ -26,9 +29,15 @@ import {
 } from '@/components/ui';
 import { useWorkspace } from '@/features/auth/workspace';
 import { api, listOptions } from '@/lib/api';
-import { canManage } from '@/lib/presentation';
+import { canManage, formatFee } from '@/lib/presentation';
 import { useToast } from '@/providers/query-provider';
-import { statusField } from './fields';
+import {
+  initialValues,
+  orNull,
+  splitTranslations,
+  statusField,
+  translationFields,
+} from './fields';
 
 function useOptions<T>(path: string, enabled = true) {
   return useQuery({
@@ -38,11 +47,40 @@ function useOptions<T>(path: string, enabled = true) {
   });
 }
 
+const feeField = (label: string, hint: string): Field => ({
+  name: 'fee',
+  label,
+  hint,
+  validation: z
+    .string()
+    .trim()
+    .refine(
+      (value) => !value || rupeesToPaise(value) !== null,
+      'Enter rupees up to 10,00,000 with at most 2 decimals, such as 500 or 499.50',
+    ),
+});
+const feeNoteFields: Field[] = [
+  {
+    name: 'feeNote',
+    label: 'Fee note',
+    validation: z.string().trim().max(120),
+    hint: 'Optional, such as Per session or Starting from.',
+  },
+  ...translationFields('branchService', { feeNote: 'Fee note' }),
+];
+const feeInitial = (feePaise: number | null) =>
+  feePaise === null ? '' : paiseToRupees(feePaise);
+const feePayload = (fee = '') => (fee.trim() ? rupeesToPaise(fee) : null);
+const feeCell = (feePaise: number | null, empty: string) => {
+  const fee = formatFee(feePaise);
+  return fee ? <span>{fee}</span> : <span className="muted">{empty}</span>;
+};
+
 function useSetAssignment() {
   const client = useQueryClient();
   const toast = useToast();
-  return async (path: string, { status }: FormValues) => {
-    await api(path, { method: 'PUT', body: { status } });
+  return async (path: string, body: object) => {
+    await api(path, { method: 'PUT', body });
     void client.invalidateQueries({ queryKey: ['data'] });
     toast('Assignment saved');
   };
@@ -55,10 +93,36 @@ const offeringsColumns = (service: string): Column<BranchService>[] => [
     cell: ({ service }) => `${service.defaultDurationMinutes} min`,
   },
   {
+    label: 'Fee',
+    cell: ({ feePaise, feeNote }) => (
+      <>
+        {feeCell(feePaise, 'Not set')}
+        {feeNote && <small>{feeNote}</small>}
+      </>
+    ),
+  },
+  {
     label: 'Assignment',
     cell: ({ status }) => <StatusBadge status={status} />,
   },
 ];
+const offeringFields = [
+  statusField,
+  feeField('Fee (₹)', 'Leave empty to hide the fee. Enter 0 for free.'),
+  ...feeNoteFields,
+];
+const offeringPayload = (values: FormValues) => {
+  const {
+    rest: { status, fee, feeNote },
+    translations,
+  } = splitTranslations(values);
+  return {
+    status,
+    feePaise: feePayload(fee),
+    feeNote: orNull(feeNote),
+    translations,
+  };
+};
 
 export function BranchOfferingsScreen({ branchId }: { branchId: string }) {
   const { membership, terms } = useWorkspace();
@@ -127,7 +191,7 @@ export function BranchOfferingsScreen({ branchId }: { branchId: string }) {
                   className="btn btn-ghost"
                   onClick={() => setEditing(record)}
                 >
-                  Change status
+                  Edit
                 </button>
               )
             : undefined
@@ -144,11 +208,17 @@ export function BranchOfferingsScreen({ branchId }: { branchId: string }) {
         >
           {editing ? (
             <RecordForm
-              groups={[{ fields: [statusField] }]}
-              initial={{ status: editing.status }}
+              groups={groupFields(offeringFields)}
+              initial={{
+                ...initialValues(offeringFields, editing),
+                fee: feeInitial(editing.feePaise),
+              }}
               onCancel={() => setEditing(undefined)}
               onSave={async (values) => {
-                await save(`${path}/${editing.serviceId}`, values);
+                await save(
+                  `${path}/${editing.serviceId}`,
+                  offeringPayload(values),
+                );
                 setEditing(undefined);
               }}
             />
@@ -166,12 +236,15 @@ export function BranchOfferingsScreen({ branchId }: { branchId: string }) {
             />
           ) : (
             <RecordForm
-              groups={[{ fields: [serviceField, statusField] }]}
+              groups={groupFields([serviceField, ...offeringFields])}
               initial={{ status: 'ACTIVE' }}
               submitLabel={`Assign ${terms.service.toLowerCase()}`}
               onCancel={() => setEditing(undefined)}
               onSave={async (values) => {
-                await save(`${path}/${values.serviceId}`, values);
+                await save(
+                  `${path}/${values.serviceId}`,
+                  offeringPayload(values),
+                );
                 setEditing(undefined);
               }}
             />
@@ -181,6 +254,18 @@ export function BranchOfferingsScreen({ branchId }: { branchId: string }) {
     </>
   );
 }
+
+const doctorFeeFields = [
+  statusField,
+  feeField(
+    'Own fee (₹)',
+    'Optional. Leave empty to charge the branch fee for this service.',
+  ),
+];
+const doctorFeePayload = ({ status, fee }: FormValues) => ({
+  status,
+  feePaise: feePayload(fee),
+});
 
 function NewProviderAssignment({
   base,
@@ -255,7 +340,7 @@ function NewProviderAssignment({
                       label: service.name,
                     })),
                   },
-                  statusField,
+                  ...doctorFeeFields,
                 ],
               },
             ]}
@@ -319,6 +404,10 @@ export function ProviderAssignmentsScreen({
         ),
     },
     {
+      label: `${terms.provider} fee`,
+      cell: (item) => feeCell(item.feePaise, 'Branch fee'),
+    },
+    {
       label: 'Assignment',
       cell: (item) => <StatusBadge status={item.status} />,
     },
@@ -376,7 +465,7 @@ export function ProviderAssignmentsScreen({
                   className="btn btn-ghost"
                   onClick={() => setEditing(record)}
                 >
-                  Change status
+                  Edit
                 </button>
               )
             : undefined
@@ -398,13 +487,16 @@ export function ProviderAssignmentsScreen({
         >
           {editing ? (
             <RecordForm
-              groups={[{ fields: [statusField] }]}
-              initial={{ status: editing.status }}
+              groups={[{ fields: doctorFeeFields }]}
+              initial={{
+                status: editing.status,
+                fee: feeInitial(editing.feePaise),
+              }}
               onCancel={() => setEditing(undefined)}
               onSave={async (values) => {
                 await save(
                   `${path}/${editing.branchId}/${editing.serviceId}`,
-                  values,
+                  doctorFeePayload(values),
                 );
                 setEditing(undefined);
               }}
@@ -424,7 +516,10 @@ export function ProviderAssignmentsScreen({
               )}
               cancel={() => setEditing(undefined)}
               submit={async (branchId, values) => {
-                await save(`${path}/${branchId}/${values.serviceId}`, values);
+                await save(
+                  `${path}/${branchId}/${values.serviceId}`,
+                  doctorFeePayload(values),
+                );
                 setEditing(undefined);
               }}
             />

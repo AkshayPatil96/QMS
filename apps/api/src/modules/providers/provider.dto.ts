@@ -1,5 +1,5 @@
 import { ApiProperty, ApiPropertyOptional, PartialType } from '@nestjs/swagger';
-import { RecordStatus } from '@qms/database';
+import { Prisma, RecordStatus } from '@qms/database';
 import {
   IsEnum,
   IsIn,
@@ -8,7 +8,15 @@ import {
   IsUUID,
   Length,
 } from 'class-validator';
-import { ifProvided, ListRecordsDto, trim } from '../../common/dto.js';
+import {
+  FeePaise,
+  ifProvided,
+  ListRecordsDto,
+  OptionalText,
+  SetRecordStatusDto,
+  trim,
+  Translations,
+} from '../../common/dto.js';
 
 export class CreateProviderDto {
   @ApiProperty()
@@ -36,6 +44,18 @@ export class CreateProviderDto {
   @Length(1, 160)
   specialization?: string | null;
 
+  @OptionalText(200)
+  qualifications?: string | null;
+
+  @OptionalText(160)
+  registrationCouncil?: string | null;
+
+  @OptionalText(60)
+  registrationNumber?: string | null;
+
+  @Translations('provider')
+  translations?: Prisma.InputJsonValue | Prisma.NullableJsonNullValueInput;
+
   @ApiPropertyOptional({ type: String, format: 'uuid', nullable: true })
   @IsOptional()
   @IsUUID()
@@ -58,4 +78,9 @@ export class ListProvidersDto extends ListRecordsDto {
   })
   @IsIn(['displayName', 'createdAt'])
   sortBy: 'displayName' | 'createdAt' = 'createdAt';
+}
+
+export class SetProviderAssignmentDto extends SetRecordStatusDto {
+  @FeePaise()
+  feePaise?: number | null;
 }

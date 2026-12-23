@@ -40,7 +40,7 @@ The API and Prisma load the root `.env`. The API validates required URLs, the si
 
 To start with an empty workspace, create the operator account with `pnpm auth:bootstrap-admin` and onboard the first organization from the platform workspace. Follow the [authentication guide](authentication-authorization.md).
 
-For an existing migrated development or dedicated demo database, set `SEED_ADMIN_EMAIL` to a fictional `.test` address and choose passwords of 8–128 characters for `SEED_ADMIN_PASSWORD` and `SEED_DEMO_PASSWORD`. Run `pnpm db:seed` manually. The seed uses the existing active superadmin if present, preserves fixture credentials and settings on repeat runs, and is blocked in production mode.
+For an existing migrated development or dedicated demo database, set `SEED_ADMIN_EMAIL` to a fictional `.test` address and choose passwords of 8–128 characters for `SEED_ADMIN_PASSWORD` and `SEED_DEMO_PASSWORD`. Run `pnpm db:seed` manually. The seed uses the existing active superadmin if present, preserves fixture credentials and settings on repeat runs, and is blocked in production mode. Demo fees, doctor credentials, registration details and Marathi and Hindi names are only written when a record is first created, so recreate the database to get them in an older demo.
 
 | Demo sign-in                                   | Workspace                             |
 | ---------------------------------------------- | ------------------------------------- |

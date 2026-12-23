@@ -256,3 +256,72 @@ export const specialDaySchema = z
       (Date.parse(to) - Date.parse(from)) / 86_400_000 < specialDaysPerRequest,
     { path: ['to'], message: `Choose up to ${specialDaysPerRequest} days` },
   );
+
+// Fees are whole paise so sums never drift; ₹10,00,000 is the ceiling.
+export const feeLimitPaise = 100_000_000;
+const rupeePattern = /^(\d{1,7})(?:\.(\d{1,2}))?$/;
+
+export function rupeesToPaise(value: string) {
+  const match = rupeePattern.exec(value.trim());
+  if (!match) return null;
+  const paise =
+    Number(match[1]) * 100 + Number((match[2] ?? '').padEnd(2, '0'));
+  return paise <= feeLimitPaise ? paise : null;
+}
+
+export function paiseToRupees(paise: number) {
+  const rupees = Math.floor(paise / 100);
+  const rest = paise % 100;
+  return rest ? `${rupees}.${String(rest).padStart(2, '0')}` : String(rupees);
+}
+
+// English lives in the record's own columns; these are the extra languages.
+export const translationLocales = ['mr', 'hi'] as const;
+export type TranslationLocale = (typeof translationLocales)[number];
+
+// Same limits as the English columns.
+export const translatableFields = {
+  organization: { name: 120 },
+  branch: { name: 120, addressLine1: 200, addressLine2: 200, city: 100 },
+  service: { name: 120, description: 1000 },
+  provider: { displayName: 200, qualifications: 200, specialization: 160 },
+  branchService: { feeNote: 120 },
+} as const;
+export type TranslatableEntity = keyof typeof translatableFields;
+
+const blankToUndefined = (value: unknown) =>
+  typeof value === 'string' && !value.trim() ? undefined : value;
+
+// Blank values, empty languages and an empty result all collapse, so
+// clearing every box stores null.
+export function translationsSchema(entity: TranslatableEntity) {
+  const fields = z.strictObject(
+    Object.fromEntries(
+      Object.entries(translatableFields[entity]).map(([name, max]) => [
+        name,
+        z.preprocess(blankToUndefined, z.string().trim().max(max).optional()),
+      ]),
+    ),
+  );
+  return z
+    .strictObject(
+      Object.fromEntries(
+        translationLocales.map((locale) => [locale, fields.optional()]),
+      ),
+    )
+    .nullable()
+    .transform((value) => {
+      if (!value) return null;
+      const kept = Object.entries(value).flatMap(([locale, texts]) => {
+        const entries = Object.entries(texts ?? {}).filter(
+          ([, text]) => text !== undefined,
+        );
+        return entries.length ? [[locale, Object.fromEntries(entries)]] : [];
+      });
+      return kept.length
+        ? (Object.fromEntries(kept) as Partial<
+            Record<TranslationLocale, Record<string, string>>
+          >)
+        : null;
+    });
+}

@@ -281,3 +281,20 @@ export function openingLabel(
   }).format(at);
   return `${date} at ${time}`;
 }
+
+// Whole rupees drop the decimals; anything else shows both paise digits.
+const rupees = (digits: number) =>
+  new Intl.NumberFormat('en-IN', {
+    style: 'currency',
+    currency: 'INR',
+    minimumFractionDigits: digits,
+    maximumFractionDigits: digits,
+  });
+const wholeRupees = rupees(0);
+const exactRupees = rupees(2);
+export const formatFee = (paise: number | null) =>
+  paise === null
+    ? null
+    : paise === 0
+      ? 'Free'
+      : (paise % 100 ? exactRupees : wholeRupees).format(paise / 100);

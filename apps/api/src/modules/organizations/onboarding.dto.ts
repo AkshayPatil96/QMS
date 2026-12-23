@@ -16,7 +16,7 @@ import {
   MaxLength,
   ValidateNested,
 } from 'class-validator';
-import { BusinessCategory } from '@qms/database';
+import { BusinessCategory, Prisma } from '@qms/database';
 import {
   ifProvided,
   ListNamedRecordsDto,
@@ -24,6 +24,7 @@ import {
   slugPattern,
   SupportedLocale,
   trim,
+  Translations,
 } from '../../common/dto.js';
 import { CreateBranchDto } from '../branches/branch.dto.js';
 
@@ -165,7 +166,10 @@ export class CreateOrganizationDto extends OrganizationProfileDto {
 
 export class UpdateOrganizationDto extends PartialType(OrganizationProfileDto, {
   skipNullProperties: false,
-}) {}
+}) {
+  @Translations('organization')
+  translations?: Prisma.InputJsonValue | Prisma.NullableJsonNullValueInput;
+}
 
 export class ListOrganizationsDto extends ListNamedRecordsDto {
   @ApiPropertyOptional({ description: 'Matches name, slug or email' })

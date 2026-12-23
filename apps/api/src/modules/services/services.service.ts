@@ -8,12 +8,17 @@ import type { Prisma, RecordStatus } from '@qms/database';
 import type { TenantContext } from '../../common/access.js';
 import { requireBranch } from '../../common/branch-scope.js';
 import type { ListNamedRecordsDto, ListRecordsDto } from '../../common/dto.js';
+import { feeChange } from '../../common/fees.js';
 import { hasPrismaCode } from '../../common/prisma-error.js';
 import {
   type DatabaseClient,
   PRISMA,
 } from '../../infrastructure/infrastructure.module.js';
-import type { CreateServiceDto, UpdateServiceDto } from './service.dto.js';
+import type {
+  CreateServiceDto,
+  SetBranchServiceDto,
+  UpdateServiceDto,
+} from './service.dto.js';
 
 // Customers pick a service by name, so two active ones with the same name
 // look like one choice offered twice. Checked after the write to roll back.
@@ -162,7 +167,7 @@ export class ServicesService {
     tenant: TenantContext,
     branchId: string,
     serviceId: string,
-    status: RecordStatus,
+    { status, feePaise, feeNote, translations }: SetBranchServiceDto,
   ) {
     const { organizationId } = tenant;
     requireBranch(tenant, branchId, 'Branch not found');
@@ -178,19 +183,25 @@ export class ServicesService {
         select: { id: true },
       });
       if (!service) throw new NotFoundException('Service not found');
+      const where = { organizationId_branchId_serviceId: key };
+      const before = await tx.branchService.findUnique({
+        where,
+        select: { feePaise: true },
+      });
+      const changes = { status, feePaise, feeNote, translations };
       const assignment = await tx.branchService.upsert({
-        where: { organizationId_branchId_serviceId: key },
-        create: { ...key, status },
-        update: { status },
+        where,
+        create: { ...key, ...changes },
+        update: changes,
       });
       await tx.auditLog.create({
         data: {
           organizationId,
           actorUserId,
-          action: 'branch_service.status_set',
+          action: 'branch_service.updated',
           entityType: 'BranchService',
           entityId: assignment.id,
-          metadata: { status },
+          metadata: { status, ...feeChange(before?.feePaise, feePaise) },
         },
       });
       return assignment;
