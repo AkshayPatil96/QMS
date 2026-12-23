@@ -53,8 +53,9 @@ export class MediaController {
   @Header('Cache-Control', 'no-store')
   download(
     @CurrentTenant() tenant: TenantContext,
+    @CurrentUser() user: AuthenticatedUser,
     @Param('assetId', ParseUUIDPipe) id: string,
   ) {
-    return this.media.download(tenant, id);
+    return this.media.download(user.id, tenant, id);
   }
 }

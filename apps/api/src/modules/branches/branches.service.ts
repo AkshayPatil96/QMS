@@ -82,6 +82,7 @@ export class BranchesService {
         await requireMedia(
           tx,
           organizationId,
+          { userId: actorUserId, branchIds },
           input.registrationCertificateId,
           'REGISTRATION_CERTIFICATE',
         );
@@ -125,6 +126,7 @@ export class BranchesService {
         await requireMedia(
           tx,
           organizationId,
+          { userId: actorUserId, branchIds: tenant.branchIds },
           input.registrationCertificateId,
           'REGISTRATION_CERTIFICATE',
         );

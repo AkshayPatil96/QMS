@@ -30,19 +30,39 @@ type Asset = {
   fileName: string;
 };
 
-// Rejects ids that are not a finished upload of this kind in this organization.
+type Viewer = { userId: string; branchIds: string[] | null };
+const usedBy = { uploadedByUserId: true, branches: { select: { id: true } } };
+
+// Staff limited to some branches only reach private files they uploaded or that belong to one of their branches.
+function canSee(
+  { userId, branchIds }: Viewer,
+  asset: { uploadedByUserId: string | null; branches: { id: string }[] },
+) {
+  return (
+    !branchIds ||
+    asset.uploadedByUserId === userId ||
+    asset.branches.some(({ id }) => branchIds.includes(id))
+  );
+}
+
+// Rejects ids that are not a finished upload of this kind that the viewer may use.
 export async function requireMedia(
   tx: Prisma.TransactionClient,
   organizationId: string,
+  viewer: Viewer,
   id: string | null | undefined,
   kind: MediaKind,
 ) {
   if (!id) return;
   const asset = await tx.mediaAsset.findUnique({
     where: { organizationId_id: { organizationId, id } },
-    select: { kind: true, status: true },
+    select: { kind: true, status: true, ...usedBy },
   });
-  if (asset?.kind !== kind || asset.status !== 'READY')
+  if (
+    asset?.kind !== kind ||
+    asset.status !== 'READY' ||
+    (!mediaLimits[kind].public && !canSee(viewer, asset))
+  )
     throw new UnprocessableEntityException(
       'Upload the file before attaching it',
     );
@@ -115,8 +135,17 @@ export class MediaService {
     return this.result(ready);
   }
 
-  async download({ organizationId }: TenantContext, id: string) {
-    const asset = await this.find(organizationId, id);
+  async download(
+    userId: string,
+    { organizationId, branchIds }: TenantContext,
+    id: string,
+  ) {
+    const asset = await this.prisma.mediaAsset.findUnique({
+      where: { organizationId_id: { organizationId, id } },
+      include: { branches: { select: { id: true } } },
+    });
+    if (!asset || !canSee({ userId, branchIds }, asset))
+      throw new NotFoundException('File not found');
     if (mediaLimits[asset.kind].public)
       throw new BadRequestException('This file has a public URL');
     if (asset.status !== 'READY') throw new NotFoundException('File not found');

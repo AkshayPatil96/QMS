@@ -381,5 +381,57 @@ test('media uploads: logo, doctor photo and registration certificate', async (t)
       ).status,
       403,
     );
+    // An admin limited to another branch cannot reach this certificate.
+    const second = await send(`${tenant}/branches`, 'POST', {
+      name: 'Second Branch',
+      slug: 'second',
+      addressLine1: '2 Test Road',
+      city: 'Pune',
+      state: 'Maharashtra',
+      postalCode: '411002',
+    });
+    const secondPath = `${tenant}/branches/${second.body.id}`;
+    const admin = await makeUser('admin', 'ADMIN', organization.id);
+    const membership = await prisma.membership.findFirstOrThrow({
+      where: { userId: admin.id },
+    });
+    await prisma.membershipBranch.create({
+      data: {
+        organizationId: organization.id,
+        membershipId: membership.id,
+        branchId: second.body.id,
+      },
+    });
+    const adminCookie = await login(admin);
+    const asAdmin = (path, method, body) =>
+      send(path, method, body, adminCookie);
+    assert.equal(
+      (await asAdmin(`${media}/${certificate.id}/download`)).status,
+      404,
+    );
+    assert.equal(
+      (
+        await asAdmin(secondPath, 'PATCH', {
+          registrationCertificateId: certificate.id,
+        })
+      ).status,
+      422,
+    );
+    const own = await upload(
+      'REGISTRATION_CERTIFICATE',
+      'image/png',
+      50,
+      tenant,
+      adminCookie,
+    );
+    assert.equal(
+      (
+        await asAdmin(secondPath, 'PATCH', {
+          registrationCertificateId: own.id,
+        })
+      ).status,
+      200,
+    );
+    assert.equal((await asAdmin(`${media}/${own.id}/download`)).status, 200);
   });
 });

@@ -69,7 +69,13 @@ export class ProvidersService {
   ) {
     return this.prisma.$transaction(async (tx) => {
       await this.checkMember(tx, organizationId, input.userId);
-      await requireMedia(tx, organizationId, input.photoId, 'PROVIDER_PHOTO');
+      await requireMedia(
+        tx,
+        organizationId,
+        { userId: actorUserId, branchIds: null },
+        input.photoId,
+        'PROVIDER_PHOTO',
+      );
       const provider = await tx.serviceProvider.create({
         data: { ...input, organizationId },
         include,
@@ -96,7 +102,13 @@ export class ProvidersService {
     try {
       return await this.prisma.$transaction(async (tx) => {
         await this.checkMember(tx, organizationId, input.userId);
-        await requireMedia(tx, organizationId, input.photoId, 'PROVIDER_PHOTO');
+        await requireMedia(
+          tx,
+          organizationId,
+          { userId: actorUserId, branchIds: null },
+          input.photoId,
+          'PROVIDER_PHOTO',
+        );
         const provider = await tx.serviceProvider.update({
           where: { organizationId_id: { organizationId, id } },
           data: input,
