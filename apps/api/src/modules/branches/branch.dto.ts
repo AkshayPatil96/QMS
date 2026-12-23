@@ -5,6 +5,7 @@ import {
   IsOptional,
   IsString,
   IsTimeZone,
+  IsUUID,
   Length,
   Matches,
 } from 'class-validator';
@@ -87,6 +88,11 @@ export class CreateBranchDto {
 
   @CalendarDate()
   registrationValidUntil?: Date | null;
+
+  @ApiPropertyOptional({ type: String, format: 'uuid', nullable: true })
+  @IsOptional()
+  @IsUUID()
+  registrationCertificateId?: string | null;
 
   @Translations('branch')
   translations?: Prisma.InputJsonValue | Prisma.NullableJsonNullValueInput;

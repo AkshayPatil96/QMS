@@ -8,6 +8,11 @@ import Link from 'next/link';
 import { useId, useState, type FormEvent, type ReactNode } from 'react';
 import { useForm } from 'react-hook-form';
 import type { Organization } from '@qms/types';
+import {
+  mediaAccept,
+  uploadErrorMessage,
+  uploadMedia,
+} from '@/components/media-input';
 import { ErrorNotice, ErrorState, LoadingState } from '@/components/ui';
 import { PasswordField, passwordHint } from '@/features/auth/auth-screens';
 import { api } from '@/lib/api';
@@ -86,6 +91,8 @@ export function BrandingTab({
   const [color, setColor] = useState(organization.brandColor ?? '');
   const [logo, setLogo] = useState(organization.logoUrl ?? '');
   const [logoFailed, setLogoFailed] = useState(false);
+  const [uploading, setUploading] = useState(false);
+  const [uploadError, setUploadError] = useState<string>();
   const [error, setError] = useState<unknown>();
   const [saving, setSaving] = useState(false);
   // Reloads the preview once the saved branding is live.
@@ -182,7 +189,7 @@ export function BrandingTab({
           </Field>
           <Field
             label="Logo link"
-            hint="A link to a square PNG or SVG image. Leave empty to show your initials on the booking page."
+            hint="A link to a square image, or upload one below. Leave empty to show your initials on the booking page."
             error={logoError}
             full
           >
@@ -213,6 +220,47 @@ export function BrandingTab({
               </div>
             )}
           </Field>
+          <Field
+            label="Upload a logo"
+            hint="JPEG, PNG or WEBP up to 5 MB. Fills the logo link; save to use it."
+            error={uploadError}
+            full
+          >
+            {(id, describedBy) => (
+              <input
+                id={id}
+                type="file"
+                accept={mediaAccept('LOGO')}
+                aria-describedby={describedBy}
+                disabled={uploading}
+                onChange={async (event) => {
+                  const file = event.target.files?.[0];
+                  event.target.value = '';
+                  if (!file) return;
+                  setUploadError(undefined);
+                  setUploading(true);
+                  try {
+                    const asset = await uploadMedia(
+                      organization.id,
+                      'LOGO',
+                      file,
+                    );
+                    setLogo(asset.url ?? '');
+                    setLogoFailed(false);
+                  } catch (caught) {
+                    setUploadError(uploadErrorMessage(caught));
+                  } finally {
+                    setUploading(false);
+                  }
+                }}
+              />
+            )}
+          </Field>
+          {uploading && (
+            <p className="field-full field-hint" role="status">
+              Uploading…
+            </p>
+          )}
           {logoFailed && (
             <p className="field-full field-error" role="status">
               This image didn’t load. Check that the link opens the image
@@ -254,7 +302,10 @@ export function BrandingTab({
             className="field-full row"
             style={{ justifyContent: 'flex-end' }}
           >
-            <button className="btn btn-primary" disabled={!changed || saving}>
+            <button
+              className="btn btn-primary"
+              disabled={!changed || saving || uploading}
+            >
               {saving ? 'Saving…' : 'Save branding'}
             </button>
           </div>

@@ -325,3 +325,44 @@ export function translationsSchema(entity: TranslatableEntity) {
         : null;
     });
 }
+
+const imageTypes = ['image/jpeg', 'image/png', 'image/webp'];
+const megabyte = 1024 * 1024;
+export const mediaKinds = [
+  'LOGO',
+  'PROVIDER_PHOTO',
+  'REGISTRATION_CERTIFICATE',
+] as const;
+export type MediaKind = (typeof mediaKinds)[number];
+export const mediaLimits: Record<
+  MediaKind,
+  { types: string[]; maxBytes: number; public: boolean }
+> = {
+  LOGO: { types: imageTypes, maxBytes: 5 * megabyte, public: true },
+  PROVIDER_PHOTO: { types: imageTypes, maxBytes: 5 * megabyte, public: true },
+  REGISTRATION_CERTIFICATE: {
+    types: [...imageTypes, 'application/pdf'],
+    maxBytes: 10 * megabyte,
+    public: false,
+  },
+};
+export const mediaFileNameMax = 200;
+
+// Returns a message when the file cannot be uploaded as this kind.
+export function mediaProblem(
+  kind: MediaKind,
+  contentType: string,
+  byteSize: number,
+) {
+  const { types, maxBytes } = mediaLimits[kind];
+  if (!types.includes(contentType)) {
+    const names = types.map((type) =>
+      type.slice(type.indexOf('/') + 1).toUpperCase(),
+    );
+    return `Choose a ${names.slice(0, -1).join(', ')} or ${names.at(-1)} file`;
+  }
+  if (!Number.isInteger(byteSize) || byteSize < 1) return 'The file is empty';
+  if (byteSize > maxBytes)
+    return `Choose a file up to ${maxBytes / megabyte} MB`;
+  return null;
+}

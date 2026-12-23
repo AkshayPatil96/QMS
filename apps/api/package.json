@@ -11,9 +11,12 @@
     "typecheck": "tsc --noEmit -p tsconfig.build.json",
     "test": "node --test test/*.test.mjs",
     "db:test": "node --test --test-concurrency=1 test/*.integration.mjs",
-    "auth:bootstrap-admin": "node dist/modules/auth/bootstrap-admin.js"
+    "auth:bootstrap-admin": "node dist/modules/auth/bootstrap-admin.js",
+    "storage:setup": "node scripts/storage-setup.mjs"
   },
   "dependencies": {
+    "@aws-sdk/client-s3": "^3.1195.0",
+    "@aws-sdk/s3-request-presigner": "^3.1195.0",
     "@nestjs/common": "12.6.3",
     "@nestjs/config": "12.1.1",
     "@nestjs/core": "12.6.3",

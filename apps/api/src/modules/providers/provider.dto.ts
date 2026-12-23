@@ -53,6 +53,11 @@ export class CreateProviderDto {
   @OptionalText(60)
   registrationNumber?: string | null;
 
+  @ApiPropertyOptional({ type: String, format: 'uuid', nullable: true })
+  @IsOptional()
+  @IsUUID()
+  photoId?: string | null;
+
   @Translations('provider')
   translations?: Prisma.InputJsonValue | Prisma.NullableJsonNullValueInput;
 

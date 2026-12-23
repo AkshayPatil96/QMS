@@ -4,6 +4,8 @@ import { zodResolver } from '@hookform/resolvers/zod';
 import { useId, useState } from 'react';
 import { useForm, useWatch } from 'react-hook-form';
 import { z } from 'zod';
+import type { MediaKind } from '@qms/types';
+import { MediaInput, type MediaPreview } from '@/components/media-input';
 import { ErrorNotice } from '@/components/ui';
 
 export type Option = { value: string; label: string };
@@ -12,12 +14,21 @@ export type Field = {
   label: string;
   // A checkbox list keeps its choices as one comma-separated value.
   type?:
-    'email' | 'tel' | 'url' | 'number' | 'date' | 'textarea' | 'checkboxes';
+    | 'email'
+    | 'tel'
+    | 'url'
+    | 'number'
+    | 'date'
+    | 'textarea'
+    | 'checkboxes'
+    | 'file';
   required?: boolean;
   full?: boolean;
   hint?: string;
   options?: Option[];
   validation?: z.ZodString;
+  /** For a file field: the value is the id of the uploaded file. */
+  media?: { kind: MediaKind; organizationId: string; preview?: MediaPreview };
   /** Language of the value, such as mr for a Marathi translation. */
   lang?: string;
   /** Section title; fields with the same group render together. */
@@ -184,6 +195,16 @@ export function RecordForm({
                           </option>
                         ))}
                       </select>
+                    ) : field.type === 'file' && field.media ? (
+                      <MediaInput
+                        id={controlId}
+                        {...field.media}
+                        value={current[field.name] ?? ''}
+                        describedBy={props['aria-describedby']}
+                        onChange={(value) =>
+                          setValue(field.name, value, { shouldDirty: true })
+                        }
+                      />
                     ) : field.type === 'textarea' ? (
                       <textarea className="input" rows={3} {...props} />
                     ) : (

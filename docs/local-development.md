@@ -3,12 +3,13 @@
 ## Start the workspace
 
 1. Install the Node.js and pnpm versions pinned in `.nvmrc` and `package.json`. Start Docker Desktop or the Docker daemon with the Compose plugin.
-2. Copy `.env.example` to `.env` in `qms-app`. Set `POSTGRES_PASSWORD`, `REDIS_PASSWORD` and `JWT_ACCESS_SECRET`. Put the matching passwords in `DATABASE_URL` and `REDIS_URL`, percent-encoding reserved URL characters.
+2. Copy `.env.example` to `.env` in `qms-app`. Set `POSTGRES_PASSWORD`, `REDIS_PASSWORD`, `JWT_ACCESS_SECRET`, `STORAGE_ACCESS_KEY_ID` and `STORAGE_SECRET_ACCESS_KEY`. Put the matching passwords in `DATABASE_URL` and `REDIS_URL`, percent-encoding reserved URL characters.
 3. From the repository root run the commands below. In Windows PowerShell, use `pnpm.cmd` if the execution policy blocks `pnpm.ps1`.
 
 ```sh
 pnpm install --frozen-lockfile
 pnpm infra:up
+pnpm storage:setup
 pnpm db:migrate
 pnpm dev
 ```
@@ -25,16 +26,17 @@ The [web sign-in](http://localhost:3000/login) uses the API at `http://localhost
 
 The API and Prisma load the root `.env`. The API validates required URLs, the signing secret and supported settings at startup. Generate the signing secret locally with `node -p "require('node:crypto').randomBytes(32).toString('hex')"`. Use `API_PORT` for the API and set `PORT` in the shell if Next.js needs a different port. Keep `CORS_ORIGINS` in sync with the origins that make browser requests. Include `http://localhost:4000` alongside `http://localhost:3000` if you sign in through browser Swagger served at port 4000.
 
-| Keys                                                                                 | Purpose                                          |
-| ------------------------------------------------------------------------------------ | ------------------------------------------------ |
-| `NODE_ENV`, `API_PORT`, `SWAGGER_ENABLED`                                            | API mode, port and Swagger visibility            |
-| `POSTGRES_DB`, `POSTGRES_USER`, `POSTGRES_PASSWORD`, `POSTGRES_PORT`, `DATABASE_URL` | Local PostgreSQL service and Prisma connection   |
-| `REDIS_PASSWORD`, `REDIS_PORT`, `REDIS_URL`                                          | Local Redis service and API connection           |
-| `JWT_ACCESS_SECRET`, `JWT_ACCESS_TTL_SECONDS`, `REFRESH_SESSION_TTL_SECONDS`         | Access signing secret and session lifetimes      |
-| `AUTH_COOKIE_SAME_SITE`, `AUTH_COOKIE_DOMAIN`, `CORS_ORIGINS`                        | Browser cookie and trusted-origin behavior       |
-| `BOOTSTRAP_ADMIN_EMAIL`, `BOOTSTRAP_ADMIN_PASSWORD`                                  | First administrator through the operator command |
-| `SEED_ADMIN_EMAIL`, `SEED_ADMIN_PASSWORD`, `SEED_DEMO_PASSWORD`                      | Demo administrator and staff sign-in credentials |
-| `NEXT_PUBLIC_API_URL`                                                                | Browser-visible API base URL                     |
+| Keys                                                                                 | Purpose                                           |
+| ------------------------------------------------------------------------------------ | ------------------------------------------------- |
+| `NODE_ENV`, `API_PORT`, `SWAGGER_ENABLED`                                            | API mode, port and Swagger visibility             |
+| `POSTGRES_DB`, `POSTGRES_USER`, `POSTGRES_PASSWORD`, `POSTGRES_PORT`, `DATABASE_URL` | Local PostgreSQL service and Prisma connection    |
+| `REDIS_PASSWORD`, `REDIS_PORT`, `REDIS_URL`                                          | Local Redis service and API connection            |
+| `JWT_ACCESS_SECRET`, `JWT_ACCESS_TTL_SECONDS`, `REFRESH_SESSION_TTL_SECONDS`         | Access signing secret and session lifetimes       |
+| `AUTH_COOKIE_SAME_SITE`, `AUTH_COOKIE_DOMAIN`, `CORS_ORIGINS`                        | Browser cookie and trusted-origin behavior        |
+| `BOOTSTRAP_ADMIN_EMAIL`, `BOOTSTRAP_ADMIN_PASSWORD`                                  | First administrator through the operator command  |
+| `SEED_ADMIN_EMAIL`, `SEED_ADMIN_PASSWORD`, `SEED_DEMO_PASSWORD`                      | Demo administrator and staff sign-in credentials  |
+| `NEXT_PUBLIC_API_URL`                                                                | Browser-visible API base URL                      |
+| `STORAGE_*`                                                                          | File uploads; see [File storage](file-storage.md) |
 
 ## Choose a sign-in path
 

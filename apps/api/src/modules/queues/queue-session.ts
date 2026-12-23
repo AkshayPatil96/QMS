@@ -134,7 +134,7 @@ type ScheduleSource = {
 // Special days from yesterday through about two weeks ahead, enough to find
 // the current slot and the next opening in any time zone.
 export async function schedulesFor(
-  db: Pick<Prisma.TransactionClient, 'queueSpecialDay'>,
+  db: { queueSpecialDay: Pick<Prisma.QueueSpecialDayDelegate, 'findMany'> },
   organizationIds: string[],
   queues: ScheduleSource[],
   now = new Date(),

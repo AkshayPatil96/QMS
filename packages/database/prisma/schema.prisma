@@ -74,6 +74,7 @@ model User {
   refreshSessions RefreshSession[]
   credentialSetup StaffCredentialSetup?
   auditLogs       AuditLog[]
+  mediaUploads    MediaAsset[]
 
   @@map("users")
 }
@@ -99,6 +100,7 @@ model Organization {
   providers   ServiceProvider[]
   settings    BusinessSettings?
   auditLogs   AuditLog[]
+  mediaAssets MediaAsset[]
 
   @@map("organizations")
 }
@@ -126,31 +128,33 @@ model Membership {
 }
 
 model Branch {
-  id                     String             @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  organizationId         String             @map("organization_id") @db.Uuid
-  name                   String
-  slug                   String
-  addressLine1           String             @map("address_line_1")
-  addressLine2           String?            @map("address_line_2")
-  city                   String
-  state                  String
-  postalCode             String             @map("postal_code")
-  country                String             @default("India")
-  phone                  String?
-  timezone               String             @default("Asia/Kolkata")
-  establishmentType      EstablishmentType? @map("establishment_type")
-  registrationNumber     String?            @map("registration_number")
-  registrationAuthority  String?            @map("registration_authority")
-  registrationValidUntil DateTime?          @map("registration_valid_until") @db.Date
-  translations           Json?
-  status                 RecordStatus       @default(ACTIVE)
-  createdAt              DateTime           @default(now()) @map("created_at") @db.Timestamptz(3)
-  updatedAt              DateTime           @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
+  id                        String             @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  organizationId            String             @map("organization_id") @db.Uuid
+  name                      String
+  slug                      String
+  addressLine1              String             @map("address_line_1")
+  addressLine2              String?            @map("address_line_2")
+  city                      String
+  state                     String
+  postalCode                String             @map("postal_code")
+  country                   String             @default("India")
+  phone                     String?
+  timezone                  String             @default("Asia/Kolkata")
+  establishmentType         EstablishmentType? @map("establishment_type")
+  registrationNumber        String?            @map("registration_number")
+  registrationAuthority     String?            @map("registration_authority")
+  registrationValidUntil    DateTime?          @map("registration_valid_until") @db.Date
+  registrationCertificateId String?            @map("registration_certificate_id") @db.Uuid
+  translations              Json?
+  status                    RecordStatus       @default(ACTIVE)
+  createdAt                 DateTime           @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt                 DateTime           @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
 
-  organization   Organization       @relation(fields: [organizationId], references: [id], onDelete: Restrict)
-  branchServices BranchService[]
-  members        MembershipBranch[]
-  display        BranchDisplay?
+  organization            Organization       @relation(fields: [organizationId], references: [id], onDelete: Restrict)
+  registrationCertificate MediaAsset?        @relation(fields: [organizationId, registrationCertificateId], references: [organizationId, id], onDelete: Restrict)
+  branchServices          BranchService[]
+  members                 MembershipBranch[]
+  display                 BranchDisplay?
 
   @@unique([organizationId, slug])
   @@unique([organizationId, id])
@@ -224,12 +228,14 @@ model ServiceProvider {
   qualifications      String?
   registrationCouncil String?      @map("registration_council")
   registrationNumber  String?      @map("registration_number")
+  photoId             String?      @map("photo_id") @db.Uuid
   translations        Json?
   status              RecordStatus @default(ACTIVE)
   createdAt           DateTime     @default(now()) @map("created_at") @db.Timestamptz(3)
   updatedAt           DateTime     @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
 
   organization Organization         @relation(fields: [organizationId], references: [id], onDelete: Restrict)
+  photo        MediaAsset?          @relation(fields: [organizationId, photoId], references: [organizationId, id], onDelete: Restrict)
   membership   Membership?          @relation(fields: [organizationId, userId], references: [organizationId, userId], onDelete: Restrict)
   assignments  ProviderAssignment[]
 
@@ -548,4 +554,44 @@ model TokenEvent {
   @@unique([organizationId, tokenId, revision])
   @@index([organizationId, actorUserId])
   @@map("token_events")
+}
+
+enum MediaKind {
+  LOGO
+  PROVIDER_PHOTO
+  REGISTRATION_CERTIFICATE
+
+  @@map("media_kind")
+}
+
+enum MediaStatus {
+  PENDING
+  READY
+
+  @@map("media_status")
+}
+
+// An uploaded file. Rows stay after use; only never-completed uploads are removable.
+model MediaAsset {
+  id               String      @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  organizationId   String      @map("organization_id") @db.Uuid
+  kind             MediaKind
+  status           MediaStatus @default(PENDING)
+  storageKey       String      @unique @map("storage_key")
+  contentType      String      @map("content_type")
+  byteSize         Int         @map("byte_size")
+  fileName         String      @map("file_name")
+  uploadedByUserId String?     @map("uploaded_by_user_id") @db.Uuid
+  createdAt        DateTime    @default(now()) @map("created_at") @db.Timestamptz(3)
+  completedAt      DateTime?   @map("completed_at") @db.Timestamptz(3)
+
+  organization Organization      @relation(fields: [organizationId], references: [id], onDelete: Restrict)
+  uploadedBy   User?             @relation(fields: [uploadedByUserId], references: [id], onDelete: Restrict)
+  providers    ServiceProvider[]
+  branches     Branch[]
+
+  @@unique([organizationId, id])
+  @@index([organizationId, kind])
+  @@index([status, createdAt])
+  @@map("media_assets")
 }

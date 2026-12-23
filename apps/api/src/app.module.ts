@@ -7,6 +7,7 @@ import { rootEnvFile, validateEnvironment } from './config/environment.js';
 import { AuthModule } from './modules/auth/auth.module.js';
 import { BranchesModule } from './modules/branches/branches.module.js';
 import { HealthModule } from './modules/health/health.module.js';
+import { MediaModule } from './modules/media/media.module.js';
 import { MembershipsModule } from './modules/memberships/memberships.module.js';
 import { WhatsAppTestModule } from './modules/notifications/whatsapp-test.module.js';
 import { OrganizationsModule } from './modules/organizations/organizations.module.js';
@@ -32,6 +33,7 @@ import { UsersModule } from './modules/users/users.module.js';
     BranchesModule,
     ServicesModule,
     ProvidersModule,
+    MediaModule,
     QueuesModule,
     HealthModule,
   ],

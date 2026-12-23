@@ -6,6 +6,8 @@ import { defineConfig } from '@playwright/test';
 const loopback = ['127.0.0.1', 'localhost', '[::1]'];
 const db = URL.parse(env.QMS_E2E_DATABASE_URL ?? '');
 const redis = URL.parse(env.QMS_E2E_REDIS_URL ?? '');
+// http://<access key>:<secret>@127.0.0.1:<port>, set up with pnpm storage:setup.
+const storage = URL.parse(env.QMS_E2E_STORAGE_URL ?? '');
 if (
   !db ||
   !['postgres:', 'postgresql:'].includes(db.protocol) ||
@@ -23,6 +25,11 @@ if (
 ) {
   throw new Error(
     'Set QMS_E2E_REDIS_URL to a dedicated local Redis instance or test namespace.',
+  );
+}
+if (!storage?.username || !loopback.includes(storage.hostname)) {
+  throw new Error(
+    'Set QMS_E2E_STORAGE_URL to the local storage container with its keys.',
   );
 }
 if (
@@ -65,6 +72,13 @@ export default defineConfig({
         AUTH_COOKIE_SAME_SITE: 'lax',
         AUTH_COOKIE_DOMAIN: '',
         SWAGGER_ENABLED: 'false',
+        STORAGE_ENDPOINT: storage.origin,
+        STORAGE_REGION: 'us-east-1',
+        STORAGE_ACCESS_KEY_ID: decodeURIComponent(storage.username),
+        STORAGE_SECRET_ACCESS_KEY: decodeURIComponent(storage.password),
+        STORAGE_PUBLIC_BUCKET: 'qms-public',
+        STORAGE_PRIVATE_BUCKET: 'qms-private',
+        STORAGE_PUBLIC_BASE_URL: `${storage.origin}/qms-public`,
       },
     },
     {

@@ -43,6 +43,19 @@ services:
       timeout: 3s
       retries: 12
 
+  # S3-compatible file storage standing in for Cloudflare R2. Run pnpm storage:setup once to create the buckets.
+  storage:
+    image: rustfs/rustfs:1.1.0
+    restart: unless-stopped
+    environment:
+      RUSTFS_ACCESS_KEY: ${STORAGE_ACCESS_KEY_ID:?Set STORAGE_ACCESS_KEY_ID in .env}
+      RUSTFS_SECRET_KEY: ${STORAGE_SECRET_ACCESS_KEY:?Set STORAGE_SECRET_ACCESS_KEY in .env}
+    ports:
+      - '127.0.0.1:${STORAGE_PORT:-9000}:9000'
+    volumes:
+      - storage_data:/data
+
 volumes:
   postgres_data:
   redis_data:
+  storage_data:

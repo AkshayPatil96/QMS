@@ -9,6 +9,8 @@ import {
   type DatabaseClient,
   PRISMA,
 } from '../../infrastructure/infrastructure.module.js';
+import { STORAGE, Storage } from '../../infrastructure/storage.js';
+import { requireMedia } from '../media/media.service.js';
 import type {
   CreateProviderDto,
   ListProvidersDto,
@@ -16,9 +18,14 @@ import type {
   UpdateProviderDto,
 } from './provider.dto.js';
 
+const include = { photo: { select: { storageKey: true } } };
+
 @Injectable()
 export class ProvidersService {
-  constructor(@Inject(PRISMA) private readonly prisma: DatabaseClient) {}
+  constructor(
+    @Inject(PRISMA) private readonly prisma: DatabaseClient,
+    @Inject(STORAGE) private readonly storage: Storage,
+  ) {}
 
   async list(
     { organizationId }: TenantContext,
@@ -29,6 +36,7 @@ export class ProvidersService {
       [
         this.prisma.serviceProvider.findMany({
           where,
+          include,
           orderBy: [{ [sortBy]: sortOrder }, { id: sortOrder }],
           skip: (page - 1) * limit,
           take: limit,
@@ -37,15 +45,21 @@ export class ProvidersService {
       ],
       { isolationLevel: 'RepeatableRead' },
     );
-    return { items, total, page, limit };
+    return {
+      items: items.map((item) => this.withPhoto(item)),
+      total,
+      page,
+      limit,
+    };
   }
 
   async get({ organizationId }: TenantContext, id: string) {
     const provider = await this.prisma.serviceProvider.findUnique({
       where: { organizationId_id: { organizationId, id } },
+      include,
     });
     if (!provider) throw new NotFoundException('Provider not found');
-    return provider;
+    return this.withPhoto(provider);
   }
 
   create(
@@ -55,8 +69,10 @@ export class ProvidersService {
   ) {
     return this.prisma.$transaction(async (tx) => {
       await this.checkMember(tx, organizationId, input.userId);
+      await requireMedia(tx, organizationId, input.photoId, 'PROVIDER_PHOTO');
       const provider = await tx.serviceProvider.create({
         data: { ...input, organizationId },
+        include,
       });
       await tx.auditLog.create({
         data: {
@@ -67,7 +83,7 @@ export class ProvidersService {
           entityId: provider.id,
         },
       });
-      return provider;
+      return this.withPhoto(provider);
     });
   }
 
@@ -80,9 +96,11 @@ export class ProvidersService {
     try {
       return await this.prisma.$transaction(async (tx) => {
         await this.checkMember(tx, organizationId, input.userId);
+        await requireMedia(tx, organizationId, input.photoId, 'PROVIDER_PHOTO');
         const provider = await tx.serviceProvider.update({
           where: { organizationId_id: { organizationId, id } },
           data: input,
+          include,
         });
         await tx.auditLog.create({
           data: {
@@ -93,7 +111,7 @@ export class ProvidersService {
             entityId: id,
           },
         });
-        return provider;
+        return this.withPhoto(provider);
       });
     } catch (error) {
       if (hasPrismaCode(error, 'P2025'))
@@ -191,6 +209,16 @@ export class ProvidersService {
       });
       return assignment;
     });
+  }
+
+  private withPhoto<T extends { photo: { storageKey: string } | null }>({
+    photo,
+    ...provider
+  }: T) {
+    return {
+      ...provider,
+      photoUrl: photo ? this.storage.publicUrl(photo.storageKey) : null,
+    };
   }
 
   private async checkMember(

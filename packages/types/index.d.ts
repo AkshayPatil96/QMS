@@ -79,6 +79,20 @@ export type Membership = {
   /** Empty means every branch. */
   branchIds: string[];
 };
+export type MediaKind = 'LOGO' | 'PROVIDER_PHOTO' | 'REGISTRATION_CERTIFICATE';
+/** A finished upload; url is null for private files such as certificates. */
+export type MediaAsset = {
+  id: string;
+  kind: MediaKind;
+  fileName: string;
+  url: string | null;
+};
+export type MediaUpload = {
+  assetId: string;
+  uploadUrl: string;
+  headers: Record<string, string>;
+  expiresAt: string;
+};
 export type Branch = {
   id: string;
   name: string;
@@ -96,6 +110,8 @@ export type Branch = {
   registrationAuthority: string | null;
   /** ISO timestamp at midnight UTC; the date part is what matters. */
   registrationValidUntil: string | null;
+  registrationCertificateId: string | null;
+  registrationCertificate: Pick<MediaAsset, 'id' | 'fileName'> | null;
   translations: Translations<'name' | 'addressLine1' | 'addressLine2' | 'city'>;
   status: Status;
 };
@@ -116,6 +132,8 @@ export type Provider = {
   qualifications: string | null;
   registrationCouncil: string | null;
   registrationNumber: string | null;
+  photoId: string | null;
+  photoUrl: string | null;
   translations: Translations<
     'displayName' | 'qualifications' | 'specialization'
   >;
