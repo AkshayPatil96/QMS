@@ -781,7 +781,24 @@ svg {
   border-radius: var(--radius);
   padding: 9px;
   background: var(--card);
-  overflow-wrap: anywhere;
+}
+/* Long names stay on one line; the full name is in the tooltip. */
+.org-switch > span {
+  min-width: 0;
+}
+.org-switch strong,
+.org-switch small,
+.branch-switch-name,
+.branch-switch select {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.org-switch strong {
+  display: block;
+}
+.org-switch > svg {
+  flex: none;
 }
 .org-option:hover,
 .org-switch:hover {
@@ -830,9 +847,9 @@ svg {
   outline: none;
 }
 .branch-switch-name {
+  min-width: 0;
   color: var(--foreground);
   font-weight: 600;
-  overflow-wrap: anywhere;
 }
 .trailing {
   margin-left: auto;
@@ -1113,6 +1130,16 @@ svg {
 }
 .dialog-drawer .form-grid {
   grid-template-columns: minmax(0, 1fr);
+}
+/* Long drawer forms keep Save and Cancel in reach while scrolling. */
+.dialog-drawer > .card-body > form > .form-actions {
+  position: sticky;
+  bottom: 0;
+  z-index: 2;
+  margin: 0 -16px -16px;
+  padding: 12px 16px;
+  border-top: 1px solid var(--border);
+  background: var(--card);
 }
 @keyframes drawer-in {
   from {
