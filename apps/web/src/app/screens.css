@@ -1391,3 +1391,84 @@
     flex: 1;
   }
 }
+/* public rate card */
+.rate-tools {
+  display: grid;
+  gap: 12px;
+}
+.rate-langs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.rate-list {
+  display: grid;
+  margin: 0;
+  padding: 0;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--card);
+  list-style: none;
+}
+.rate-list > li {
+  display: grid;
+  gap: 4px;
+  padding: 12px 14px;
+  break-inside: avoid;
+}
+.rate-list > li + li {
+  border-top: 1px solid var(--border);
+}
+.rate-row {
+  display: flex;
+  gap: 12px;
+  justify-content: space-between;
+}
+.rate-row > :last-child {
+  flex: none;
+  text-align: end;
+}
+.rate-doctor {
+  grid-template-columns: auto 1fr;
+  align-items: start;
+  column-gap: 12px;
+}
+.rate-doctor img,
+.rate-doctor .avatar {
+  width: 56px;
+  height: 56px;
+  border-radius: 50%;
+  object-fit: cover;
+}
+.rate-doctor small {
+  display: block;
+}
+.rate-facts {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 4px 12px;
+  margin: 0;
+}
+.rate-facts dt {
+  color: var(--muted-foreground);
+}
+.rate-facts dd {
+  margin: 0;
+}
+@media print {
+  .no-print,
+  .skip-link,
+  .cx-foot {
+    display: none !important;
+  }
+  .cx-wrap,
+  .cx {
+    min-height: 0;
+    max-width: none;
+    background: #fff;
+    box-shadow: none;
+  }
+  .cx-head {
+    print-color-adjust: exact;
+  }
+}

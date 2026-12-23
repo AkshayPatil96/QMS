@@ -298,3 +298,17 @@ export const formatFee = (paise: number | null) =>
     : paise === 0
       ? 'Free'
       : (paise % 100 ? exactRupees : wholeRupees).format(paise / 100);
+
+export const rateCardLanguages = ['en', 'mr', 'hi'] as const;
+export type RateCardLanguage = (typeof rateCardLanguages)[number];
+
+export function rateCardHref(
+  slug: string,
+  { branch, lang }: { branch?: string; lang?: RateCardLanguage },
+) {
+  const params = new URLSearchParams();
+  if (branch) params.set('branch', branch);
+  if (lang && lang !== 'en') params.set('lang', lang);
+  const query = params.size ? `?${params}` : '';
+  return `/c/${encodeURIComponent(slug)}/rates${query}`;
+}
