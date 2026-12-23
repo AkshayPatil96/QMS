@@ -19,6 +19,7 @@ import {
   dayLabel,
   hoursSummary,
   openingLabel,
+  rateCardHref,
   slotsLabel,
 } from '@/lib/presentation';
 import {
@@ -245,6 +246,9 @@ export function CustomerBooking({
             {organization?.name} isn’t taking online bookings right now. Please
             visit reception to get a token.
           </p>
+          <Link className="text-link" href={rateCardHref(slug, { branch })}>
+            Fees and doctors
+          </Link>
         </section>
       ) : (
         <section className="stack">
@@ -267,6 +271,9 @@ export function CustomerBooking({
                   </>
                 )}
             </p>
+            <Link className="text-link" href={rateCardHref(slug, { branch })}>
+              Fees and doctors
+            </Link>
           </div>
           {savedToken && (
             <div className="alert alert-info" role="status">

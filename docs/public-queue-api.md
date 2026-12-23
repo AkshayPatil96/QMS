@@ -20,3 +20,11 @@ An invalid link or missing listing returns `404`, an expired link returns `410`,
 An owner or admin can read display link status, issue a link, or revoke it using `GET`, `POST`, and `DELETE` on `/api/v1/organizations/:organizationId/queues/:queueId/display`. Each queue has one active link. `POST` replaces it and returns the new credential once. QMS stores only its hash.
 
 The browser opens `/display#key=<credential>` and sends the credential as a bearer header to `GET /api/v1/public/display`. The response includes queue and branch labels, session status, active token labels, and up to five eligible waiting token labels. The previous credential returns `404` after a replacement or revocation.
+
+## Rate card
+
+`GET /api/v1/public/organizations/:slug/rate-card?branch=<branchSlug>` needs no sign-in and shares the booking listing's rate limit. Without `branch`, it uses the first active branch by name.
+
+The response holds the organization's branding, the branch address and registration (number, issuing authority and `registrationValidUntil` as `YYYY-MM-DD`), the other active `branches`, the doctors working there with their credentials and `photoUrl`, and the active `services` with `feePaise`, `feeNote` and `providerFees`. A `feePaise` of `0` means free and `null` means the fee is not published. `providerFees` lists only doctors whose fee differs from the branch fee. Each record carries its Marathi and Hindi `translations`; show the English field when a translation is missing. The certificate file is never included.
+
+An unknown or inactive organization or branch returns `404`. The page at `/c/<slug>/rates` reads this endpoint and accepts `?branch=` and `?lang=mr` or `?lang=hi`, so a printed QR code can open a language directly.

@@ -81,4 +81,23 @@ test('dental owner records a fee, doctor credentials and Marathi names', async (
   await expect
     .poll(() => photo.evaluate((image) => image.naturalWidth))
     .toBe(1);
+
+  await page.goto('/c/demo-smile-care-dental');
+  await page.getByRole('link', { name: 'Fees and doctors' }).first().click();
+  await expect(
+    page.getByRole('heading', { name: 'Fees and doctors' }),
+  ).toBeVisible();
+  await page.getByRole('link', { name: 'मराठी', exact: true }).click();
+  await expect(page).toHaveURL(/\/c\/demo-smile-care-dental\/rates\?lang=mr$/);
+  await expect(
+    page.getByRole('heading', { name: 'शुल्क आणि डॉक्टर' }),
+  ).toBeVisible();
+  const fee = page.getByRole('listitem').filter({ hasText: 'दंत तपासणी' });
+  await expect(fee).toContainText('₹350.50');
+  await expect(fee).toContainText('प्रति भेट');
+  const doctor = page.getByRole('listitem').filter({ hasText: 'डॉ. रिया दास' });
+  await expect(doctor).toContainText('Dental Council of India');
+  await expect
+    .poll(() => doctor.locator('img').evaluate((image) => image.naturalWidth))
+    .toBe(1);
 });

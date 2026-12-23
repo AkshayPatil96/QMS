@@ -511,3 +511,51 @@ export type TokenSearchResult = QueueToken & {
   branchName: string;
   session: QueueSession;
 };
+export type RateCard = {
+  organization: Pick<
+    Organization,
+    'name' | 'logoUrl' | 'brandColor' | 'translations'
+  >;
+  branch: Pick<
+    Branch,
+    | 'slug'
+    | 'name'
+    | 'addressLine1'
+    | 'addressLine2'
+    | 'city'
+    | 'state'
+    | 'postalCode'
+    | 'phone'
+    | 'establishmentType'
+    | 'registrationNumber'
+    | 'registrationAuthority'
+    | 'translations'
+  > & {
+    /** YYYY-MM-DD */
+    registrationValidUntil: string | null;
+  };
+  branches: Pick<Branch, 'slug' | 'name' | 'translations'>[];
+  providers: Pick<
+    Provider,
+    | 'id'
+    | 'displayName'
+    | 'specialization'
+    | 'qualifications'
+    | 'registrationCouncil'
+    | 'registrationNumber'
+    | 'photoUrl'
+    | 'translations'
+  >[];
+  services: {
+    id: string;
+    name: string;
+    description: string | null;
+    /** Paise; 0 is free and null is not published. */
+    feePaise: number | null;
+    feeNote: string | null;
+    /** Doctors whose fee differs from the branch fee. */
+    providerFees: { providerId: string; feePaise: number }[];
+    translations: Translations<'name' | 'description' | 'feeNote'>;
+  }[];
+  updatedAt: string;
+};
