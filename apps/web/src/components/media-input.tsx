@@ -2,6 +2,7 @@
 
 import type { MediaAsset, MediaKind, MediaUpload } from '@qms/types';
 import { mediaLimits, mediaProblem } from '@qms/validation';
+import { FileText, ImagePlus, LoaderCircle } from 'lucide-react';
 import { useState } from 'react';
 import { api, errorMessage } from '@/lib/api';
 
@@ -61,6 +62,57 @@ export async function openPrivateFile(organizationId: string, id: string) {
   }
 }
 
+/**
+ * A drop zone around a native file input. The input covers the whole zone, so
+ * clicking, keyboard focus and drag and drop all stay native, and the field's
+ * own label still names it.
+ */
+export function FilePicker({
+  id,
+  accept,
+  describedBy,
+  busy,
+  image,
+  replacing,
+  onFile,
+}: {
+  id: string;
+  accept: string;
+  describedBy?: string;
+  busy?: boolean;
+  image?: boolean;
+  replacing?: boolean;
+  onFile: (file: File) => void;
+}) {
+  const noun = image ? 'image' : 'file';
+  const Icon = busy ? LoaderCircle : image ? ImagePlus : FileText;
+  return (
+    <div className={busy ? 'file-pick busy' : 'file-pick'}>
+      <Icon className={busy ? 'spinner' : undefined} aria-hidden="true" />
+      <span aria-hidden="true">
+        <strong>
+          {busy
+            ? 'Uploading…'
+            : `${replacing ? 'Replace' : 'Choose'} ${image ? 'an' : 'a'} ${noun}`}
+        </strong>
+        <small>or drag it here</small>
+      </span>
+      <input
+        id={id}
+        type="file"
+        accept={accept}
+        aria-describedby={describedBy}
+        disabled={busy}
+        onChange={(event) => {
+          const file = event.target.files?.[0];
+          event.target.value = '';
+          if (file) onFile(file);
+        }}
+      />
+    </div>
+  );
+}
+
 export type MediaPreview = { url: string | null; fileName: string } | null;
 
 /** File picker whose value is the id of the uploaded file, or empty. */
@@ -86,8 +138,7 @@ export function MediaInput({
   const [error, setError] = useState<string>();
   const image = mediaLimits[kind].public;
 
-  async function choose(file: File | undefined) {
-    if (!file) return;
+  async function choose(file: File) {
     setError(undefined);
     setBusy(true);
     try {
@@ -107,7 +158,7 @@ export function MediaInput({
         <div className="row wrap">
           {image && shown.url ? (
             // eslint-disable-next-line @next/next/no-img-element -- files are served from the storage domain
-            <img className="cx-logo" src={shown.url} alt="Current file" />
+            <img className="file-preview" src={shown.url} alt="Current file" />
           ) : (
             <span className="small">{shown.fileName}</span>
           )}
@@ -133,19 +184,17 @@ export function MediaInput({
           </button>
         </div>
       )}
-      <input
+      <FilePicker
         id={id}
-        type="file"
         accept={mediaAccept(kind)}
-        aria-describedby={describedBy}
-        disabled={busy}
-        onChange={(event) => {
-          void choose(event.target.files?.[0]);
-          event.target.value = '';
-        }}
+        describedBy={describedBy}
+        busy={busy}
+        image={image}
+        replacing={!!value}
+        onFile={(file) => void choose(file)}
       />
       {busy && (
-        <p className="field-hint" role="status">
+        <p className="sr-only" role="status">
           Uploading…
         </p>
       )}
