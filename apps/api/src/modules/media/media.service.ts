@@ -33,15 +33,15 @@ type Asset = {
 type Viewer = { userId: string; branchIds: string[] | null };
 const usedBy = { uploadedByUserId: true, branches: { select: { id: true } } };
 
-// Staff limited to some branches only reach private files they uploaded or that belong to one of their branches.
+// Staff limited to some branches reach private files of their branches, plus their own files not yet attached.
 function canSee(
   { userId, branchIds }: Viewer,
   asset: { uploadedByUserId: string | null; branches: { id: string }[] },
 ) {
   return (
     !branchIds ||
-    asset.uploadedByUserId === userId ||
-    asset.branches.some(({ id }) => branchIds.includes(id))
+    asset.branches.some(({ id }) => branchIds.includes(id)) ||
+    (!asset.branches.length && asset.uploadedByUserId === userId)
   );
 }
 
