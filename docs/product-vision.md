@@ -34,13 +34,13 @@ Start with three to five pilot clinics in Pune before building advanced features
 
 The platform operator turns features on for each clinic and sets its prices. Billing is monthly, and payments are recorded by hand until Razorpay is added.
 
-| Feature          | Notes                                                                                                                                       |
-| ---------------- | ------------------------------------------------------------------------------------------------------------------------------------------- |
-| **Base**         | Always included: clinic profile, branches, doctors, services, fees, staff and the public rate card                                          |
-| **Tokens**       | Walk-ins and same-day online tokens. A clinic with its own website links to our booking page or prints the QR code                          |
-| **Appointments** | Booking a time in advance. Works without Tokens, with walk-ins off                                                                          |
-| **WhatsApp**     | Needs Tokens or Appointments, because it has nothing to send without them. Meta charges for messages, so the price includes a monthly limit |
-| **Website**      | Home page only, full site, or custom                                                                                                        |
+| Feature          | Notes                                                                                                                                                                           |
+| ---------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Base**         | Always included: clinic profile, branches, doctors, services, fees, staff and the public rate card                                                                              |
+| **Tokens**       | Walk-ins and same-day online tokens. A clinic with its own website links to our booking page or prints the QR code                                                              |
+| **Appointments** | Booking a time in advance. Works without Tokens, with walk-ins off                                                                                                              |
+| **WhatsApp**     | Add-on for clinics with Tokens or Appointments, never sold alone, because it has nothing to send without them. Meta charges for messages, so the price includes a monthly limit |
+| **Website**      | Home page only, full site, or custom                                                                                                                                            |
 
 - **Website offer:** one of Tokens, Appointments and WhatsApp makes the website a paid extra. Two include a free home page. All three include a free full website and connecting the clinic's own domain. The operator can override this for any clinic.
 - **Branches:** the price covers a number of branches, and each further branch adds a monthly charge. Both numbers are set per clinic, so a clinic with many branches can get an offer.

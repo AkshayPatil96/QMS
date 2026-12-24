@@ -43,7 +43,9 @@ interrupting patients already in line.
    or `CUSTOM`.
 2. **Only built features can be turned on.** At first that is `TOKENS`; the
    others appear as "Coming later". Each later phase adds its feature.
-3. **`WHATSAPP` needs `TOKENS` or `APPOINTMENTS`** on the same clinic.
+3. **`WHATSAPP` is an add-on, not a feature sold alone.** It can be turned on
+   only while the clinic has `TOKENS` or `APPOINTMENTS`, because its messages
+   are about a token or an appointment.
 4. **Prices per clinic:** base price, price per feature (`0` is free), number
    of branches included and price per extra branch. The monthly total is
    calculated, never typed.
@@ -130,7 +132,7 @@ clinic's treatment.
 `covers_from`, `covers_until`, `recorded_by_user_id`, `created_at`,
 `voided_at`, `voided_by_user_id`.
 
-Monthly total = base + sum of features that have not ended + extra branches ×
+Monthly total = base + sum of features that are on + extra branches ×
 extra branch price, where extra branches = active branches − included branches,
 never below 0.
 
@@ -178,6 +180,10 @@ the web app reads that as lost access and signs the person out of the screen.
   clinic with its features, monthly total, state and paid-until date, and a
   "Due or overdue" filter.
 - **Onboarding:** a "Plan" step before Review, with Tokens on by default.
+- **WhatsApp in both forms:** listed under Tokens and Appointments as an add-on.
+  It cannot be selected until one of them is on, with the hint "Needs Tokens or
+  Appointments". Turning off the last of the two also turns WhatsApp off in the
+  form and says so before saving.
 - Record payment suggests one month starting the day after the current
   paid-until date, and the monthly total as the amount. Both can be changed.
 
@@ -209,8 +215,10 @@ the web app reads that as lost access and signs the person out of the screen.
    paid-until date. The operator can move it to today.
 4. **Payment recorded twice.** Void the wrong one and confirm the date. Both
    entries stay in the history.
-5. **Tokens removed while WhatsApp is on.** Rejected with `400` naming
-   WhatsApp, unless Appointments is on.
+5. **WhatsApp left without Tokens or Appointments.** The form prevents it, and
+   the API rejects such a plan with `400`. If a Tokens trial ends on its own
+   date, WhatsApp counts as off and is not charged until one of the two is on
+   again.
 6. **A clinic drops a feature and buys it again.** Old queues, tokens and
    settings are still there.
 7. **More branches than included.** Never blocked. The total goes up and the
