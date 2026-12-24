@@ -107,6 +107,11 @@ test('public rate card lists active fees, doctors and registration', async (t) =
     registrationValidUntil: new Date('2028-03-31'),
     registrationCertificateId: certificate.id,
     translations: { mr: { name: 'बीटा' } },
+    mapsUrl: 'https://maps.app.goo.gl/AbC123',
+    weeklyHours: [
+      [],
+      ...Array.from({ length: 6 }, () => [{ open: '09:00', close: '20:00' }]),
+    ],
   });
   await branch('Gamma');
 
@@ -188,6 +193,27 @@ test('public rate card lists active fees, doctors and registration', async (t) =
   await assign(regular.id, consult.id, 50000);
   await assign(away.id, consult.id, 90000);
   await assign(unassigned.id, consult.id, 70000, 'INACTIVE');
+  const weeklyHours = [
+    [],
+    ...Array.from({ length: 6 }, () => [{ open: '10:00', close: '13:00' }]),
+  ];
+  for (const branchId of [
+    beta.id,
+    (
+      await prisma.branch.findFirst({
+        where: { organizationId, name: 'Gamma' },
+      })
+    ).id,
+  ])
+    await prisma.providerBranchHours.create({
+      data: {
+        organizationId,
+        providerId: senior.id,
+        branchId,
+        weeklyHours:
+          branchId === beta.id ? weeklyHours : [...weeklyHours].reverse(),
+      },
+    });
 
   await app.listen(0, '127.0.0.1');
   const base = `${await app.getUrl()}/api/v1/public/organizations`;
@@ -211,6 +237,9 @@ test('public rate card lists active fees, doctors and registration', async (t) =
   );
   assert.equal(body.branch.registrationNumber, 'MMC-TEST-0001');
   assert.equal(body.branch.registrationValidUntil, '2028-03-31');
+  assert.equal(body.branch.mapsUrl, 'https://maps.app.goo.gl/AbC123');
+  assert.deepEqual(body.branch.weeklyHours, beta.weeklyHours);
+  assert.ok(!('providerHours' in body.branch) && !('settings' in body));
   assert.ok(
     !JSON.stringify(body).includes(certificate.id) &&
       !JSON.stringify(body).includes('certificate'),
@@ -237,8 +266,20 @@ test('public rate card lists active fees, doctors and registration', async (t) =
   );
   const mira = body.providers.find(({ id }) => id === senior.id);
   assert.equal(mira.registrationNumber, 'MMC-TEST-1001');
+  assert.deepEqual(mira.weeklyHours, weeklyHours, 'only this branch');
   assert.equal(
-    mira.photoUrl,
+    body.providers.find(({ id }) => id === regular.id).weeklyHours,
+    null,
+  );
+  assert.equal(mira.photoUrl, null, 'photos are off by default');
+  await prisma.businessSettings.update({
+    where: { organizationId },
+    data: { showDoctorPhotos: true },
+  });
+  assert.equal(
+    (await get(organization.slug)).body.providers.find(
+      ({ id }) => id === senior.id,
+    ).photoUrl,
     `https://media.example.test/org/${organizationId}/provider-photo/${key}.png`,
   );
   assert.ok(!Number.isNaN(Date.parse(body.updatedAt)));
@@ -259,6 +300,10 @@ test('public rate card lists active fees, doctors and registration', async (t) =
   assert.equal(gamma.status, 200);
   assert.deepEqual([gamma.body.services, gamma.body.providers], [[], []]);
   assert.equal(gamma.body.branch.registrationValidUntil, null);
+  assert.deepEqual(
+    [gamma.body.branch.weeklyHours, gamma.body.branch.mapsUrl],
+    [null, null],
+  );
 
   for (const [slug, query] of [
     [`missing-${key}`, ''],

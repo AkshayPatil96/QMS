@@ -13,6 +13,7 @@ import {
   ifProvided,
   ListRecordsDto,
   OptionalText,
+  PublishedHours,
   SetRecordStatusDto,
   trim,
   Translations,
@@ -88,4 +89,9 @@ export class ListProvidersDto extends ListRecordsDto {
 export class SetProviderAssignmentDto extends SetRecordStatusDto {
   @FeePaise()
   feePaise?: number | null;
+}
+
+export class SetProviderHoursDto {
+  @PublishedHours({ required: true })
+  weeklyHours!: Prisma.InputJsonValue | Prisma.NullableJsonNullValueInput;
 }

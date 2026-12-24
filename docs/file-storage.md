@@ -1,6 +1,6 @@
 # File storage
 
-Clinics upload three kinds of files: a logo, doctor photos and the branch registration certificate. Files go straight from the browser to S3-compatible storage, never through the API.
+Clinics upload three kinds of files: a logo, doctor photos and the branch registration certificate. Doctor photos appear on public pages only when the clinic turns them on under Settings, Branding. Files go straight from the browser to S3-compatible storage, never through the API.
 
 | Kind                       | Bucket        | Types                | Limit | Who can open it                                 |
 | -------------------------- | ------------- | -------------------- | ----- | ----------------------------------------------- |

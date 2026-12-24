@@ -87,6 +87,46 @@ test('dental owner records a fee, doctor credentials and Marathi names', async (
     .poll(() => photo.evaluate((image) => image.naturalWidth))
     .toBe(1);
 
+  await editor.getByRole('button', { name: 'Cancel' }).click();
+
+  // Timings at the branch, filled from its opening hours and then shortened.
+  await page.getByRole('link', { name: 'Assignments for Riya Das' }).click();
+  await expect(page.getByText('Not given', { exact: true })).toBeVisible();
+  await page
+    .getByRole('button', { name: 'Edit timings at Main Branch' })
+    .click();
+  const timings = page.getByRole('dialog', { name: 'Timings at Main Branch' });
+  await timings
+    .getByLabel('Copy hours from')
+    .selectOption({ label: 'Branch opening hours' });
+  await timings.getByLabel('Monday, slot 1 closes').fill('09:00');
+  await timings.getByRole('button', { name: 'Save changes' }).click();
+  await expect(timings.getByText(/^Monday: Closing time/)).toBeVisible();
+  await timings.getByLabel('Monday, slot 1 closes').fill('14:00');
+  await timings
+    .getByRole('button', { name: 'Use Monday’s hours Tuesday to Saturday' })
+    .click();
+  await timings.getByRole('button', { name: 'Save changes' }).click();
+  await expect(timings).toBeHidden();
+  await expect(
+    page.getByText('Mon–Sat: 10:00 AM–2:00 PM', { exact: true }),
+  ).toBeVisible();
+
+  await page.goto(`${dashboard}/branches`);
+  await page
+    .getByRole('row', { name: /Main Branch/ })
+    .getByRole('button', { name: 'Edit' })
+    .click();
+  const branch = page.getByRole('dialog', { name: 'Edit branch' });
+  const maps = branch.getByLabel('Google Maps link', { exact: true });
+  await maps.fill('https://example.test/maps');
+  await branch.getByLabel('Saturday, slot 1 closes').fill('15:00');
+  await branch.getByRole('button', { name: 'Save changes' }).click();
+  await expect(branch.getByText(/^Paste a Google Maps link/)).toBeVisible();
+  await maps.fill('https://maps.app.goo.gl/AbC123');
+  await branch.getByRole('button', { name: 'Save changes' }).click();
+  await expect(branch).toBeHidden();
+
   await page.goto('/c/demo-smile-care-dental');
   await page.getByRole('link', { name: 'Fees and doctors' }).first().click();
   await expect(
@@ -107,6 +147,29 @@ test('dental owner records a fee, doctor credentials and Marathi names', async (
   await expect(fee).toContainText('प्रति भेट');
   const doctor = page.getByRole('listitem').filter({ hasText: 'डॉ. रिया दास' });
   await expect(doctor).toContainText('Dental Council of India');
+  await expect(doctor).toContainText('सोम–शनि: 10:00 AM–2:00 PM');
+  await expect(doctor).not.toContainText('बंद');
+  await expect(
+    page.getByText('10:00 AM–3:00 PM', { exact: true }),
+  ).toBeVisible();
+  await expect(page.getByText('बंद', { exact: true })).toBeVisible();
+  await expect(page.getByRole('link', { name: 'नकाशावर पहा' })).toHaveAttribute(
+    'href',
+    'https://maps.app.goo.gl/AbC123',
+  );
+  // Doctor photos stay hidden until the clinic turns them on.
+  await expect(doctor.locator('img')).toHaveCount(0);
+  const rates = page.url();
+  await page.goto(`${dashboard}/settings?tab=branding`);
+  const photos = page.getByRole('switch', {
+    name: 'Show doctor photos on public pages',
+  });
+  await photos.click();
+  await expect(
+    page.getByText('Doctor photos are now shown to patients'),
+  ).toBeVisible();
+  await expect(photos).toBeChecked();
+  await page.goto(rates);
   await expect
     .poll(() => doctor.locator('img').evaluate((image) => image.naturalWidth))
     .toBe(1);

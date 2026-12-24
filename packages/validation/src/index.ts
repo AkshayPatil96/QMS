@@ -239,6 +239,24 @@ export const daySlotsSchema = z
 
 export const weeklyHoursSchema = z.array(daySlotsSchema).length(7);
 
+// Hours shown to patients. A week with no hours at all means "not given".
+export const publishedHoursSchema = weeklyHoursSchema
+  .nullable()
+  .transform((week) =>
+    week?.some((slots) => slots.length)
+      ? week.map((slots) =>
+          [...slots].sort((a, b) => a.open.localeCompare(b.open)),
+        )
+      : null,
+  );
+
+// Only Google Maps, so a public page can't send patients anywhere else.
+export const mapsUrlPattern =
+  /^https:\/\/(?:maps\.app\.goo\.gl\/|goo\.gl\/maps\/|(?:www\.)?google\.(?:com|co\.in)\/maps[/?]|maps\.google\.(?:com|co\.in)\/)\S+$/i;
+export const mapsUrlMax = 2048;
+export const mapsUrlHint =
+  'Paste a Google Maps link, such as https://maps.app.goo.gl/…';
+
 export const specialDaySchema = z
   .object({
     from: z.string().regex(queueServiceDatePattern, 'Choose a date'),

@@ -45,3 +45,7 @@ Phase 2 connects the staff workspace to tenant-scoped queue configuration, daily
 ## Healthcare Phase 1
 
 The dashboard records fees per branch service with optional provider fees, doctor qualifications and council registration, branch registration details, and Marathi and Hindi text for clinic, branch, service, provider and fee-note fields. Managers upload a clinic logo, doctor photos and private registration certificates to S3-compatible storage (Cloudflare R2 in production, RustFS locally). Patients see fees, doctors and branch registration in English, Marathi or Hindi on a printable public rate card at `/c/<slug>/rates`, linked from the booking page. [File storage](file-storage.md) [Spec](superpowers/specs/2026-12-23-clinic-profile-data-design.md) · [Management API](management-api.md#clinic-profile-and-translations) · [Rate card API](public-queue-api.md#rate-card)
+
+## Clinic websites
+
+Part 1 of 4 is built: opening hours and a Google Maps link per branch, timings per doctor and branch, and a setting that shows doctor photos on public pages (off by default). All of it appears on the rate card. The website itself follows in parts 2 to 4. [Spec](superpowers/specs/2026-12-24-clinic-websites-design.md) · [Management API](management-api.md#clinic-profile-and-translations)

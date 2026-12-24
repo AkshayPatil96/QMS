@@ -1,5 +1,6 @@
 import { ApiProperty, ApiPropertyOptional, PartialType } from '@nestjs/swagger';
 import { EstablishmentType, Prisma, RecordStatus } from '@qms/database';
+import { mapsUrlHint, mapsUrlMax, mapsUrlPattern } from '@qms/validation';
 import {
   IsEnum,
   IsOptional,
@@ -14,6 +15,7 @@ import {
   ifProvided,
   OptionalText,
   PhoneNumber,
+  PublishedHours,
   slugPattern,
   trim,
   Translations,
@@ -93,6 +95,13 @@ export class CreateBranchDto {
   @IsOptional()
   @IsUUID()
   registrationCertificateId?: string | null;
+
+  @OptionalText(mapsUrlMax)
+  @Matches(mapsUrlPattern, { message: mapsUrlHint })
+  mapsUrl?: string | null;
+
+  @PublishedHours()
+  weeklyHours?: Prisma.InputJsonValue | Prisma.NullableJsonNullValueInput;
 
   @Translations('branch')
   translations?: Prisma.InputJsonValue | Prisma.NullableJsonNullValueInput;

@@ -23,6 +23,7 @@ import {
   CreateProviderDto,
   ListProvidersDto,
   SetProviderAssignmentDto,
+  SetProviderHoursDto,
   UpdateProviderDto,
 } from './provider.dto.js';
 import { ProvidersService } from './providers.service.js';
@@ -87,6 +88,24 @@ export class ProvidersController {
     @Query() query: ListRecordsDto,
   ) {
     return this.providers.listAssignments(user.id, tenant, providerId, query);
+  }
+
+  @Put(':providerId/branches/:branchId/hours')
+  @Header('Cache-Control', 'no-store')
+  @RequireOrganizationPermission('organization:manage')
+  setBranchHours(
+    @CurrentTenant() tenant: TenantContext,
+    @CurrentUser() user: AuthenticatedUser,
+    @Param('providerId', ParseUUIDPipe) providerId: string,
+    @Param('branchId', ParseUUIDPipe) branchId: string,
+    @Body() input: SetProviderHoursDto,
+  ) {
+    return this.providers.setBranchHours(
+      user.id,
+      tenant,
+      { providerId, branchId },
+      input,
+    );
   }
 
   @Put(':providerId/assignments/:branchId/:serviceId')

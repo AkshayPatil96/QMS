@@ -1,12 +1,16 @@
 import { z } from 'zod';
 import {
   emailSchema,
+  mapsUrlHint,
+  mapsUrlMax,
+  mapsUrlPattern,
   type TranslatableEntity,
   translatableFields,
   translationLocales,
 } from '@qms/validation';
-import type { Branch, Provider } from '@qms/types';
+import type { Branch, Provider, WeeklyHours } from '@qms/types';
 import type { Field, FormValues, Option } from '@/components/record-form';
+import { weeklyHoursError, type HoursSource } from '@/components/weekly-hours';
 import {
   categoryLabels,
   establishmentLabels,
@@ -164,6 +168,47 @@ function registrationFields(): Field[] {
   ];
 }
 
+export const hoursField = (
+  label: string,
+  hint: string,
+  copyFrom: HoursSource[],
+): Field => ({
+  name: 'weeklyHours',
+  label,
+  type: 'hours',
+  full: true,
+  hint,
+  copyFrom,
+  validation: z.string().superRefine((value, context) => {
+    const hours = hoursValue(value);
+    const message = hours && weeklyHoursError(hours);
+    if (message) context.addIssue({ code: 'custom', message });
+  }),
+});
+export const hoursValue = (value = '') =>
+  value ? (JSON.parse(value) as WeeklyHours) : null;
+
+/** What patients need to visit: not asked while onboarding an organization. */
+export const visitFields = (copyFrom: HoursSource[]): Field[] =>
+  [
+    {
+      name: 'mapsUrl',
+      label: 'Google Maps link',
+      full: true,
+      validation: z
+        .string()
+        .trim()
+        .max(mapsUrlMax)
+        .refine((value) => !value || mapsUrlPattern.test(value), mapsUrlHint),
+      hint: 'In Google Maps, open the clinic, choose Share and copy the link. Patients get a Directions button.',
+    },
+    hoursField(
+      'Opening hours',
+      'Shown to patients on your public pages. Queues keep their own hours. With no hours on any day, nothing is shown.',
+      copyFrom,
+    ),
+  ].map((field) => ({ ...field, group: 'Directions and opening hours' }));
+
 export function certificateField(
   organizationId: string,
   branch: Branch | null,
@@ -195,7 +240,7 @@ export function photoField(
     label: 'Photo',
     type: 'file',
     full: true,
-    hint: 'JPEG, PNG or WEBP up to 5 MB. Shown to patients.',
+    hint: 'JPEG, PNG or WEBP up to 5 MB. Patients see it only when Settings, Branding shows doctor photos.',
     media: {
       kind: 'PROVIDER_PHOTO',
       organizationId,
@@ -295,7 +340,8 @@ export function initialValues(fields: Field[], source: object): FormValues {
       const value = field
         ? translations[lang ?? '']?.[field]
         : entries.get(name);
-      const text = String(value ?? '');
+      const text =
+        type === 'hours' && value ? JSON.stringify(value) : String(value ?? '');
       // Dates arrive as midnight UTC timestamps; the input wants the date.
       return [name, type === 'date' ? text.slice(0, 10) : text];
     }),
@@ -353,6 +399,8 @@ export function branchPayload(values: FormValues) {
       registrationAuthority,
       registrationValidUntil,
       registrationCertificateId,
+      mapsUrl,
+      weeklyHours,
       ...fields
     },
     translations,
@@ -365,6 +413,9 @@ export function branchPayload(values: FormValues) {
       registrationCertificateId === undefined
         ? undefined
         : registrationCertificateId || null,
+    mapsUrl: mapsUrl === undefined ? undefined : orNull(mapsUrl),
+    weeklyHours:
+      weeklyHours === undefined ? undefined : hoursValue(weeklyHours),
     registrationNumber: orNull(registrationNumber),
     registrationAuthority: orNull(registrationAuthority),
     registrationValidUntil: registrationValidUntil || null,

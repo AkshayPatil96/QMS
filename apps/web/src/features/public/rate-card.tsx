@@ -2,14 +2,17 @@
 
 import type { RateCard, Translations } from '@qms/types';
 import { useQuery } from '@tanstack/react-query';
-import { Printer } from 'lucide-react';
+import { MapPin, Printer } from 'lucide-react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
+import { Fragment } from 'react';
 import { Avatar, ErrorState, LoadingState } from '@/components/ui';
 import { ApiError, publicApi } from '@/lib/api';
 import {
+  hoursSummary,
   rateCardHref,
   rateCardLanguages,
+  slotsLabel,
   type RateCardLanguage,
 } from '@/lib/presentation';
 import { CustomerShell } from './public-queue-ui';
@@ -38,6 +41,8 @@ const words = {
     print: 'Print',
     book: 'Join the queue',
     unavailable: 'This rate card is unavailable',
+    hours: 'Opening hours',
+    directions: 'Directions',
   },
   mr: {
     title: 'शुल्क आणि डॉक्टर',
@@ -55,6 +60,8 @@ const words = {
     print: 'प्रिंट करा',
     book: 'रांगेत सामील व्हा',
     unavailable: 'हे शुल्कपत्रक उपलब्ध नाही',
+    hours: 'कामकाजाची वेळ',
+    directions: 'नकाशावर पहा',
   },
   hi: {
     title: 'शुल्क और डॉक्टर',
@@ -72,6 +79,8 @@ const words = {
     print: 'प्रिंट करें',
     book: 'कतार में शामिल हों',
     unavailable: 'यह शुल्क सूची उपलब्ध नहीं है',
+    hours: 'खुलने का समय',
+    directions: 'नक्शे पर देखें',
   },
 } satisfies Record<RateCardLanguage, Record<string, string>>;
 
@@ -87,6 +96,9 @@ const day = (value: string, lang: RateCardLanguage) =>
     dateStyle: 'medium',
     timeZone: 'UTC',
   }).format(new Date(value));
+
+// Keeps "8:00 PM" together on narrow phones.
+const keepTimes = (hours: string) => hours.replace(/ (?=[AP]M)/g, '\u00a0');
 
 export function RateCardView({
   slug,
@@ -159,6 +171,18 @@ export function RateCardView({
                   .join(', ')}
                 {data.branch.phone && ` · ${data.branch.phone}`}
               </p>
+              {data.branch.mapsUrl && (
+                <div className="no-print">
+                  <a
+                    className="btn"
+                    href={data.branch.mapsUrl}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                  >
+                    <MapPin aria-hidden="true" /> {t.directions}
+                  </a>
+                </div>
+              )}
             </section>
             <nav className="rate-tools no-print" aria-label={t.title}>
               <div className="rate-langs">
@@ -199,6 +223,19 @@ export function RateCardView({
                 </label>
               )}
             </nav>
+            {data.branch.weeklyHours && (
+              <section className="stack-small">
+                <h2>{t.hours}</h2>
+                <dl className="rate-facts">
+                  {hoursSummary(data.branch.weeklyHours, lang).map((row) => (
+                    <Fragment key={row.days}>
+                      <dt>{row.days}</dt>
+                      <dd>{keepTimes(row.hours)}</dd>
+                    </Fragment>
+                  ))}
+                </dl>
+              </section>
+            )}
             <section className="stack-small">
               <h2>{t.services}</h2>
               {data.services.length ? (
@@ -267,6 +304,17 @@ export function RateCardView({
                               .join(' · ')}
                           </small>
                         )}
+                        {doctor.weeklyHours &&
+                          // Days off are left out: the days here are the answer.
+                          hoursSummary(doctor.weeklyHours, lang)
+                            .filter(
+                              ({ hours }) => hours !== slotsLabel([], lang),
+                            )
+                            .map(({ days, hours }) => (
+                              <small key={days}>
+                                {days}: {keepTimes(hours)}
+                              </small>
+                            ))}
                       </div>
                     </li>
                   ))}

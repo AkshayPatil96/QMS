@@ -91,6 +91,10 @@ test('opening hours read Monday first with matching days grouped', () => {
       { days: 'Sun', hours: 'Closed' },
     ],
   );
+  assert.deepEqual(hoursSummary([[], morning, morning, [], [], [], []], 'mr'), [
+    { days: 'सोम–मंगळ', hours: '9:00 AM–1:00 PM' },
+    { days: 'बुध–रवि', hours: 'बंद' },
+  ]);
 });
 
 test('the next opening reads as today, tomorrow or a date', () => {

@@ -2,7 +2,9 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import {
   feeLimitPaise,
+  mapsUrlPattern,
   paiseToRupees,
+  publishedHoursSchema,
   rupeesToPaise,
   translationsSchema,
 } from '@qms/validation';
@@ -54,4 +56,45 @@ test('translations keep only allowed fields and drop empty values', () => {
       .success,
     true,
   );
+});
+
+test('published hours sort their slots, and an empty week means not given', () => {
+  const morning = { open: '09:00', close: '13:00' };
+  const evening = { open: '17:00', close: '20:00' };
+  const week = (...slots) => [[], slots, [], [], [], [], []];
+  assert.deepEqual(
+    publishedHoursSchema.parse(week(evening, morning)),
+    week(morning, evening),
+  );
+  assert.equal(publishedHoursSchema.parse(week()), null);
+  assert.equal(publishedHoursSchema.parse(null), null);
+  for (const bad of [
+    week(morning, { open: '12:00', close: '14:00' }),
+    week({ open: '13:00', close: '09:00' }),
+    [[morning]],
+    'daily',
+  ])
+    assert.equal(publishedHoursSchema.safeParse(bad).success, false);
+});
+
+test('only Google Maps links are accepted', () => {
+  for (const good of [
+    'https://maps.app.goo.gl/AbC123',
+    'https://goo.gl/maps/AbC123',
+    'https://www.google.com/maps/place/Clinic/@19.07,72.87,17z',
+    'https://google.co.in/maps?q=19.07,72.87',
+    'https://maps.google.com/?q=19.07,72.87',
+  ])
+    assert.ok(mapsUrlPattern.test(good), good);
+  for (const bad of [
+    'http://maps.app.goo.gl/AbC123',
+    'https://maps.app.goo.gl.example.test/AbC123',
+    'https://google.com@example.test/maps/x',
+    'https://www.google.com/url?q=https://example.test',
+    'https://goo.gl/AbC123',
+    'https://example.test/https://maps.google.com/x',
+    'javascript:alert(1)//https://maps.google.com/x',
+    'https://maps.google.com/x y',
+  ])
+    assert.ok(!mapsUrlPattern.test(bad), bad);
 });

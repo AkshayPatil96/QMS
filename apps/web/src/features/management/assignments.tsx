@@ -4,8 +4,8 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import type {
   Branch,
   BranchService,
-  Provider,
   ProviderAssignment,
+  ProviderDetails,
   Service,
 } from '@qms/types';
 import { paiseToRupees, rupeesToPaise } from '@qms/validation';
@@ -21,6 +21,7 @@ import {
 } from '@/components/record-form';
 import { RecordTable, type Column } from '@/components/record-table';
 import {
+  Card,
   EmptyState,
   ErrorState,
   LoadingState,
@@ -29,9 +30,12 @@ import {
 } from '@/components/ui';
 import { useWorkspace } from '@/features/auth/workspace';
 import { api, listOptions } from '@/lib/api';
-import { canManage, formatFee } from '@/lib/presentation';
+import { useQueueHours } from '@/features/queue/queue-data';
+import { canManage, formatFee, hoursSummary } from '@/lib/presentation';
 import { useToast } from '@/providers/query-provider';
 import {
+  hoursField,
+  hoursValue,
   initialValues,
   orNull,
   splitTranslations,
@@ -79,10 +83,10 @@ const feeCell = (feePaise: number | null, empty: string) => {
 function useSetAssignment() {
   const client = useQueryClient();
   const toast = useToast();
-  return async (path: string, body: object) => {
+  return async (path: string, body: object, message = 'Assignment saved') => {
     await api(path, { method: 'PUT', body });
     void client.invalidateQueries({ queryKey: ['data'] });
-    toast('Assignment saved');
+    toast(message);
   };
 }
 
@@ -359,6 +363,111 @@ function NewProviderAssignment({
   );
 }
 
+/** When patients can see this doctor at each branch they work at. */
+function ProviderTimings({
+  path,
+  provider,
+  branches,
+}: {
+  path: string;
+  provider: ProviderDetails;
+  branches: Branch[];
+}) {
+  const { membership, terms, shows } = useWorkspace();
+  const writable = canManage(membership.role);
+  const [editing, setEditing] = useState<Branch>();
+  const assignments = useOptions<ProviderAssignment>(
+    `${path}/assignments?status=ACTIVE`,
+  );
+  const queueHours = useQueueHours(
+    editing && shows('queue') ? membership.organization.id : undefined,
+  );
+  const save = useSetAssignment();
+  const hoursAt = (branchId: string) =>
+    provider.branchHours.find((row) => row.branchId === branchId)
+      ?.weeklyHours ?? null;
+  const places = branches.filter(({ id }) =>
+    assignments.data?.some(({ branchId }) => branchId === id),
+  );
+  if (!places.length) return null;
+  const fields = editing
+    ? [
+        hoursField(
+          'Timings',
+          'With no hours on any day, no timings are shown.',
+          [
+            ...(editing.weeklyHours
+              ? [{ label: 'Branch opening hours', hours: editing.weeklyHours }]
+              : []),
+            ...queueHours(editing.id),
+          ],
+        ),
+      ]
+    : [];
+  return (
+    <Card
+      title="Timings"
+      description={`When ${terms.customers.toLowerCase()} can see ${provider.displayName}. Shown on your public pages; queues keep their own hours.`}
+    >
+      <ul className="timing-list">
+        {places.map((branch) => {
+          const hours = hoursAt(branch.id);
+          return (
+            <li key={branch.id} className="row wrap">
+              <div className="grow">
+                <strong>{branch.name}</strong>
+                {hours ? (
+                  hoursSummary(hours).map((row) => (
+                    <p className="small" key={row.days}>
+                      {row.days}: {row.hours}
+                    </p>
+                  ))
+                ) : (
+                  <p className="small muted">Not given</p>
+                )}
+              </div>
+              {writable && (
+                <button
+                  type="button"
+                  className="btn"
+                  onClick={() => setEditing(branch)}
+                >
+                  Edit timings
+                  <span className="sr-only"> at {branch.name}</span>
+                </button>
+              )}
+            </li>
+          );
+        })}
+      </ul>
+      {editing && (
+        <Dialog
+          drawer
+          title={`Timings at ${editing.name}`}
+          description={provider.displayName}
+          onClose={() => setEditing(undefined)}
+        >
+          <RecordForm
+            groups={[{ fields }]}
+            initial={initialValues(fields, {
+              weeklyHours: hoursAt(editing.id),
+            })}
+            onCancel={() => setEditing(undefined)}
+            onSave={async ({ weeklyHours }) => {
+              await save(
+                `${path}/branches/${editing.id}/hours`,
+                { weeklyHours: hoursValue(weeklyHours) },
+                'Timings saved',
+              );
+              setEditing(undefined);
+            }}
+          />
+        </Dialog>
+      )}
+    </Card>
+  );
+}
+
 export function ProviderAssignmentsScreen({
   providerId,
 }: {
@@ -375,7 +484,7 @@ export function ProviderAssignmentsScreen({
   >();
   const provider = useQuery({
     queryKey: ['data', providerPath],
-    queryFn: ({ signal }) => api<Provider>(providerPath, { signal }),
+    queryFn: ({ signal }) => api<ProviderDetails>(providerPath, { signal }),
   });
   const branches = useOptions<Branch>(
     `${base}/branches?sortBy=name&sortOrder=asc`,
@@ -425,7 +534,7 @@ export function ProviderAssignmentsScreen({
   return (
     <>
       <PageHeading
-        title={`${terms.provider} assignments`}
+        title={`${terms.provider} assignments and timings`}
         description={provider.data.displayName}
         back={{
           href: `/dashboard/${organization.id}/providers`,
@@ -470,6 +579,11 @@ export function ProviderAssignmentsScreen({
               )
             : undefined
         }
+      />
+      <ProviderTimings
+        path={providerPath}
+        provider={provider.data}
+        branches={branches.data ?? []}
       />
       {editing !== undefined && (
         <Dialog

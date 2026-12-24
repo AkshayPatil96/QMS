@@ -151,15 +151,19 @@ model Branch {
   registrationAuthority     String?            @map("registration_authority")
   registrationValidUntil    DateTime?          @map("registration_valid_until") @db.Date
   registrationCertificateId String?            @map("registration_certificate_id") @db.Uuid
+  mapsUrl                   String?            @map("maps_url")
+  // For patients only: queues keep their own hours. Null means not given.
+  weeklyHours               Json?              @map("weekly_hours")
   translations              Json?
   status                    RecordStatus       @default(ACTIVE)
   createdAt                 DateTime           @default(now()) @map("created_at") @db.Timestamptz(3)
   updatedAt                 DateTime           @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
 
-  organization            Organization       @relation(fields: [organizationId], references: [id], onDelete: Restrict)
-  registrationCertificate MediaAsset?        @relation(fields: [organizationId, registrationCertificateId], references: [organizationId, id], onDelete: Restrict)
+  organization            Organization          @relation(fields: [organizationId], references: [id], onDelete: Restrict)
+  registrationCertificate MediaAsset?           @relation(fields: [organizationId, registrationCertificateId], references: [organizationId, id], onDelete: Restrict)
   branchServices          BranchService[]
   members                 MembershipBranch[]
+  providerHours           ProviderBranchHours[]
   display                 BranchDisplay?
 
   @@unique([organizationId, slug])
@@ -240,10 +244,11 @@ model ServiceProvider {
   createdAt           DateTime     @default(now()) @map("created_at") @db.Timestamptz(3)
   updatedAt           DateTime     @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
 
-  organization Organization         @relation(fields: [organizationId], references: [id], onDelete: Restrict)
-  photo        MediaAsset?          @relation(fields: [organizationId, photoId], references: [organizationId, id], onDelete: Restrict)
-  membership   Membership?          @relation(fields: [organizationId, userId], references: [organizationId, userId], onDelete: Restrict)
+  organization Organization          @relation(fields: [organizationId], references: [id], onDelete: Restrict)
+  photo        MediaAsset?           @relation(fields: [organizationId, photoId], references: [organizationId, id], onDelete: Restrict)
+  membership   Membership?           @relation(fields: [organizationId, userId], references: [organizationId, userId], onDelete: Restrict)
   assignments  ProviderAssignment[]
+  branchHours  ProviderBranchHours[]
 
   @@unique([organizationId, id])
   @@index([organizationId, userId])
@@ -269,6 +274,23 @@ model ProviderAssignment {
   @@unique([organizationId, providerId, branchId, serviceId])
   @@index([organizationId, branchId, serviceId])
   @@map("provider_assignments")
+}
+
+// When a doctor sees patients at a branch. No row means not given.
+model ProviderBranchHours {
+  organizationId String   @map("organization_id") @db.Uuid
+  providerId     String   @map("provider_id") @db.Uuid
+  branchId       String   @map("branch_id") @db.Uuid
+  weeklyHours    Json     @map("weekly_hours")
+  createdAt      DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt      DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  provider ServiceProvider @relation(fields: [organizationId, providerId], references: [organizationId, id], onDelete: Cascade)
+  branch   Branch          @relation(fields: [organizationId, branchId], references: [organizationId, id], onDelete: Restrict)
+
+  @@id([providerId, branchId])
+  @@index([organizationId, branchId])
+  @@map("provider_branch_hours")
 }
 
 model RefreshSession {
@@ -316,14 +338,16 @@ model StaffInvitation {
 }
 
 model BusinessSettings {
-  id             String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  organizationId String   @unique @map("organization_id") @db.Uuid
-  customerLabel  String   @default("Customer") @map("customer_label")
-  providerLabel  String   @default("Provider") @map("provider_label")
-  serviceLabel   String   @default("Service") @map("service_label")
-  defaultLocale  String   @default("en-IN") @map("default_locale")
-  createdAt      DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
-  updatedAt      DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
+  id               String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  organizationId   String   @unique @map("organization_id") @db.Uuid
+  customerLabel    String   @default("Customer") @map("customer_label")
+  providerLabel    String   @default("Provider") @map("provider_label")
+  serviceLabel     String   @default("Service") @map("service_label")
+  defaultLocale    String   @default("en-IN") @map("default_locale")
+  // Off by default: medical council rules bar photos that promote a doctor.
+  showDoctorPhotos Boolean  @default(false) @map("show_doctor_photos")
+  createdAt        DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt        DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
 
   organization Organization @relation(fields: [organizationId], references: [id], onDelete: Restrict)
 

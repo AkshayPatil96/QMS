@@ -1,4 +1,8 @@
-import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
+import {
+  ApiProperty,
+  type ApiPropertyOptions,
+  ApiPropertyOptional,
+} from '@nestjs/swagger';
 import { Transform, Type } from 'class-transformer';
 import { applyDecorators } from '@nestjs/common';
 import {
@@ -6,6 +10,7 @@ import {
   normalizePhone,
   phoneHint,
   phonePattern,
+  publishedHoursSchema,
   type TranslatableEntity,
   translatableFields,
   translationsSchema,
@@ -107,15 +112,45 @@ export const SupportedLocale = () =>
     },
   });
 
-class InvalidTranslations {
+class InvalidJson {
   constructor(readonly message: string) {}
 }
 
+type JsonSchema =
+  ReturnType<typeof translationsSchema> | typeof publishedHoursSchema;
+
 // Parses with the shared schema so the API and the web forms agree. A cleared
 // value becomes DbNull because Prisma rejects a plain null for JSON columns.
-export const Translations = (entity: TranslatableEntity) => {
-  const schema = translationsSchema(entity);
-  return applyDecorators(
+const jsonColumn = (name: string, schema: JsonSchema) =>
+  applyDecorators(
+    Transform(({ value }: { value: unknown }) => {
+      if (value === undefined) return value;
+      const result = schema.safeParse(value);
+      if (!result.success)
+        return new InvalidJson(
+          result.error.issues
+            .map(
+              ({ path, message }) => [name, ...path].join('.') + ': ' + message,
+            )
+            .join('; '),
+        );
+      return result.data ?? Prisma.DbNull;
+    }),
+    ValidateBy({
+      name,
+      validator: {
+        validate: (value: unknown) =>
+          value !== undefined && !(value instanceof InvalidJson),
+        defaultMessage: (args) =>
+          args?.value instanceof InvalidJson
+            ? args.value.message
+            : `${name} is required`,
+      },
+    }),
+  );
+
+export const Translations = (entity: TranslatableEntity) =>
+  applyDecorators(
     ApiPropertyOptional({
       type: 'object',
       nullable: true,
@@ -123,30 +158,27 @@ export const Translations = (entity: TranslatableEntity) => {
       description: `Marathi (mr) and Hindi (hi) values for: ${Object.keys(translatableFields[entity]).join(', ')}`,
     }),
     ifProvided(),
-    Transform(({ value }: { value: unknown }) => {
-      if (value === undefined) return value;
-      const result = schema.safeParse(value);
-      if (!result.success)
-        return new InvalidTranslations(
-          result.error.issues
-            .map(
-              ({ path, message }) =>
-                ['translations', ...path].join('.') + ': ' + message,
-            )
-            .join('; '),
-        );
-      return result.data ?? Prisma.DbNull;
-    }),
-    ValidateBy({
-      name: 'translations',
-      validator: {
-        validate: (value: unknown) => !(value instanceof InvalidTranslations),
-        defaultMessage: (args) =>
-          args?.value instanceof InvalidTranslations
-            ? args.value.message
-            : 'Invalid translations',
-      },
-    }),
+    jsonColumn('translations', translationsSchema(entity)),
+  );
+
+/** Hours shown to patients, stored under the property name weeklyHours. */
+export const PublishedHours = ({ required = false } = {}) => {
+  const options = {
+    type: 'array',
+    nullable: true,
+    description:
+      'Seven days, Sunday first, each a list of { open, close } as HH:MM in the branch time zone. null, or a week without hours, means not given.',
+    items: { type: 'array', items: { type: 'object' } },
+    example: [
+      [],
+      ...Array.from({ length: 6 }, () => [{ open: '09:00', close: '13:00' }]),
+    ],
+  } satisfies ApiPropertyOptions;
+  return applyDecorators(
+    ...(required
+      ? [ApiProperty(options)]
+      : [ApiPropertyOptional(options), ifProvided()]),
+    jsonColumn('weeklyHours', publishedHoursSchema),
   );
 };
 

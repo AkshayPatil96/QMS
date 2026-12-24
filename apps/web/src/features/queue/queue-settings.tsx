@@ -25,12 +25,14 @@ import { useToast } from '@/providers/query-provider';
 import { BookingShareButton } from './booking-share';
 import {
   closedWeek,
+  WeeklyHoursEditor,
+  weeklyHoursError,
+} from '@/components/weekly-hours';
+import {
   CopySchedule,
   SpecialDayNotices,
   SpecialDays,
   type SpecialDayDraft,
-  WeeklyHoursEditor,
-  weeklyHoursError,
 } from './opening-hours';
 import {
   accessLost,

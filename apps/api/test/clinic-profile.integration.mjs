@@ -196,6 +196,75 @@ test('clinic profile data: fees, credentials, registration and translations', as
     assert.equal(cleared.translations, null);
   });
 
+  const morning = { open: '09:00', close: '13:00' };
+  const evening = { open: '17:00', close: '20:00' };
+  const weekOf = (...slots) => [[], ...Array.from({ length: 6 }, () => slots)];
+  const closedWeek = [[], [], [], [], [], [], []];
+
+  await t.test('branch opening hours and maps link', async () => {
+    assert.equal(branch.weeklyHours, null);
+    assert.equal(branch.mapsUrl, null);
+    const updated = await ok(branchPath, 'PATCH', {
+      mapsUrl: ' https://maps.app.goo.gl/AbC123 ',
+      weeklyHours: weekOf(evening, morning),
+    });
+    assert.equal(updated.mapsUrl, 'https://maps.app.goo.gl/AbC123');
+    assert.deepEqual(updated.weeklyHours, weekOf(morning, evening));
+    const renamed = await ok(branchPath, 'PATCH', { name: 'Main Branch' });
+    assert.deepEqual(renamed.weeklyHours, updated.weeklyHours);
+    assert.equal(renamed.mapsUrl, updated.mapsUrl);
+
+    for (const mapsUrl of ['', 'https://example.test/maps', 5])
+      await rejected(branchPath, 'PATCH', { mapsUrl });
+    for (const weeklyHours of [
+      [],
+      'daily',
+      weekOf({ open: '13:00', close: '09:00' }),
+      weekOf(morning, { open: '12:00', close: '14:00' }),
+    ])
+      await rejected(branchPath, 'PATCH', { weeklyHours });
+    assert.equal(
+      (
+        await send(branchPath, receptionistCookie, 'PATCH', {
+          weeklyHours: null,
+        })
+      ).status,
+      403,
+    );
+
+    assert.equal(
+      (await ok(branchPath, 'PATCH', { weeklyHours: closedWeek })).weeklyHours,
+      null,
+      'a week without hours is not given',
+    );
+    await ok(branchPath, 'PATCH', { weeklyHours: weekOf(morning) });
+    const cleared = await ok(branchPath, 'PATCH', {
+      weeklyHours: null,
+      mapsUrl: null,
+    });
+    assert.deepEqual([cleared.weeklyHours, cleared.mapsUrl], [null, null]);
+  });
+
+  await t.test(
+    'doctor photos are off until the clinic shows them',
+    async () => {
+      const settings = `${tenant}/settings`;
+      assert.equal((await ok(settings)).showDoctorPhotos, false);
+      await rejected(settings, 'PATCH', { showDoctorPhotos: 'yes' });
+      assert.equal(
+        (
+          await send(settings, receptionistCookie, 'PATCH', {
+            showDoctorPhotos: true,
+          })
+        ).status,
+        403,
+      );
+      const updated = await ok(settings, 'PATCH', { showDoctorPhotos: true });
+      assert.equal(updated.showDoctorPhotos, true);
+      assert.equal(updated.providerLabel, 'Provider');
+    },
+  );
+
   const service = await ok(
     `${tenant}/services`,
     'POST',
@@ -247,6 +316,140 @@ test('clinic profile data: fees, credentials, registration and translations', as
     assert.equal(cleared.qualifications, null);
     assert.equal(cleared.registrationNumber, null);
     assert.ok(cleared.translations);
+  });
+
+  await t.test('doctor timings at a branch', async () => {
+    const providerPath = `${tenant}/providers/${provider.id}`;
+    const hoursPath = `${providerPath}/branches/${branch.id}/hours`;
+    const saved = async () => (await ok(providerPath)).branchHours;
+    assert.deepEqual(await saved(), []);
+    const set = await ok(hoursPath, 'PUT', {
+      weeklyHours: weekOf(evening, morning),
+    });
+    assert.deepEqual(set, {
+      branchId: branch.id,
+      weeklyHours: weekOf(morning, evening),
+    });
+    assert.deepEqual(await saved(), [set]);
+    await ok(hoursPath, 'PUT', { weeklyHours: weekOf(morning) });
+    assert.deepEqual(await saved(), [
+      { branchId: branch.id, weeklyHours: weekOf(morning) },
+    ]);
+    await rejected(hoursPath, 'PUT', {});
+    await rejected(hoursPath, 'PUT', { weeklyHours: [[morning]] });
+    assert.equal(
+      (await send(hoursPath, receptionistCookie, 'PUT', { weeklyHours: null }))
+        .status,
+      403,
+    );
+    assert.equal(
+      await prisma.auditLog.count({
+        where: { entityId: provider.id, action: 'provider_hours.updated' },
+      }),
+      2,
+    );
+
+    // Another clinic's branch and doctor look like they do not exist.
+    const other = await prisma.organization.create({
+      data: {
+        name: 'Other Clinic',
+        slug: `other-clinic-${key}`,
+        businessCategory: 'HEALTHCARE',
+        email: 'other@example.test',
+        phone: '0000000000',
+        branches: {
+          create: {
+            name: 'Other',
+            slug: 'other',
+            addressLine1: '2 Test Road',
+            city: 'Pune',
+            state: 'Maharashtra',
+            postalCode: '411001',
+          },
+        },
+        providers: {
+          create: { firstName: 'A', lastName: 'B', displayName: 'A B' },
+        },
+      },
+      include: { branches: true, providers: true },
+    });
+    organizationIds.push(other.id);
+    const [otherBranch] = other.branches;
+    const [otherProvider] = other.providers;
+    for (const [providerId, branchId, organizationId, status] of [
+      [provider.id, otherBranch.id, organization.id, 404],
+      [otherProvider.id, branch.id, organization.id, 404],
+      [otherProvider.id, otherBranch.id, organization.id, 404],
+      [otherProvider.id, otherBranch.id, other.id, 403],
+    ])
+      assert.equal(
+        (
+          await send(
+            `organizations/${organizationId}/providers/${providerId}/branches/${branchId}/hours`,
+            ownerCookie,
+            'PUT',
+            { weeklyHours: weekOf(morning) },
+          )
+        ).status,
+        status,
+      );
+    assert.equal(
+      await prisma.providerBranchHours.count({
+        where: { organizationId: other.id },
+      }),
+      0,
+    );
+    await assert.rejects(
+      prisma.providerBranchHours.create({
+        data: {
+          organizationId: organization.id,
+          providerId: provider.id,
+          branchId: otherBranch.id,
+          weeklyHours: weekOf(morning),
+        },
+      }),
+      'the database refuses a branch of another clinic',
+    );
+
+    // An admin limited to other branches can neither see nor change them.
+    const second = await ok(
+      `${tenant}/branches`,
+      'POST',
+      {
+        name: 'Second Branch',
+        slug: 'second',
+        addressLine1: '3 Test Road',
+        city: 'Pune',
+        state: 'Maharashtra',
+        postalCode: '411001',
+      },
+      201,
+    );
+    const limited = await makeUser('limited', 'ADMIN');
+    const { id: membershipId } = await prisma.membership.findFirst({
+      where: { userId: limited.id },
+    });
+    await prisma.membershipBranch.create({
+      data: {
+        organizationId: organization.id,
+        membershipId,
+        branchId: second.id,
+      },
+    });
+    const limitedCookie = await login(limited);
+    assert.deepEqual(
+      (await send(providerPath, limitedCookie)).body.branchHours,
+      [],
+    );
+    assert.equal(
+      (await send(hoursPath, limitedCookie, 'PUT', { weeklyHours: null }))
+        .status,
+      404,
+    );
+
+    const cleared = await ok(hoursPath, 'PUT', { weeklyHours: closedWeek });
+    assert.equal(cleared.weeklyHours, null);
+    assert.deepEqual(await saved(), []);
   });
 
   await t.test('branch service fees are audited', async () => {
