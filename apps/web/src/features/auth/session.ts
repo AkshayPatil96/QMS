@@ -33,7 +33,9 @@ export const sessionOptions = queryOptions({
 });
 
 export function useSession() {
-  return useQuery(sessionOptions);
+  // A front desk screen stays open all day, so a paused or renewed plan has to
+  // reach it without a reload.
+  return useQuery({ ...sessionOptions, refetchInterval: 5 * 60_000 });
 }
 
 export function defaultWorkspace({ user, memberships }: Session) {

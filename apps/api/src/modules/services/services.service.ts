@@ -7,7 +7,7 @@ import {
 import type { Prisma, RecordStatus } from '@qms/database';
 import type { TenantContext } from '../../common/access.js';
 import { requireBranch } from '../../common/branch-scope.js';
-import type { ListNamedRecordsDto, ListRecordsDto } from '../../common/dto.js';
+import type { ListRecordsDto } from '../../common/dto.js';
 import { feeChange } from '../../common/fees.js';
 import { hasPrismaCode } from '../../common/prisma-error.js';
 import {
@@ -16,6 +16,7 @@ import {
 } from '../../infrastructure/infrastructure.module.js';
 import type {
   CreateServiceDto,
+  ListServicesDto,
   SetBranchServiceDto,
   UpdateServiceDto,
 } from './service.dto.js';
@@ -53,9 +54,21 @@ export class ServicesService {
 
   async list(
     { organizationId }: TenantContext,
-    { page, limit, status, sortBy, sortOrder }: ListNamedRecordsDto,
+    { page, limit, status, sortBy, sortOrder, feeMissing }: ListServicesDto,
   ) {
-    const where = { organizationId, status };
+    const where: Prisma.ServiceWhereInput = {
+      organizationId,
+      status,
+      ...(feeMissing && {
+        branchServices: {
+          some: {
+            status: 'ACTIVE',
+            feePaise: null,
+            branch: { status: 'ACTIVE' },
+          },
+        },
+      }),
+    };
     const [items, total] = await this.prisma.$transaction(
       [
         this.prisma.service.findMany({

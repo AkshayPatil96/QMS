@@ -260,8 +260,12 @@ test('clinic profile data: fees, credentials, registration and translations', as
       ).status,
       403,
     );
+    const missingFees = async () =>
+      (await ok(`${tenant}/services?feeMissing=true`)).total;
+    assert.equal(await missingFees(), 0, 'not offered anywhere yet');
     const created = await ok(offering, 'PUT', { status: 'ACTIVE' });
     assert.equal(created.feePaise, null);
+    assert.equal(await missingFees(), 1);
     const priced = await ok(offering, 'PUT', {
       status: 'ACTIVE',
       feePaise: 50_000,
@@ -278,6 +282,13 @@ test('clinic profile data: fees, credentials, registration and translations', as
 
     const free = await ok(offering, 'PUT', { status: 'ACTIVE', feePaise: 0 });
     assert.equal(free.feePaise, 0);
+    assert.equal(await missingFees(), 0, 'free is a fee');
+    assert.equal(
+      (await ok(`${tenant}/services?feeMissing=false`)).total,
+      1,
+      'false lists every service',
+    );
+    await rejected(`${tenant}/services?feeMissing=maybe`);
 
     for (const feePaise of [-1, 1.5, 100_000_001, '500'])
       await rejected(offering, 'PUT', { status: 'ACTIVE', feePaise });

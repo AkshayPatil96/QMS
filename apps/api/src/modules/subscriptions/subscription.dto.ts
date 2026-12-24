@@ -2,11 +2,10 @@ import { applyDecorators } from '@nestjs/common';
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { FeatureKey, PaymentMethod } from '@qms/database';
 import { feeLimitPaise } from '@qms/validation';
-import { Transform, Type } from 'class-transformer';
+import { Type } from 'class-transformer';
 import {
   ArrayMaxSize,
   IsArray,
-  IsBoolean,
   IsDate,
   IsEnum,
   IsInt,
@@ -20,6 +19,7 @@ import {
   ifProvided,
   OptionalText,
   PageDto,
+  QueryFlag,
 } from '../../common/dto.js';
 
 const PricePaise = () => applyDecorators(IsInt(), Min(0), Max(feeLimitPaise));
@@ -95,11 +95,7 @@ export class ListSubscriptionsDto extends PageDto {
   @ApiPropertyOptional({
     description: 'Active organizations paid until 7 days from now or earlier',
   })
-  @ifProvided()
-  @Transform(({ value }: { value: unknown }) =>
-    value === 'true' ? true : value === 'false' ? false : value,
-  )
-  @IsBoolean()
+  @QueryFlag()
   due?: boolean;
 }
 

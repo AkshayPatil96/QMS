@@ -36,6 +36,7 @@ The API and Prisma load the root `.env`. The API validates required URLs, the si
 | `BOOTSTRAP_ADMIN_EMAIL`, `BOOTSTRAP_ADMIN_PASSWORD`                                  | First administrator through the operator command  |
 | `SEED_ADMIN_EMAIL`, `SEED_ADMIN_PASSWORD`, `SEED_DEMO_PASSWORD`                      | Demo administrator and staff sign-in credentials  |
 | `NEXT_PUBLIC_API_URL`                                                                | Browser-visible API base URL                      |
+| `NEXT_PUBLIC_SUPPORT_CONTACT`                                                        | Contact shown to clinics in payment messages      |
 | `STORAGE_*`                                                                          | File uploads; see [File storage](file-storage.md) |
 
 ## Choose a sign-in path

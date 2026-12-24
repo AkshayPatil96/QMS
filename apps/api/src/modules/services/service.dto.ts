@@ -12,11 +12,21 @@ import {
 import {
   FeePaise,
   ifProvided,
+  ListNamedRecordsDto,
   OptionalText,
+  QueryFlag,
   SetRecordStatusDto,
   trim,
   Translations,
 } from '../../common/dto.js';
+
+export class ListServicesDto extends ListNamedRecordsDto {
+  @ApiPropertyOptional({
+    description: 'Only services offered at an active branch without a fee',
+  })
+  @QueryFlag()
+  feeMissing?: boolean;
+}
 
 export class CreateServiceDto {
   @ApiProperty()

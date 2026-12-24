@@ -11,6 +11,7 @@ import {
   translationsSchema,
 } from '@qms/validation';
 import {
+  IsBoolean,
   IsEnum,
   IsIn,
   IsInt,
@@ -31,6 +32,15 @@ export const trim = () =>
     typeof value === 'string' ? value.trim() : value,
   );
 export const ifProvided = () => ValidateIf((_, value) => value !== undefined);
+/** An optional true or false in the query string. */
+export const QueryFlag = () =>
+  applyDecorators(
+    ifProvided(),
+    Transform(({ value }: { value: unknown }) =>
+      value === 'true' ? true : value === 'false' ? false : value,
+    ),
+    IsBoolean(),
+  );
 
 export class PageDto {
   @ApiPropertyOptional({ default: 1, minimum: 1, maximum: 100000 })

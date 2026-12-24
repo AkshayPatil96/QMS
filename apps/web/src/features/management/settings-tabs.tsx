@@ -17,7 +17,7 @@ import {
 import { ErrorNotice, ErrorState, LoadingState } from '@/components/ui';
 import { PasswordField, passwordHint } from '@/features/auth/auth-screens';
 import { api } from '@/lib/api';
-import { dateTimeLabel } from '@/lib/presentation';
+import { dateTimeLabel, rateCardHref } from '@/lib/presentation';
 import { brandStyle } from '@/lib/utils';
 import { BookingShareButton } from '@/features/queue/booking-share';
 import { useQueues } from '@/features/queue/queue-data';
@@ -109,7 +109,13 @@ export function BrandingTab({
   const changed =
     color !== (organization.brandColor ?? '') ||
     logo !== (organization.logoUrl ?? '');
-  const bookingPath = `/c/${organization.slug}`;
+  const { shows } = useWorkspace();
+  // Without queues there is nothing to book, so the rate card is the page
+  // patients see.
+  const page = shows('booking')
+    ? { name: 'Booking', path: `/c/${organization.slug}` }
+    : { name: 'Rate card', path: rateCardHref(organization.slug, {}) };
+  const bookingPath = page.path;
   const booking =
     typeof window === 'undefined'
       ? bookingPath
@@ -139,7 +145,11 @@ export function BrandingTab({
       <form noValidate onSubmit={save}>
         <Section
           title="Branding"
-          description="Used on your booking page, tracking page and TV screens."
+          description={
+            shows('booking')
+              ? 'Used on your booking page, tracking page and TV screens.'
+              : 'Used on your public pages.'
+          }
         >
           <Field
             label="Brand colour"
@@ -190,7 +200,7 @@ export function BrandingTab({
           </Field>
           <Field
             label="Logo link"
-            hint="A link to a square image, or upload one below. Leave empty to show your initials on the booking page."
+            hint="A link to a square image, or upload one below. Leave empty to show your initials."
             error={logoError}
             full
           >
@@ -267,7 +277,7 @@ export function BrandingTab({
             </p>
           )}
           <div className="field field-full">
-            <span className="strong small">Booking link</span>
+            <span className="strong small">{page.name} link</span>
             <div className="row">
               <code
                 className="mono small grow"
@@ -312,7 +322,7 @@ export function BrandingTab({
       </form>
       <section className="card">
         <header className="card-header">
-          <h2>Booking page preview</h2>
+          <h2>{page.name} preview</h2>
           <Link className="btn btn-sm" href={bookingPath} target="_blank">
             <ExternalLink />
             Open
@@ -322,7 +332,7 @@ export function BrandingTab({
           <iframe
             key={version}
             src={bookingPath}
-            title="Booking page preview"
+            title={`${page.name} preview`}
             style={{
               width: '100%',
               height: 420,

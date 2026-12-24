@@ -48,10 +48,12 @@ import { api, listOptions } from '@/lib/api';
 import {
   canManage,
   categoryLabels,
+  formatFee,
   roleDescriptions,
   roleLabels,
 } from '@/lib/presentation';
 import { useToast } from '@/providers/query-provider';
+import { PlanTab, useOwnPlan } from './plan';
 import { StaffInvitations } from './staff-invitations';
 import {
   branchFields,
@@ -125,6 +127,8 @@ type CatalogProps<T> = {
   createLabel?: string;
   /** Shown instead of the create button when creating is not allowed. */
   createBlocked?: string;
+  /** Shown above the form that adds a record. */
+  createNote?: string;
   onCreate?: (values: FormValues) => Promise<void>;
   emptyDescription?: string;
   after?: ReactNode;
@@ -143,6 +147,7 @@ function Catalog<T extends { id: string }>({
   links,
   createLabel = `Add ${singular}`,
   createBlocked,
+  createNote,
   onCreate,
   emptyDescription,
   after,
@@ -202,6 +207,7 @@ function Catalog<T extends { id: string }>({
         <Dialog
           drawer
           title={record ? `Edit ${singular}` : createLabel}
+          description={record ? undefined : createNote}
           onClose={() => setRecord(undefined)}
         >
           <RecordForm
@@ -258,19 +264,30 @@ const branchColumns: Column<Branch>[] = [
 
 export function BranchesScreen() {
   const { apiPath, href, writable, terms, organization } = useTenantPath();
-  const { membership } = useWorkspace();
+  const { membership, shows } = useWorkspace();
+  const plan = useOwnPlan(writable ? organization.id : undefined).data;
   return (
     <Catalog<Branch>
       path={`${apiPath}/branches`}
       title="Branches"
       singular="branch"
-      description="Each physical location has its own queues, booking link and display."
+      description={
+        shows('queue')
+          ? 'Each physical location has its own queues, booking link and display.'
+          : `Each physical location has its own ${terms.services.toLowerCase()}, fees and address.`
+      }
       emptyDescription="Add your first branch to start serving from a location."
       writable={writable}
       createBlocked={
         membership.allBranches
           ? undefined
           : 'Only staff with access to all branches can add a branch.'
+      }
+      createNote={
+        plan?.extraBranchPricePaise &&
+        plan.activeBranches >= plan.includedBranches
+          ? `This branch adds ${formatFee(plan.extraBranchPricePaise)} to your monthly total.`
+          : undefined
       }
       columns={branchColumns}
       fields={(record) => [
@@ -667,6 +684,7 @@ function RoleGuide() {
 
 export function SettingsScreen() {
   const { apiPath, writable, organization } = useTenantPath();
+  const { shows } = useWorkspace();
   const client = useQueryClient();
   const toast = useToast();
   const profile = useQuery({
@@ -675,23 +693,27 @@ export function SettingsScreen() {
   });
   const settings = useSettings(organization.id);
   // Roles that can't change settings only see what they can read or use.
-  const allowed = writable
-    ? [
-        'general',
-        'branding',
-        'terminology',
-        'booking',
-        'notifications',
-        'security',
-        'qr',
-      ]
-    : ['general', 'terminology', 'security'];
+  const allowed = (
+    writable
+      ? [
+          'general',
+          'branding',
+          'terminology',
+          'plan',
+          'booking',
+          'notifications',
+          'security',
+          'qr',
+        ]
+      : ['general', 'terminology', 'security']
+  ).filter(shows);
   const asked = useSearchParams().get('tab') ?? 'general';
   const tab = allowed.includes(asked) ? asked : 'general';
   const tabs = [
     ['general', 'General'],
     ['branding', 'Branding'],
     ['terminology', 'Terminology'],
+    ['plan', 'Plan'],
     ['booking', 'Booking'],
     ['notifications', 'Notifications'],
     ['security', 'Security'],
@@ -726,6 +748,7 @@ export function SettingsScreen() {
       />
       <LinkTabs label="Settings sections" tabs={tabs} active={tab} />
       {Sample && <Sample />}
+      {tab === 'plan' && <PlanTab organizationId={organization.id} />}
       {tab === 'branding' &&
         (profile.isPending ? (
           <LoadingState />

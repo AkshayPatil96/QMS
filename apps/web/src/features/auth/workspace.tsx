@@ -57,6 +57,7 @@ import { api, ApiError, changeSession } from '@/lib/api';
 import {
   canManage,
   categoryLabels,
+  planShows,
   previewAdminSections,
   previewResources,
   roleLabels,
@@ -66,7 +67,12 @@ import {
 } from '@/lib/presentation';
 import { SessionBadge } from '@/features/sample/badges';
 import { useNow } from '@/features/sample/queue-store';
-import { accessLost, canOperateQueue } from '@/features/queue/queue-data';
+import { NotInPlan, PlanNotice } from '@/features/management/plan';
+import {
+  accessLost,
+  canOperateQueue,
+  useQueues,
+} from '@/features/queue/queue-data';
 import {
   BranchProvider,
   BranchSwitcher,
@@ -78,6 +84,8 @@ type TenantWorkspace = {
   membership: SessionMembership;
   userId: string;
   terms: Terms;
+  /** Whether a page or settings tab is part of the plan. */
+  shows: (screen: string) => boolean;
 };
 const Tenant = createContext<TenantWorkspace | null>(null);
 export function useWorkspace() {
@@ -133,10 +141,7 @@ const adminNav: NavItem[] = [
   { label: 'Platform Settings', href: '/admin/settings', icon: Settings },
 ];
 
-const tenantSoon: [string, LucideIcon][] = [
-  ['Appointments', CalendarDays],
-  ['Billing', CreditCard],
-];
+const tenantSoon: [string, LucideIcon][] = [['Appointments', CalendarDays]];
 
 const visible = (previews: string[]) => (item: NavItem) =>
   showPreviews || !previews.includes(item.href.split('/').pop() ?? '');
@@ -353,15 +358,14 @@ function AccountMenu({
 
 function WorkspaceShell({
   session,
-  membership,
-  terms,
+  tenant,
   children,
 }: {
   session: Session;
-  membership?: SessionMembership;
-  terms?: Terms;
+  tenant?: TenantWorkspace;
   children: ReactNode;
 }) {
+  const { membership, terms, shows } = tenant ?? {};
   const pathname = usePathname();
   const [mobileMenu, setMobileMenu] = useState(false);
   const organization = membership?.organization;
@@ -377,7 +381,11 @@ function WorkspaceShell({
     (total, activeSession) => total + activeSession.waiting,
     0,
   );
-  const items = navItems(membership, terms, waiting);
+  const screen = (href: string) => href.split('/')[3] ?? '';
+  const locked = !!shows && !shows(screen(pathname));
+  const items = navItems(membership, terms, waiting).filter(
+    ({ href }) => !shows || shows(screen(href)),
+  );
   // Route metadata is rendered on the server without the tenant's labels, and
   // Next applies streamed metadata after hydration, so re-apply on head changes.
   useEffect(() => {
@@ -501,7 +509,9 @@ function WorkspaceShell({
           <nav className="crumbs" aria-label="Breadcrumb">
             <Link href={first}>{organization?.name ?? 'Platform'}</Link>
             <ChevronRight />
-            <span aria-current="page">{active?.label ?? 'Overview'}</span>
+            <span aria-current="page">
+              {locked ? 'Not in your plan' : (active?.label ?? 'Overview')}
+            </span>
           </nav>
           <div className="topbar-actions">
             <TopbarMeta
@@ -534,7 +544,10 @@ function WorkspaceShell({
           </div>
         </header>
         <main className="app-page" id="main-content" tabIndex={-1}>
-          {children}
+          {tenant && (
+            <PlanNotice membership={tenant.membership} terms={tenant.terms} />
+          )}
+          {locked ? <NotInPlan manager={manager} /> : children}
         </main>
       </div>
     </div>
@@ -556,6 +569,17 @@ export function ProtectedWorkspace({
   );
   const settings = useSettings(membership?.organization.id);
   const terms = termsFrom(settings.data ?? defaultSettings);
+  // Only asked when the queue screens would be hidden: an open session keeps
+  // them until its last token is served.
+  const features = membership?.plan.features ?? [];
+  const openQueues = useQueues(
+    membership &&
+      !planShows(features, 'queue') &&
+      canOperateQueue(membership.role)
+      ? membership.organization.id
+      : undefined,
+  );
+  const sessionOpen = !!openQueues.data?.some((queue) => queue.activeSession);
   useEffect(() => {
     if (session === null) router.replace('/login');
   }, [router, session]);
@@ -599,12 +623,16 @@ export function ProtectedWorkspace({
     );
   if (!membership)
     return <WorkspaceShell session={session}>{children}</WorkspaceShell>;
+  const tenant: TenantWorkspace = {
+    membership,
+    userId: session.user.id,
+    terms,
+    shows: (screen) => planShows(features, screen, sessionOpen),
+  };
   return (
     <BranchProvider organizationId={membership.organization.id}>
-      <WorkspaceShell session={session} membership={membership} terms={terms}>
-        <Tenant.Provider value={{ membership, userId: session.user.id, terms }}>
-          {children}
-        </Tenant.Provider>
+      <WorkspaceShell session={session} tenant={tenant}>
+        <Tenant.Provider value={tenant}>{children}</Tenant.Provider>
       </WorkspaceShell>
     </BranchProvider>
   );

@@ -41,6 +41,17 @@ Recording a payment needs `amountPaise`, `paidOn`, `method` (`UPI`, `BANK`, `CAS
 
 Every change is audited with the old and new terms. The operator note is left out of the log.
 
+Owners and admins read their own plan with `GET /organizations/:organizationId/subscription`. It returns the same fields without the operator note. Other roles get `403`; they learn only the state and features, from `GET /auth/memberships`.
+
+The dashboard uses the plan as follows:
+
+- Queue pages and the Booking and QR code settings need Tokens or Appointments, and Notifications needs WhatsApp. A hidden page opened by its address says the feature is not in the plan.
+- When Tokens is turned off during a session, reception, owners and admins keep the queue pages until that session is closed.
+- Owners and admins see a reminder from 7 days before the paid-until date or the end of a trial, and a warning during grace. All staff see when the plan is paused.
+- Open screens pick up a changed plan within 5 minutes.
+
+Set `NEXT_PUBLIC_SUPPORT_CONTACT` for the web app to the phone number, WhatsApp number or email these messages should show. It is read when the web app is built. Without it they say "Contact us".
+
 ## Branches
 
 | Method  | Path under `/organizations/:organizationId` | Access                      |
@@ -74,7 +85,7 @@ Services require a `name` and positive `defaultDurationMinutes`. Providers requi
 
 Both assignment routes require `status` (`ACTIVE` or `INACTIVE`). The branch service route also accepts `feePaise`, `feeNote` and `translations`; the provider route accepts `feePaise`, which overrides the branch fee for that provider. Fees are whole paise from `0` (free) to `100000000`; `null` means not published. Omitted fields keep their value. Fee changes are audited with the old and new amounts. `PUT` sets the status of the same relationship on repeat calls. Assign the service to the branch before assigning a provider to that combination. Service and provider records also support status changes. Each record keeps its own status so links are preserved during deactivation and reactivation.
 
-All lists use the same pagination response as branches. Service lists support `sortBy=name` or `sortBy=createdAt`. Provider lists support `sortBy=displayName` or `sortBy=createdAt`. Assignment lists support `status` and `sortOrder` by creation time.
+All lists use the same pagination response as branches. Service lists support `sortBy=name` or `sortBy=createdAt`, and `feeMissing=true` keeps services offered at an active branch without a fee. Provider lists support `sortBy=displayName` or `sortBy=createdAt`. Assignment lists support `status` and `sortOrder` by creation time.
 
 ## Clinic profile and translations
 
