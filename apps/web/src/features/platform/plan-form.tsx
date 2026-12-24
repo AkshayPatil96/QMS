@@ -53,11 +53,13 @@ export function planValues(plan: OrganizationSubscription): FormValues {
 export function planPayload(values: FormValues) {
   const paise = (name: string) => rupeesToPaise(values[name] || '0');
   return {
-    features: chosen(values).map((feature) => ({
-      feature,
-      pricePaise: paise(`price_${feature}`),
-      endsOn: values[`endsOn_${feature}`] || null,
-    })),
+    features: chosen(values)
+      .filter((feature) => available.includes(feature))
+      .map((feature) => ({
+        feature,
+        pricePaise: paise(`price_${feature}`),
+        endsOn: values[`endsOn_${feature}`] || null,
+      })),
     basePricePaise: paise('basePrice'),
     includedBranches: Number(values.includedBranches),
     extraBranchPricePaise: paise('extraBranchPrice'),

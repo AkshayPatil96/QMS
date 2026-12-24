@@ -1,0 +1,523 @@
+import type {
+  PublicSite,
+  PublicSiteDoctor,
+  PublicSiteService,
+  SiteLanguage,
+  SitePhoto,
+  SiteSection,
+  WeeklyHours,
+} from '@qms/types';
+import { Fragment, type ReactNode } from 'react';
+import {
+  clinicWords,
+  dayText,
+  feeText,
+  sayIn,
+  siteWords,
+  textIn,
+} from '@/lib/clinic-text';
+import { hoursSummary, slotsLabel } from '@/lib/presentation';
+import { siteHref, sitePages, type LiveSite } from '@/lib/site';
+
+/** What every part of a site needs: the data, the language and the booking page. */
+export type SiteProps<S extends PublicSite = LiveSite> = {
+  site: S;
+  lang: SiteLanguage;
+  booking: string | null;
+};
+
+type Branch = PublicSite['branches'][number];
+type Facts = [name: string, value: ReactNode][];
+
+const telephone = (phone: string) => `tel:${phone.replace(/[^+\d]/g, '')}`;
+
+const addressText = (branch: Branch, lang: SiteLanguage) => {
+  const say = sayIn(lang);
+  return [
+    say(branch, 'addressLine1'),
+    say(branch, 'addressLine2'),
+    `${say(branch, 'city')} ${branch.postalCode}`,
+  ]
+    .filter(Boolean)
+    .join(', ');
+};
+
+function FactList({ facts }: { facts: Facts }) {
+  const known = facts.filter(([, value]) => value);
+  return known.length ? (
+    <dl className="facts">
+      {known.map(([name, value], index) => (
+        <Fragment key={index}>
+          <dt>{name}</dt>
+          <dd>{value}</dd>
+        </Fragment>
+      ))}
+    </dl>
+  ) : null;
+}
+
+/** A range such as 9:00 AM–1:00 PM never breaks across lines. */
+const Slots = ({ hours }: { hours: string }) => (
+  <span className="slots">
+    {hours.split(', ').map((slot, index) => (
+      <Fragment key={slot}>
+        {index > 0 && ' '}
+        <span>{slot}</span>
+      </Fragment>
+    ))}
+  </span>
+);
+
+const hoursFacts = (
+  weeklyHours: WeeklyHours,
+  lang: SiteLanguage,
+  onlyOpen?: boolean,
+): Facts =>
+  hoursSummary(weeklyHours, lang)
+    .filter(({ hours }) => !onlyOpen || hours !== slotsLabel([], lang))
+    .map(({ days, hours }) => [days, <Slots key={days} hours={hours} />]);
+
+/** Photos come from the storage domain, which next/image does not list. */
+function Photo({
+  photo,
+  site,
+  lang,
+  lazy,
+}: {
+  photo: SitePhoto;
+  site: LiveSite;
+  lang: SiteLanguage;
+  lazy?: boolean;
+}) {
+  const url = site.photos[photo.id];
+  return url ? (
+    // eslint-disable-next-line @next/next/no-img-element
+    <img
+      className="photo"
+      src={url}
+      alt={textIn(photo.description, lang)}
+      loading={lazy ? 'lazy' : undefined}
+    />
+  ) : null;
+}
+
+export function SiteButtons({
+  site,
+  lang,
+  booking,
+  show,
+}: SiteProps & { show: ('queue' | 'call' | 'directions')[] }) {
+  const only = site.branches.length === 1 ? site.branches[0] : undefined;
+  const phone = only?.phone || site.organization.phone;
+  const contact = sitePages(site).find(({ id }) => id === 'contact');
+  // With several branches the visitor picks one on the Contact page.
+  const directions =
+    only?.mapsUrl ??
+    (!only && contact ? siteHref(lang, contact.slug) : undefined);
+  const buttons = [
+    show.includes('queue') && booking && site.bookingAvailable && (
+      <a key="queue" className="button main" href={booking}>
+        {clinicWords[lang].book}
+      </a>
+    ),
+    show.includes('call') && phone && (
+      <a key="call" className="button" href={telephone(phone)}>
+        {siteWords[lang].call} {phone}
+      </a>
+    ),
+    show.includes('directions') && directions && (
+      <a key="directions" className="button" href={directions}>
+        {clinicWords[lang].directions}
+      </a>
+    ),
+  ].filter(Boolean);
+  return buttons.length ? <p className="buttons">{buttons}</p> : null;
+}
+
+/** The clinic's name board: usual hours today and the doctors who sit today. */
+function TodayBoard({ site, lang }: SiteProps) {
+  const say = sayIn(lang);
+  const { timezone } = site.organization;
+  const now = new Date();
+  const weekday = (locale: string, length: 'long' | 'short') =>
+    new Intl.DateTimeFormat(locale, {
+      weekday: length,
+      timeZone: timezone,
+    }).format(now);
+  const day = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'].indexOf(
+    weekday('en-US', 'short'),
+  );
+  const boards = site.branches
+    .map((branch) => ({
+      branch,
+      doctors: site.doctors.flatMap((doctor) => {
+        const slots = doctor.hours.find((at) => at.branch === branch.slug)
+          ?.weeklyHours[day];
+        return slots?.length ? [{ doctor, slots }] : [];
+      }),
+    }))
+    .filter(({ branch, doctors }) => branch.weeklyHours || doctors.length);
+  if (!boards.length) return null;
+  return (
+    <aside className="board" aria-labelledby="today">
+      <h2 id="today">{siteWords[lang].today(weekday(`${lang}-IN`, 'long'))}</h2>
+      {boards.map(({ branch, doctors }) => (
+        <div key={branch.slug} className="board-branch">
+          {site.branches.length > 1 && <h3>{say(branch, 'name')}</h3>}
+          {branch.weeklyHours && (
+            <p className="board-hours">
+              <Slots hours={slotsLabel(branch.weeklyHours[day] ?? [], lang)} />
+            </p>
+          )}
+          <FactList
+            facts={doctors.map(({ doctor, slots }) => [
+              say(doctor, 'displayName'),
+              <Slots key={doctor.id} hours={slotsLabel(slots, lang)} />,
+            ])}
+          />
+        </div>
+      ))}
+    </aside>
+  );
+}
+
+export function DoctorHours({
+  doctor,
+  site,
+  lang,
+}: SiteProps & { doctor: PublicSiteDoctor }) {
+  const say = sayIn(lang);
+  const rows = site.branches.flatMap((branch) => {
+    const at = doctor.hours.find((hours) => hours.branch === branch.slug);
+    // The days listed are when the doctor sits, so days off are left out.
+    const facts = at ? hoursFacts(at.weeklyHours, lang, true) : [];
+    return facts.length ? [{ branch, facts }] : [];
+  });
+  return rows.map(({ branch, facts }) => (
+    <div key={branch.slug} className="hours">
+      {site.branches.length > 1 && (
+        <p className="hours-branch">{say(branch, 'name')}</p>
+      )}
+      <FactList facts={facts} />
+    </div>
+  ));
+}
+
+export function DoctorFacts({
+  doctor,
+  lang,
+}: {
+  doctor: PublicSiteDoctor;
+  lang: SiteLanguage;
+}) {
+  const say = sayIn(lang);
+  return (
+    <FactList
+      facts={[
+        [siteWords[lang].speciality, say(doctor, 'specialization')],
+        [siteWords[lang].qualifications, say(doctor, 'qualifications')],
+        [
+          clinicWords[lang].number,
+          doctor.registrationNumber &&
+            [doctor.registrationCouncil, doctor.registrationNumber]
+              .filter(Boolean)
+              .join(' '),
+        ],
+      ]}
+    />
+  );
+}
+
+export function DoctorPhoto({ doctor }: { doctor: PublicSiteDoctor }) {
+  return doctor.photoUrl ? (
+    // The name is next to the photo, so screen readers skip it.
+    // eslint-disable-next-line @next/next/no-img-element
+    <img className="face" src={doctor.photoUrl} alt="" width={96} height={96} />
+  ) : null;
+}
+
+export function Services({
+  site,
+  lang,
+  doctor,
+  item: Item,
+}: SiteProps & { doctor?: PublicSiteDoctor; item: 'h2' | 'h3' }) {
+  const say = sayIn(lang);
+  const several = site.branches.length > 1;
+  const branches = new Map(site.branches.map((item) => [item.slug, item]));
+  const doctors = new Map(site.doctors.map((item) => [item.id, item]));
+  type Offer = PublicSiteService['offers'][number];
+  // On a doctor's own page the fee shown is that doctor's.
+  const fee = (offer: Offer) =>
+    feeText(
+      offer.doctors.find(({ id }) => id === doctor?.id)?.feePaise ??
+        offer.feePaise,
+      lang,
+    );
+  const services = site.services
+    .map((service) => ({
+      ...service,
+      offers: service.offers.filter(
+        (offer) => !doctor || offer.doctors.some(({ id }) => id === doctor.id),
+      ),
+    }))
+    .filter(({ offers }) => offers.length);
+  return (
+    <ul className="services">
+      {services.map((service) => (
+        <li key={service.id}>
+          <div className="service-name">
+            <Item>{say(service, 'name')}</Item>
+            {!several && service.offers[0] && (
+              <p className="fee">{fee(service.offers[0])}</p>
+            )}
+          </div>
+          {service.description && <p>{say(service, 'description')}</p>}
+          {service.offers.map((offer) => {
+            const branch = branches.get(offer.branch);
+            const others = doctor
+              ? []
+              : offer.doctors.flatMap(({ id, feePaise }) => {
+                  const other = doctors.get(id);
+                  return other && feePaise !== null
+                    ? [{ other, feePaise }]
+                    : [];
+                });
+            return (
+              <div key={offer.branch} className="offer">
+                <FactList
+                  facts={[
+                    ...(several && branch
+                      ? ([[say(branch, 'name'), fee(offer)]] as Facts)
+                      : []),
+                    ...others.map(({ other, feePaise }): Facts[number] => [
+                      [
+                        several && branch && say(branch, 'name'),
+                        say(other, 'displayName'),
+                      ]
+                        .filter(Boolean)
+                        .join(', '),
+                      feeText(feePaise, lang),
+                    ]),
+                  ]}
+                />
+                {offer.feeNote && (
+                  <p className="note">{say(offer, 'feeNote')}</p>
+                )}
+              </div>
+            );
+          })}
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+export function Contacts({
+  site,
+  lang,
+  item: Item,
+}: Omit<SiteProps<PublicSite>, 'booking'> & { item: 'h2' | 'h3' }) {
+  const say = sayIn(lang);
+  const t = clinicWords[lang];
+  const { phone } = site.organization;
+  return (
+    <div className="branches">
+      {!site.branches.length && phone && (
+        <p>
+          <a href={telephone(phone)}>{phone}</a>
+        </p>
+      )}
+      {site.branches.map((branch) => (
+        <div key={branch.slug} className="branch">
+          {site.branches.length > 1 && <Item>{say(branch, 'name')}</Item>}
+          <address>
+            <p>{addressText(branch, lang)}</p>
+            {(branch.phone || phone) && (
+              <p>
+                <a href={telephone(branch.phone || phone)}>
+                  {branch.phone || phone}
+                </a>
+              </p>
+            )}
+          </address>
+          {branch.mapsUrl && (
+            <p className="buttons">
+              <a className="button" href={branch.mapsUrl}>
+                {t.directions}
+              </a>
+            </p>
+          )}
+          {site.state === 'LIVE' && branch.registrationNumber && (
+            <FactList
+              facts={[
+                [t.number, branch.registrationNumber],
+                [t.authority, branch.registrationAuthority],
+                [
+                  t.validUntil,
+                  branch.registrationValidUntil &&
+                    dayText(branch.registrationValidUntil, lang),
+                ],
+              ]}
+            />
+          )}
+        </div>
+      ))}
+    </div>
+  );
+}
+
+export function Paragraphs({ text }: { text: string }) {
+  return text
+    .split(/\n{2,}/)
+    .filter(Boolean)
+    .map((paragraph, index) => (
+      <p key={index} className="prose">
+        {paragraph}
+      </p>
+    ));
+}
+
+export function Section({
+  section,
+  title,
+  first,
+  ...props
+}: SiteProps & {
+  section: SiteSection;
+  /** The intro that names the home page. */
+  title: boolean;
+  /** The first section under a page title, which already names it. */
+  first: boolean;
+}) {
+  const { site, lang } = props;
+  const say = sayIn(lang);
+  const t = siteWords[lang];
+  const written = textIn(section.heading, lang);
+
+  if (section.type === 'intro') {
+    const Title = title ? 'h1' : 'h2';
+    const text = textIn(section.text, lang);
+    const name = say(site.organization, 'name');
+    return (
+      <section className="intro">
+        <div className="intro-inner">
+          <div className="intro-copy">
+            {/* The header need not repeat a name this large (see site.css). */}
+            <Title data-name={!written || written === name || undefined}>
+              {written || name}
+            </Title>
+            {text && <p className="lead">{text}</p>}
+            <SiteButtons {...props} show={section.buttons} />
+          </div>
+          {title && <TodayBoard {...props} />}
+          {section.photo && (
+            <Photo photo={section.photo} site={site} lang={lang} />
+          )}
+        </div>
+      </section>
+    );
+  }
+
+  const usual = {
+    text: '',
+    list: '',
+    doctors: clinicWords[lang].doctors,
+    services: clinicWords[lang].services,
+    timings: t.timings,
+    contact: t.contact,
+    photos: t.photos,
+    questions: t.questions,
+  }[section.type];
+  const heading = written || (first ? '' : usual);
+  const Item = heading ? 'h3' : 'h2';
+  const doctorsPage = sitePages(site).some(({ id }) => id === 'doctors');
+
+  return (
+    <section
+      className={`section section-${section.type}${heading ? '' : ' untitled'}`}
+    >
+      {heading && <h2>{heading}</h2>}
+      <div className="section-body">
+        {section.type === 'text' && (
+          <>
+            {section.photo && (
+              <Photo photo={section.photo} site={site} lang={lang} lazy />
+            )}
+            <Paragraphs text={textIn(section.text, lang)} />
+          </>
+        )}
+        {section.type === 'list' && (
+          <ul className="points">
+            {section.items
+              .map((item) => textIn(item, lang))
+              .filter(Boolean)
+              .map((item) => (
+                <li key={item}>{item}</li>
+              ))}
+          </ul>
+        )}
+        {section.type === 'doctors' && (
+          <ul className="doctors">
+            {site.doctors.map((doctor) => (
+              <li key={doctor.id}>
+                <DoctorPhoto doctor={doctor} />
+                <div className="doctor">
+                  <Item>
+                    {doctorsPage ? (
+                      <a href={siteHref(lang, `doctors/${doctor.slug}`)}>
+                        {say(doctor, 'displayName')}
+                      </a>
+                    ) : (
+                      say(doctor, 'displayName')
+                    )}
+                  </Item>
+                  <DoctorFacts doctor={doctor} lang={lang} />
+                  <DoctorHours {...props} doctor={doctor} />
+                </div>
+              </li>
+            ))}
+          </ul>
+        )}
+        {section.type === 'services' && <Services {...props} item={Item} />}
+        {section.type === 'timings' && (
+          <div className="branches">
+            {site.branches.map(
+              (branch) =>
+                branch.weeklyHours && (
+                  <div key={branch.slug} className="branch">
+                    {site.branches.length > 1 && (
+                      <Item>{say(branch, 'name')}</Item>
+                    )}
+                    <FactList facts={hoursFacts(branch.weeklyHours, lang)} />
+                  </div>
+                ),
+            )}
+          </div>
+        )}
+        {section.type === 'contact' && (
+          <Contacts site={site} lang={lang} item={Item} />
+        )}
+        {section.type === 'photos' && (
+          <ul className="photos">
+            {section.photos.map(
+              (photo) =>
+                site.photos[photo.id] && (
+                  <li key={photo.id}>
+                    <Photo photo={photo} site={site} lang={lang} lazy />
+                  </li>
+                ),
+            )}
+          </ul>
+        )}
+        {section.type === 'questions' &&
+          section.items.map(({ question, answer }, index) => (
+            <details key={index} className="question">
+              <summary>{textIn(question, lang)}</summary>
+              <Paragraphs text={textIn(answer, lang)} />
+            </details>
+          ))}
+      </div>
+    </section>
+  );
+}

@@ -8,6 +8,7 @@
       "persistent": true,
       "passThroughEnv": [
         "API_PORT",
+        "APP_WEB_URL",
         "AUTH_COOKIE_DOMAIN",
         "AUTH_COOKIE_SAME_SITE",
         "CORS_ORIGINS",
@@ -21,6 +22,8 @@
         "QMS_WEB_E2E",
         "REDIS_URL",
         "REFRESH_SESSION_TTL_SECONDS",
+        "SITES_DOMAIN",
+        "SITES_INDEXED",
         "SWAGGER_ENABLED"
       ]
     },
