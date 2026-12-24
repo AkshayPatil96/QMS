@@ -11,6 +11,7 @@ import {
   sitePhotoIds,
   visibleSite,
 } from '../dist/modules/websites/site-content.js';
+import { PublicSitesController } from '../dist/modules/websites/public-sites.controller.js';
 
 const photoId = '7b1c1c86-53b8-4a7e-9d0c-0f6a3c1d2e4f';
 const site = (change = () => {}) => {
@@ -191,4 +192,42 @@ test('doctors with the same name get different pages', () => {
     [...doctorSlugs(doctors).values()],
     ['dr-asha-rao', 'dr-asha-rao-2', 'doctor'],
   );
+});
+
+test('a site over its limit stays online and is read every few seconds', async (t) => {
+  t.mock.timers.enable({ apis: ['setTimeout'] });
+  const reads = [];
+  const controller = new PublicSitesController(
+    {
+      site: async (host) => {
+        reads.push(host);
+        if (host.startsWith('gone')) throw new Error('unavailable');
+        return { host, read: reads.length };
+      },
+    },
+    { allows: async (_bucket, host) => host.startsWith('quiet') },
+  );
+  const open = (host) => controller.site(host);
+
+  await open('quiet.example.in');
+  await open('quiet.example.in');
+  assert.equal(reads.length, 2, 'a normal site is always read live');
+
+  const visits = await Promise.all([
+    open('Busy.example.in'),
+    open('busy.example.in'),
+    open('other.example.in'),
+  ]);
+  assert.deepEqual(
+    visits.map(({ host }) => host),
+    ['busy.example.in', 'busy.example.in', 'other.example.in'],
+  );
+  assert.equal(reads.length, 4);
+
+  t.mock.timers.tick(5000);
+  const { read } = await open('busy.example.in');
+  assert.equal(read, 5, 'the copy is replaced');
+
+  await assert.rejects(open('gone.example.in'), /unavailable/);
+  await assert.rejects(open('gone.example.in'), /unavailable/);
 });

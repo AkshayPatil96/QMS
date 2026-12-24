@@ -31,7 +31,7 @@ An unknown or inactive organization or branch returns `404`. The page at `/c/<sl
 
 ## Clinic website
 
-`GET /api/v1/public/sites/:host` takes the host a visitor opened, such as `city-care.example.in`, and needs no sign-in. Our web server makes this request for every visitor, so the limit is 600 requests a minute per host instead of per IP address.
+`GET /api/v1/public/sites/:host` takes the host a visitor opened, such as `city-care.example.in`, and needs no sign-in. Our web server makes this request for every visitor, so requests are counted per host instead of per IP address. Above 600 a minute, the site is not refused, because that would let one person take a clinic's site down. It is served from a copy that is at most five seconds old.
 
 | Response | When                                                                                              | Contents                                                                           |
 | -------- | ------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------- |

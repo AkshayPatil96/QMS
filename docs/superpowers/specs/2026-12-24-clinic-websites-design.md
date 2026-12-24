@@ -295,7 +295,9 @@ Clinic routes need `organization:manage`.
 - Publishing calls the existing `requireFeature(tx, organizationId, ['WEBSITE'])`.
 - Photo ids in a draft must be `READY` `SITE_PHOTO` files of the same clinic.
 - Visitors reach the API through our web server and share its IP address, so the
-  public route is limited per clinic address instead of per visitor.
+  public route counts requests per clinic address instead of per visitor. A busy site
+  is served from a copy a few seconds old and never refused, so nobody can take a
+  clinic's site down by opening it many times.
 - Creating, publishing, taking offline, address and domain changes go to the audit
   log. Publishing over a warning records which warnings.
 
