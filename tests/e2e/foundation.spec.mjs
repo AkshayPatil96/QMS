@@ -97,6 +97,14 @@ test('platform onboarding through provider assignment', async ({
     await expect(
       owner.getByRole('heading', { name: `Welcome to QMS, ${name}` }),
     ).toBeVisible();
+    const memberships = await owner.request.get(
+      'http://127.0.0.1:4300/api/v1/auth/memberships',
+    );
+    expect((await memberships.json())[0].plan).toEqual({
+      state: 'ACTIVE',
+      features: ['TOKENS'],
+      pausesOn: null,
+    });
     await expect(owner.getByText(name, { exact: true }).last()).toBeVisible();
     const navigation = owner.getByRole('navigation', {
       name: 'Organization navigation',

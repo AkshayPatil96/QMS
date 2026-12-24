@@ -56,6 +56,7 @@ test('platform onboarding is transactional and supports one-time owner setup and
         prisma.membership.deleteMany({ where: { organizationId } }),
         prisma.branch.deleteMany({ where: { organizationId } }),
         prisma.businessSettings.deleteMany({ where: { organizationId } }),
+        prisma.subscription.deleteMany({ where: { organizationId } }),
         prisma.organization.deleteMany({ where: { id: organizationId } }),
         prisma.user.deleteMany({ where: { id: userId } }),
       ]);
@@ -121,7 +122,38 @@ test('platform onboarding is transactional and supports one-time owner setup and
     (await provision({ ...input, owner: { email: userEmails[1] } })).status,
     400,
   );
-  const createdResponse = await provision(input);
+  const feature = (key, extra) => ({ feature: key, pricePaise: 0, ...extra });
+  for (const subscription of [
+    null,
+    {},
+    { features: [{ feature: 'TOKENS' }] },
+    { features: [feature('TOKENS', { pricePaise: -1 })] },
+    { features: [feature('TOKENS', { endsOn: '2027-02-30' })] },
+    { features: [feature('TOKENS'), feature('TOKENS')] },
+    { features: [feature('WHATSAPP')] },
+    { features: [feature('WEBSITE')] },
+    { features: [], graceDays: 91 },
+    { features: [], includedBranches: 0 },
+  ])
+    assert.equal(
+      (await provision({ ...input, subscription })).status,
+      400,
+      JSON.stringify(subscription),
+    );
+  const createdResponse = await provision({
+    ...input,
+    subscription: {
+      features: [
+        feature('TOKENS', { pricePaise: 99900, endsOn: '2099-01-31' }),
+      ],
+      basePricePaise: 49900,
+      includedBranches: 2,
+      extraBranchPricePaise: 20000,
+      activeUntil: '2099-12-31',
+      graceDays: 15,
+      note: 'Two branches for the price of one',
+    },
+  });
   assert.equal(createdResponse.status, 201);
   assert.equal(createdResponse.headers.get('Cache-Control'), 'no-store');
   const created = await createdResponse.json();
@@ -132,6 +164,32 @@ test('platform onboarding is transactional and supports one-time owner setup and
   assert.equal(created.settings.organizationId, organizationId);
   assert.equal(created.settings.customerLabel, 'Customer');
   assert.equal(created.owner.email, userEmails[1]);
+  const subscriptionOf = (id) =>
+    prisma.subscription.findUniqueOrThrow({
+      where: { organizationId: id },
+      include: { features: true },
+    });
+  const plan = await subscriptionOf(organizationId);
+  assert.equal(plan.basePricePaise, 49900);
+  assert.equal(plan.includedBranches, 2);
+  assert.equal(plan.extraBranchPricePaise, 20000);
+  assert.equal(plan.graceDays, 15);
+  assert.equal(plan.activeUntil.toISOString().slice(0, 10), '2099-12-31');
+  assert.deepEqual(
+    plan.features.map(({ feature, pricePaise, endsOn }) => [
+      feature,
+      pricePaise,
+      endsOn.toISOString().slice(0, 10),
+    ]),
+    [['TOKENS', 99900, '2099-01-31']],
+  );
+  const { metadata } = await prisma.auditLog.findFirstOrThrow({
+    where: { organizationId, action: 'organization.created' },
+  });
+  assert.equal(metadata.subscription.graceDays, 15);
+  assert.equal(Object.hasOwn(metadata.subscription, 'note'), false);
+  assert.equal(metadata.subscription.features[0].pricePaise, 99900);
+  assert.match(metadata.subscription.activeUntil, /^2099-12-31/);
   assert.equal(created.owner.setupRequired, true);
   assert.equal(Object.hasOwn(created.owner, 'passwordHash'), false);
   assert.equal((await signIn(userEmails[1], password)).status, 401);
@@ -206,6 +264,9 @@ test('platform onboarding is transactional and supports one-time owner setup and
   const second = await secondResponse.json();
   assert.equal(second.owner.userId, ownerId);
   assert.equal(second.ownerSetup, null);
+  const basePlan = await subscriptionOf(second.organization.id);
+  assert.deepEqual(basePlan.features, [], 'base product only');
+  assert.deepEqual([basePlan.activeUntil, basePlan.graceDays], [null, 7]);
   assert.deepEqual(
     await prisma.user.findUniqueOrThrow({
       where: { id: ownerId },
@@ -248,6 +309,18 @@ test('platform onboarding is transactional and supports one-time owner setup and
   );
   const memberships = async () =>
     await (await send('auth/memberships', { cookie: ownerCookie })).json();
+  const plans = new Map(
+    (await memberships()).map(({ organization, plan }) => [
+      organization.id,
+      plan,
+    ]),
+  );
+  assert.deepEqual(plans.get(organizationId), {
+    state: 'ACTIVE',
+    features: ['TOKENS'],
+    pausesOn: '2100-01-16',
+  });
+  assert.deepEqual(plans.get(second.organization.id).features, []);
   const activeMemberships = async () =>
     (await memberships())
       .filter(({ organization }) => organization.status === 'ACTIVE')

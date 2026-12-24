@@ -25,6 +25,7 @@ import {
   type DatabaseClient,
   PRISMA,
 } from '../../infrastructure/infrastructure.module.js';
+import { requireFeature } from '../subscriptions/plan.js';
 import {
   addDays,
   closedToday,
@@ -249,6 +250,7 @@ export class QueuesService {
     const data = { ...input, ...scheduleInput(input), organizationId };
     try {
       return await this.prisma.$transaction(async (tx) => {
+        await requireFeature(tx, organizationId, ['TOKENS', 'APPOINTMENTS']);
         await requireActiveOffering(tx, data);
         const queue = await tx.queue.create({ data });
         await requireUniquePrefix(tx, queue);
@@ -360,6 +362,7 @@ export class QueuesService {
         requireBranch(scope, queue.branchId, 'Queue not found');
         if (queue.status !== 'ACTIVE')
           throw new ConflictException('Queue is inactive');
+        await requireFeature(tx, organizationId, ['TOKENS', 'APPOINTMENTS']);
         const { timezone } = await requireActiveOffering(tx, queue);
         const openedAt = new Date();
         const serviceDate = serviceDateAt(openedAt, timezone);

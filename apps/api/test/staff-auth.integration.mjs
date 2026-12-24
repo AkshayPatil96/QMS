@@ -295,6 +295,7 @@ test('staff sessions rotate and revoke, browser mutations require a trusted orig
         status: 'ACTIVE',
       },
       allBranches: true,
+      plan: { state: 'ACTIVE', features: [], pausesOn: null },
     },
   ]);
   await prisma.organization.update({

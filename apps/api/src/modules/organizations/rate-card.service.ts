@@ -5,6 +5,8 @@ import {
   PRISMA,
 } from '../../infrastructure/infrastructure.module.js';
 import { STORAGE, Storage } from '../../infrastructure/storage.js';
+import { publicQueues } from '../queues/queue-session.js';
+import { canStart, planAt, planSource } from '../subscriptions/plan.js';
 
 type Texts = Record<string, Record<string, string>>;
 
@@ -41,12 +43,20 @@ export class RateCardService {
           orderBy: [{ name: 'asc' }, { id: 'asc' }],
           select: { slug: true, name: true, translations: true },
         },
+        ...planSource,
       },
     });
     const picked = branchSlug ?? organization?.branches[0]?.slug;
     if (!organization || !picked)
       throw new NotFoundException('Rate card is unavailable');
-    const { id: organizationId, branches, updatedAt, ...brand } = organization;
+    const {
+      id: organizationId,
+      branches,
+      updatedAt,
+      timezone,
+      subscription,
+      ...brand
+    } = organization;
     const branch = await this.prisma.branch.findFirst({
       where: { organizationId, slug: picked, ...active },
       select: {
@@ -106,6 +116,13 @@ export class RateCardService {
       },
     });
     if (!branch) throw new NotFoundException('Rate card is unavailable');
+    // The booking page covers every branch, so any bookable queue counts.
+    const bookingAvailable =
+      canStart(planAt({ timezone, subscription }), 'TOKENS') &&
+      !!(await this.prisma.queue.findFirst({
+        where: { organizationId, ...publicQueues },
+        select: { id: true },
+      }));
     const {
       branchServices,
       registrationValidUntil,
@@ -154,6 +171,7 @@ export class RateCardService {
           registrationValidUntil?.toISOString().slice(0, 10) ?? null,
       },
       branches,
+      bookingAvailable,
       providers: [...providers.values()].sort((a, b) =>
         a.displayName.localeCompare(b.displayName),
       ),

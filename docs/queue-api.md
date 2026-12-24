@@ -21,6 +21,10 @@ The queue list includes the branch and service names, offering status, and any a
 
 Only one open or paused session can exist per queue. An attempt to open a second session, change a closed session, or close one with unresolved tokens returns `409`. Staff can resolve active sessions after the queue is deactivated.
 
+### Plan checks
+
+Creating a queue and opening a session need Tokens or Appointments in the organization's plan. Issuing a token needs Tokens. When the plan is paused or the feature is off, these return `409` and the scheduler opens no sessions. Everything else keeps working: calling, completing and closing a session that is already open, history, analytics, tracking pages and the TV display. A retry with the issuance key of a token given earlier still returns that token. [Subscriptions spec](superpowers/specs/2026-12-24-subscriptions-design.md)
+
 ## Walk-ins and token history
 
 | Method and path                                           | Request and result                                                                                                                                                                    |

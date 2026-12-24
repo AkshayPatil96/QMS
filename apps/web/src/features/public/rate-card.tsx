@@ -300,12 +300,14 @@ export function RateCardView({
               </small>
             </p>
             <div className="rate-tools no-print">
-              <Link
-                className="btn btn-primary"
-                href={`/c/${encodeURIComponent(slug)}?branch=${encodeURIComponent(data.branch.slug)}`}
-              >
-                {t.book}
-              </Link>
+              {data.bookingAvailable && (
+                <Link
+                  className="btn btn-primary"
+                  href={`/c/${encodeURIComponent(slug)}?branch=${encodeURIComponent(data.branch.slug)}`}
+                >
+                  {t.book}
+                </Link>
+              )}
               <button
                 className="btn"
                 type="button"

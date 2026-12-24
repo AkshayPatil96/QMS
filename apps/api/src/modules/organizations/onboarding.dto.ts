@@ -27,6 +27,7 @@ import {
   Translations,
 } from '../../common/dto.js';
 import { CreateBranchDto } from '../branches/branch.dto.js';
+import { SubscriptionDto } from '../subscriptions/subscription.dto.js';
 
 class OwnerDto {
   @ApiProperty({ format: 'email' })
@@ -162,6 +163,16 @@ export class CreateOrganizationDto extends OrganizationProfileDto {
   @ValidateNested()
   @Type(() => UpdateBusinessSettingsDto)
   settings?: UpdateBusinessSettingsDto;
+
+  @ApiPropertyOptional({
+    type: () => SubscriptionDto,
+    description: 'Without it the organization gets the base product only',
+  })
+  @ifProvided()
+  @IsObject()
+  @ValidateNested()
+  @Type(() => SubscriptionDto)
+  subscription?: SubscriptionDto;
 }
 
 export class UpdateOrganizationDto extends PartialType(OrganizationProfileDto, {

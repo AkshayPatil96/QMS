@@ -41,6 +41,7 @@ test('public rate card lists active fees, doctors and registration', async (t) =
       phone: '0000000000',
       translations: { mr: { name: 'दर क्लिनिक' } },
       settings: { create: {} },
+      subscription: { create: { features: { create: { feature: 'TOKENS' } } } },
     },
   });
   const organizationId = organization.id;
@@ -56,6 +57,7 @@ test('public rate card lists active fees, doctors and registration', async (t) =
     const where = { organizationId };
     try {
       await prisma.$transaction([
+        prisma.queue.deleteMany({ where }),
         prisma.providerAssignment.deleteMany({ where }),
         prisma.branchService.deleteMany({ where }),
         prisma.serviceProvider.deleteMany({ where }),
@@ -63,6 +65,7 @@ test('public rate card lists active fees, doctors and registration', async (t) =
         prisma.branch.deleteMany({ where }),
         prisma.mediaAsset.deleteMany({ where }),
         prisma.businessSettings.deleteMany({ where }),
+        prisma.subscription.deleteMany({ where }),
         prisma.organization.deleteMany({ where: { id: organizationId } }),
         prisma.user.deleteMany({ where: { id: user.id } }),
       ]);
@@ -240,7 +243,19 @@ test('public rate card lists active fees, doctors and registration', async (t) =
   );
   assert.ok(!Number.isNaN(Date.parse(body.updatedAt)));
 
+  assert.equal(body.bookingAvailable, false, 'no queue takes online bookings');
+  await prisma.queue.create({
+    data: {
+      organizationId,
+      branchId: beta.id,
+      serviceId: consult.id,
+      name: 'Consultation queue',
+      tokenPrefix: 'C',
+      allowPublicBooking: true,
+    },
+  });
   const gamma = await get(organization.slug, '?branch=gamma');
+  assert.equal(gamma.body.bookingAvailable, true, 'any branch can take one');
   assert.equal(gamma.status, 200);
   assert.deepEqual([gamma.body.services, gamma.body.providers], [[], []]);
   assert.equal(gamma.body.branch.registrationValidUntil, null);

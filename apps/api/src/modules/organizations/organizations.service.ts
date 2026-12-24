@@ -13,6 +13,7 @@ import {
   PRISMA,
 } from '../../infrastructure/infrastructure.module.js';
 import { StaffCredentialSetupService } from '../auth/staff-credential-setup.service.js';
+import { checkFeatures } from '../subscriptions/plan.js';
 import type {
   CreateOrganizationDto,
   ListOrganizationsDto,
@@ -32,8 +33,14 @@ export class OrganizationsService {
       owner: ownerInput,
       branch: branchInput,
       settings: settingsInput,
+      subscription: { features = [], ...terms } = {},
       ...organizationInput
     } = input;
+    checkFeatures(features);
+    const subscription = {
+      ...terms,
+      features: features.map((feature) => ({ ...feature })),
+    };
     const ownerSelect = { id: true, status: true, passwordHash: true } as const;
 
     try {
@@ -101,6 +108,13 @@ export class OrganizationsService {
         const settings = await tx.businessSettings.create({
           data: { ...settingsInput, organizationId },
         });
+        await tx.subscription.create({
+          data: {
+            ...subscription,
+            organizationId,
+            features: { create: subscription.features },
+          },
+        });
         const ownerSetup = isNewOwner
           ? await this.setup.issue(tx, owner.id)
           : null;
@@ -111,6 +125,8 @@ export class OrganizationsService {
             action: 'organization.created',
             entityType: 'Organization',
             entityId: organizationId,
+            // The note is free text for operators, so it stays out of the log.
+            metadata: { subscription: { ...subscription, note: undefined } },
           },
         });
 

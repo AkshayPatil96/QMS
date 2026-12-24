@@ -54,6 +54,16 @@ export type Organization = {
   translations: Translations<'name'>;
   createdAt: string;
 };
+/** WHATSAPP is an add-on that needs TOKENS or APPOINTMENTS. */
+export type FeatureKey = 'TOKENS' | 'APPOINTMENTS' | 'WHATSAPP' | 'WEBSITE';
+export type Plan = {
+  /** GRACE still works. PAUSED stops new work; work already started can finish. */
+  state: 'ACTIVE' | 'GRACE' | 'PAUSED';
+  /** What the organization bought and has not ended, also while paused. */
+  features: FeatureKey[];
+  /** First day (YYYY-MM-DD) that late payment pauses the plan; null without an end date. */
+  pausesOn: string | null;
+};
 export type SessionMembership = {
   role: OrganizationRole;
   /** False when the member is limited to some branches. */
@@ -62,6 +72,7 @@ export type SessionMembership = {
     Organization,
     'id' | 'name' | 'slug' | 'businessCategory' | 'status'
   >;
+  plan: Plan;
 };
 export type BusinessSettings = {
   customerLabel: string;
@@ -535,6 +546,8 @@ export type RateCard = {
     registrationValidUntil: string | null;
   };
   branches: Pick<Branch, 'slug' | 'name' | 'translations'>[];
+  /** False when the booking page has no queue to join. */
+  bookingAvailable: boolean;
   providers: Pick<
     Provider,
     | 'id'

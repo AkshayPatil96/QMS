@@ -82,6 +82,17 @@ export function serviceDateAt(time: Date, timeZone: string) {
   return new Date(`${date.year}-${date.month}-${date.day}T00:00:00Z`);
 }
 
+/** Queues the public booking page lists. */
+export const publicQueues = {
+  status: 'ACTIVE',
+  allowPublicBooking: true,
+  branchService: {
+    status: 'ACTIVE',
+    branch: { status: 'ACTIVE' },
+    service: { status: 'ACTIVE' },
+  },
+} satisfies Prisma.QueueWhereInput;
+
 /** Online bookings that count toward a session's quota. */
 export const onlineQuotaTokens = {
   source: 'ONLINE_BOOKING',

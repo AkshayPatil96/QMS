@@ -21,6 +21,7 @@ import {
   type DatabaseClient,
   PRISMA,
 } from '../../infrastructure/infrastructure.module.js';
+import { requireFeature } from '../subscriptions/plan.js';
 import {
   activeTokenStatuses,
   lockSession,
@@ -280,6 +281,12 @@ export class TokensService {
           );
         return prior;
       }
+      await requireFeature(
+        tx,
+        organizationId,
+        ['TOKENS'],
+        booking && 'Public booking is unavailable',
+      );
       if (booking && !allowPublicBooking)
         throw new ConflictException('Public booking is unavailable');
       // Staff can stop online booking while walk-ins continue, and it is off

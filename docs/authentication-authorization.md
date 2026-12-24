@@ -20,14 +20,14 @@ The operator command uses the configured `DATABASE_URL`, hashes the password wit
 
 ## Staff API
 
-| Route                           | Behavior                                                                                                       |
-| ------------------------------- | -------------------------------------------------------------------------------------------------------------- |
-| `POST /api/v1/auth/login`       | Accepts JSON `email` and `password`. On success, responds `204` and sets the session cookies.                  |
-| `POST /api/v1/auth/owner-setup` | Accepts the one-time setup `code` and chosen `password`. Responds `204` when the account is ready for sign-in. |
-| `POST /api/v1/auth/refresh`     | Accepts the refresh cookie and replaces it with a new one. Responds `204` and issues a fresh access cookie.    |
-| `POST /api/v1/auth/logout`      | Revokes the session identified by the access or refresh cookie, clears both cookies, and responds `204`.       |
-| `GET /api/v1/auth/me`           | Returns the authenticated staff user's public profile and platform role.                                       |
-| `GET /api/v1/auth/memberships`  | Returns the user's active organization memberships and roles.                                                  |
+| Route                           | Behavior                                                                                                                        |
+| ------------------------------- | ------------------------------------------------------------------------------------------------------------------------------- |
+| `POST /api/v1/auth/login`       | Accepts JSON `email` and `password`. On success, responds `204` and sets the session cookies.                                   |
+| `POST /api/v1/auth/owner-setup` | Accepts the one-time setup `code` and chosen `password`. Responds `204` when the account is ready for sign-in.                  |
+| `POST /api/v1/auth/refresh`     | Accepts the refresh cookie and replaces it with a new one. Responds `204` and issues a fresh access cookie.                     |
+| `POST /api/v1/auth/logout`      | Revokes the session identified by the access or refresh cookie, clears both cookies, and responds `204`.                        |
+| `GET /api/v1/auth/me`           | Returns the authenticated staff user's public profile and platform role.                                                        |
+| `GET /api/v1/auth/memberships`  | Returns the user's active organization memberships and roles, with each organization's `plan` (state, features and pause date). |
 
 For a local API test, send `Origin: http://localhost:3000` on the auth `POST` routes and keep the cookies returned by login. The origin must exactly match an entry in `CORS_ORIGINS`. The same check applies to other state-changing requests using session cookies. Browser clients send requests with credentials enabled and keep session tokens in HttpOnly cookies. [OWASP CSRF guidance](https://cheatsheetseries.owasp.org/cheatsheets/Cross-Site_Request_Forgery_Prevention_Cheat_Sheet.html)
 
@@ -79,6 +79,23 @@ Sign in as a superadmin and keep its cookies in a separate client session. Send 
 ```
 
 The response contains `organization`, `branch`, `settings`, `owner`, and `ownerSetup`. Creation commits with the first owner membership, branch, default settings, and an audit record. The branch inherits the organization's timezone unless one is supplied. For an existing active owner, provide their email. Their account, password, and other memberships are preserved, and `ownerSetup` is `null`.
+
+Add an optional `subscription` to choose what the organization can use. Without it, the organization gets the base product only and cannot create queues. The platform workspace sends Tokens at no charge.
+
+```json
+{
+  "subscription": {
+    "features": [{ "feature": "TOKENS", "pricePaise": 99900 }],
+    "basePricePaise": 0,
+    "includedBranches": 1,
+    "extraBranchPricePaise": 0,
+    "activeUntil": "2027-01-31",
+    "graceDays": 7
+  }
+}
+```
+
+Only `features` is required. Prices are paise per month. A feature can have an `endsOn` date for a trial. `activeUntil` is the last paid day, and leaving it out means no end date. `TOKENS` is the only feature that can be turned on so far.
 
 In the platform workspace, copy the single-use owner setup link and send it privately to the verified recipient. The link keeps its token in a URL fragment that the setup page clears from the address bar after reading it. The owner chooses a password and returns to sign-in. Automatic email delivery is deferred.
 

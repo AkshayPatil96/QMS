@@ -4,6 +4,7 @@ import { PrismaClient } from './generated/prisma/client';
 export {
   BusinessCategory,
   EstablishmentType,
+  FeatureKey,
   OrganizationRole,
   QueueSessionStatus,
   RecordStatus,

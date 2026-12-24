@@ -187,6 +187,8 @@ function payload(d: Values) {
       timezone: d.timezone || undefined,
       establishmentType: type(d),
     },
+    // Every new clinic starts with free tokens until this form can set a plan.
+    subscription: { features: [{ feature: 'TOKENS', pricePaise: 0 }] },
   };
 }
 
