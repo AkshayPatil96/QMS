@@ -123,6 +123,7 @@ type NavItem = {
 const adminNav: NavItem[] = [
   { label: 'Overview', href: '/admin/dashboard', icon: LayoutDashboard },
   { label: 'Organizations', href: '/admin/organizations', icon: Building2 },
+  { label: 'Subscriptions', href: '/admin/subscriptions', icon: CreditCard },
   { label: 'Platform Users', href: '/admin/users', icon: Users },
   { label: 'Business Categories', href: '/admin/categories', icon: Tags },
   { label: 'Usage', href: '/admin/usage', icon: ChartNoAxesCombined },
@@ -136,7 +137,6 @@ const tenantSoon: [string, LucideIcon][] = [
   ['Appointments', CalendarDays],
   ['Billing', CreditCard],
 ];
-const platformSoon: [string, LucideIcon][] = [['Subscriptions', CreditCard]];
 
 const visible = (previews: string[]) => (item: NavItem) =>
   showPreviews || !previews.includes(item.href.split('/').pop() ?? '');
@@ -452,10 +452,10 @@ function WorkspaceShell({
             {!!count && <span className="nav-count">{count}</span>}
           </Link>
         ))}
-        {(manager || !organization) && (
+        {manager && (
           <>
             <div className="nav-group">Coming later</div>
-            {(organization ? tenantSoon : platformSoon).map(([label, Icon]) => (
+            {tenantSoon.map(([label, Icon]) => (
               <span
                 key={label}
                 className="nav-link nav-link-soon"

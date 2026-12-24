@@ -13,25 +13,22 @@ import {
   UserCheck,
 } from 'lucide-react';
 import Link from 'next/link';
-import {
-  useId,
-  useRef,
-  useState,
-  type FormEvent,
-  type InputHTMLAttributes,
-  type ReactNode,
-  type Ref,
-} from 'react';
+import { useId, useRef, useState, type FormEvent, type ReactNode } from 'react';
+import { Input } from '@/components/input';
 import { ErrorNotice, PageHeading } from '@/components/ui';
 import { api } from '@/lib/api';
 import {
   categoryForEstablishment,
+  count,
   establishmentLabels,
   establishmentTerms,
+  featureLabels,
+  formatFee,
   toSlug,
 } from '@/lib/presentation';
 import { useToast } from '@/providers/query-provider';
 import { SetupLink } from '@/features/auth/setup-link';
+import { newPlan, PlanFields, planPayload } from './plan-form';
 
 type Created = {
   organization: Organization;
@@ -40,59 +37,25 @@ type Created = {
 };
 type Values = Record<string, string>;
 
-const steps = ['Business', 'Owner', 'First branch', 'Settings', 'Review'];
+const steps = [
+  'Business',
+  'Owner',
+  'First branch',
+  'Settings',
+  'Plan',
+  'Review',
+];
+const blank: Values = {
+  ...newPlan,
+  establishmentType: 'CLINIC',
+  ownerMode: 'new',
+  branchName: 'Main Branch',
+  country: 'India',
+};
 const slugPattern = '[a-z0-9]+(-[a-z0-9]+)*';
 // Loose browser check; the API normalizes and validates the digits.
 const phoneInputPattern = '\\+?[0-9 \\(\\)\\.\\-]{7,24}';
 const timezones = ['Asia/Kolkata', 'Asia/Dubai', 'Asia/Singapore', 'UTC'];
-
-function Input({
-  label,
-  name,
-  values,
-  hint,
-  full,
-  addon,
-  ...props
-}: {
-  label: string;
-  name: string;
-  values: Values;
-  hint?: string;
-  full?: boolean;
-  addon?: string;
-  ref?: Ref<HTMLInputElement>;
-} & InputHTMLAttributes<HTMLInputElement>) {
-  const id = useId();
-  const input = (
-    <input
-      className="input"
-      id={id}
-      name={name}
-      defaultValue={values[name] ?? ''}
-      aria-describedby={hint ? `${id}-hint` : undefined}
-      {...props}
-    />
-  );
-  return (
-    <div className={`field ${full ? 'field-full' : ''}`}>
-      <label htmlFor={id}>{label}</label>
-      {addon ? (
-        <div className="input-group">
-          <span className="addon">{addon}</span>
-          {input}
-        </div>
-      ) : (
-        input
-      )}
-      {hint && (
-        <p className="field-hint" id={`${id}-hint`}>
-          {hint}
-        </p>
-      )}
-    </div>
-  );
-}
 
 function Select({
   label,
@@ -187,8 +150,7 @@ function payload(d: Values) {
       timezone: d.timezone || undefined,
       establishmentType: type(d),
     },
-    // Every new clinic starts with free tokens until this form can set a plan.
-    subscription: { features: [{ feature: 'TOKENS', pricePaise: 0 }] },
+    subscription: planPayload(d),
   };
 }
 
@@ -200,12 +162,7 @@ export function CreateOrganization() {
   const [step, setStep] = useState(0);
   // Furthest step reached, so editing an earlier step doesn't lock later ones.
   const [reached, setReached] = useState(0);
-  const [d, setD] = useState<Values>({
-    establishmentType: 'CLINIC',
-    ownerMode: 'new',
-    branchName: 'Main Branch',
-    country: 'India',
-  });
+  const [d, setD] = useState(blank);
   const [problem, setProblem] = useState('');
   const [error, setError] = useState<unknown>();
   const [busy, setBusy] = useState(false);
@@ -262,12 +219,7 @@ export function CreateOrganization() {
         {...created}
         onAgain={() => {
           setCreated(undefined);
-          setD({
-            establishmentType: 'CLINIC',
-            ownerMode: 'new',
-            branchName: 'Main Branch',
-            country: 'India',
-          });
+          setD(blank);
           setStep(0);
           setReached(0);
         }}
@@ -275,6 +227,7 @@ export function CreateOrganization() {
     );
 
   const existing = d.ownerMode === 'existing';
+  const plan = planPayload(d);
   const panes = [
     <div className="form-grid" key="business">
       <Input
@@ -449,6 +402,13 @@ export function CreateOrganization() {
         </Notice>
       </div>
     </div>,
+    <div className="stack" key="plan">
+      <p className="small muted">
+        What this organization pays for. You can change it at any time from its
+        page.
+      </p>
+      <PlanFields values={d} />
+    </div>,
     <div className="grid-2" key="review">
       {(
         [
@@ -505,6 +465,20 @@ export function CreateOrganization() {
                   d.locale ?? 'en-IN'
                 ],
               ],
+            ],
+          ],
+          [
+            'Plan',
+            4,
+            [
+              ...plan.features.map(({ feature, pricePaise, endsOn }) => [
+                featureLabels[feature],
+                formatFee(pricePaise) + (endsOn ? ` until ${endsOn}` : ''),
+              ]),
+              ['Base price', formatFee(plan.basePricePaise)],
+              ['Branches included', d.includedBranches],
+              ['Paid until', d.activeUntil || 'No end date'],
+              ['Grace period', count(plan.graceDays, 'day')],
             ],
           ],
         ] as [string, number, [string, string | undefined][]][]

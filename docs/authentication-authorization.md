@@ -80,7 +80,7 @@ Sign in as a superadmin and keep its cookies in a separate client session. Send 
 
 The response contains `organization`, `branch`, `settings`, `owner`, and `ownerSetup`. Creation commits with the first owner membership, branch, default settings, and an audit record. The branch inherits the organization's timezone unless one is supplied. For an existing active owner, provide their email. Their account, password, and other memberships are preserved, and `ownerSetup` is `null`.
 
-Add an optional `subscription` to choose what the organization can use. Without it, the organization gets the base product only and cannot create queues. The platform workspace sends Tokens at no charge.
+Add an optional `subscription` to choose what the organization can use. Without it, the organization gets the base product only and cannot create queues. The platform workspace sets it in the Plan step, with Tokens on by default.
 
 ```json
 {
@@ -95,7 +95,7 @@ Add an optional `subscription` to choose what the organization can use. Without 
 }
 ```
 
-Only `features` is required. Prices are paise per month. A feature can have an `endsOn` date for a trial. `activeUntil` is the last paid day, and leaving it out means no end date. `TOKENS` is the only feature that can be turned on so far.
+Only `features` is required. Prices are paise per month. A feature can have an `endsOn` date for a trial. `activeUntil` is the last paid day, and leaving it out means no end date. `TOKENS` is the only feature that can be turned on so far. To change the plan later, see [subscriptions and payments](management-api.md#subscriptions-and-payments).
 
 In the platform workspace, copy the single-use owner setup link and send it privately to the verified recipient. The link keeps its token in a URL fragment that the setup page clears from the address bar after reading it. The owner chooses a password and returns to sign-in. Automatic email delivery is deferred.
 

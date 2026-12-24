@@ -1,7 +1,9 @@
 import type {
   BusinessCategory,
   EstablishmentType,
+  FeatureKey,
   OrganizationRole,
+  PaymentMethod,
 } from '@qms/types';
 
 export const establishmentLabels: Record<EstablishmentType, string> = {
@@ -47,6 +49,18 @@ export const categoryLabels: Record<BusinessCategory, string> = {
   AUTOMOTIVE: 'Automotive',
   RESTAURANT: 'Restaurant',
   RETAIL: 'Retail',
+  OTHER: 'Other',
+};
+export const featureLabels: Record<FeatureKey, string> = {
+  TOKENS: 'Tokens',
+  APPOINTMENTS: 'Appointments',
+  WHATSAPP: 'WhatsApp',
+  WEBSITE: 'Website',
+};
+export const paymentMethodLabels: Record<PaymentMethod, string> = {
+  UPI: 'UPI',
+  BANK: 'Bank transfer',
+  CASH: 'Cash',
   OTHER: 'Other',
 };
 export const roleLabels: Record<OrganizationRole, string> = {
@@ -109,6 +123,16 @@ export function dateLabel(value: string) {
     day: 'numeric',
     month: 'short',
     year: 'numeric',
+  });
+}
+
+/** A calendar day (YYYY-MM-DD), the same in every timezone. */
+export function calendarDateLabel(value: string) {
+  return new Date(value).toLocaleDateString(undefined, {
+    day: 'numeric',
+    month: 'short',
+    year: 'numeric',
+    timeZone: 'UTC',
   });
 }
 
