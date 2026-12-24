@@ -92,6 +92,8 @@ export type OrganizationSubscription = {
   /** The month a new payment would normally cover. */
   nextPeriod: { from: string; until: string };
 };
+/** What owners and admins see of their own plan. */
+export type ClinicSubscription = Omit<OrganizationSubscription, 'note'>;
 export type PaymentMethod = 'UPI' | 'BANK' | 'CASH' | 'OTHER';
 export type SubscriptionPayment = {
   id: string;

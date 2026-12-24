@@ -1,13 +1,8 @@
 'use client';
 
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import type {
-  OrganizationSubscription,
-  Plan,
-  SubscriptionPayment,
-} from '@qms/types';
+import type { OrganizationSubscription, SubscriptionPayment } from '@qms/types';
 import { paiseToRupees, rupeesToPaise } from '@qms/validation';
-import { Check, CircleAlert, CirclePause } from 'lucide-react';
 import Link from 'next/link';
 import { useState, type FormEvent } from 'react';
 import { z } from 'zod';
@@ -35,38 +30,8 @@ import {
   paymentMethodLabels,
 } from '@/lib/presentation';
 import { useToast } from '@/providers/query-provider';
+import { PaidUntil, PlanBadge, PlanDetails } from './plan-details';
 import { PlanFields, planPayload, planValues } from './plan-form';
-
-const stateBadges = {
-  ACTIVE: ['badge-success', Check, 'Active'],
-  GRACE: ['badge-warning', CircleAlert, 'Payment due'],
-  PAUSED: ['badge-danger', CirclePause, 'Paused'],
-} as const;
-
-function PlanBadge({ state }: { state: Plan['state'] }) {
-  const [tone, Icon, label] = stateBadges[state];
-  return (
-    <span className={`badge ${tone}`}>
-      <Icon aria-hidden="true" />
-      {label}
-    </span>
-  );
-}
-
-function PaidUntil({ plan }: { plan: OrganizationSubscription }) {
-  if (!plan.activeUntil) return <>No end date</>;
-  return (
-    <>
-      {calendarDateLabel(plan.activeUntil)}
-      {plan.plan.pausesOn && plan.plan.state !== 'ACTIVE' && !plan.pausedAt && (
-        <small className="muted">
-          {plan.plan.state === 'GRACE' ? ' Pauses on ' : ' Paused since '}
-          {calendarDateLabel(plan.plan.pausesOn)}
-        </small>
-      )}
-    </>
-  );
-}
 
 const columns: Column<OrganizationSubscription>[] = [
   {
@@ -258,58 +223,12 @@ export function OrganizationSubscriptionPanel({
       <ErrorState error={query.error} retry={() => void query.refetch()} />
     );
   const plan = query.data;
-  const extraBranches = Math.max(
-    0,
-    plan.activeBranches - plan.includedBranches,
-  );
 
   return (
     <>
       <Card title="Subscription" action={<PlanBadge state={plan.plan.state} />}>
         <div className="stack">
-          <dl className="details detail-grid">
-            <div>
-              <dt>Monthly total</dt>
-              <dd>{formatFee(plan.monthlyTotalPaise)}</dd>
-            </div>
-            <div>
-              <dt>Paid until</dt>
-              <dd>
-                <PaidUntil plan={plan} />
-              </dd>
-            </div>
-            <div>
-              <dt>Features</dt>
-              <dd>
-                {plan.features.length ? (
-                  <ul>
-                    {plan.features.map(({ feature, pricePaise, endsOn }) => (
-                      <li key={feature}>
-                        {featureLabels[feature]}: {formatFee(pricePaise)}
-                        {endsOn &&
-                          (plan.plan.features.includes(feature)
-                            ? `, trial until ${calendarDateLabel(endsOn)}`
-                            : `, ended ${calendarDateLabel(endsOn)}`)}
-                      </li>
-                    ))}
-                  </ul>
-                ) : (
-                  'Base only'
-                )}
-              </dd>
-            </div>
-            <div>
-              <dt>Base price</dt>
-              <dd>{formatFee(plan.basePricePaise)}</dd>
-            </div>
-            <div>
-              <dt>Branches</dt>
-              <dd>
-                {plan.activeBranches} active, {plan.includedBranches} included
-                {extraBranches > 0 &&
-                  `, ${extraBranches} extra ${plan.extraBranchPricePaise ? `at ${formatFee(plan.extraBranchPricePaise)}` : '(free)'}`}
-              </dd>
-            </div>
+          <PlanDetails plan={plan}>
             <div>
               <dt>Grace period</dt>
               <dd>{count(plan.graceDays, 'day')}</dd>
@@ -328,7 +247,7 @@ export function OrganizationSubscriptionPanel({
                 <dd>{plan.note}</dd>
               </div>
             )}
-          </dl>
+          </PlanDetails>
           {pause.isError && <ErrorNotice error={pause.error} />}
           <div className="form-actions">
             <button

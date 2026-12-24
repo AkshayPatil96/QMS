@@ -28,10 +28,11 @@ test('a platform administrator manages plans and payments', async (t) => {
   const key = randomUUID();
   const adminEmail = `platform-${key}@example.test`;
   const ownerEmail = `owner-${key}@example.test`;
+  const deskEmail = `desk-${key}@example.test`;
   const ids = [];
   t.after(async () => {
     const where = { where: { organizationId: { in: ids } } };
-    const users = { email: { in: [adminEmail, ownerEmail] } };
+    const users = { email: { in: [adminEmail, ownerEmail, deskEmail] } };
     try {
       await prisma.$transaction([
         prisma.auditLog.deleteMany(where),
@@ -81,16 +82,17 @@ test('a platform administrator manages plans and payments', async (t) => {
   };
   const password = randomBytes(24).toString('base64url');
   await bootstrapAdmin(prisma, adminEmail, password);
-  const owner = await prisma.user.create({
-    data: {
-      email: ownerEmail,
-      firstName: 'Demo',
-      lastName: 'Owner',
-      passwordHash: await hashPassword(password),
-    },
-  });
+  const passwordHash = await hashPassword(password);
+  const [owner, desk] = await Promise.all(
+    [ownerEmail, deskEmail].map((email) =>
+      prisma.user.create({
+        data: { email, firstName: 'Demo', lastName: 'Staff', passwordHash },
+      }),
+    ),
+  );
   const adminCookie = await signIn(adminEmail, password);
   const ownerCookie = await signIn(ownerEmail, password);
+  const deskCookie = await signIn(deskEmail, password);
   const admin = (method, path, body) => send(adminCookie, method, path, body);
 
   const makeClinic = async (name, subscription) => {
@@ -245,6 +247,27 @@ test('a platform administrator manages plans and payments', async (t) => {
       assert.doesNotMatch(JSON.stringify(entry.metadata), /Agreed by phone/);
     },
   );
+
+  await t.test('owners read their own plan without the note', async () => {
+    const path = `organizations/${clinic}/subscription`;
+    await prisma.membership.create({
+      data: { organizationId: clinic, userId: desk.id, role: 'RECEPTIONIST' },
+    });
+    const own = await send(ownerCookie, 'GET', path);
+    assert.equal(own.status, 200);
+    assert.equal(own.cacheControl, 'no-store');
+    const { note, ...expected } = await get(clinic);
+    assert.equal(note, 'Agreed by phone');
+    assert.deepEqual(own.body, expected);
+    assert.equal((await send(undefined, 'GET', path)).status, 401);
+    // Prices are for owners and admins, and only for their own clinic.
+    assert.equal((await send(deskCookie, 'GET', path)).status, 403);
+    assert.equal(
+      (await send(deskCookie, 'GET', `organizations/${other}/subscription`))
+        .status,
+      403,
+    );
+  });
 
   await t.test('pausing by hand lasts until it is resumed', async () => {
     const set = (action) =>

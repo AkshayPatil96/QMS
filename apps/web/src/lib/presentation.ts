@@ -63,6 +63,43 @@ export const paymentMethodLabels: Record<PaymentMethod, string> = {
   CASH: 'Cash',
   OTHER: 'Other',
 };
+// Pages by path and settings by tab.
+const queueScreens = [
+  'my-queue',
+  'workspace',
+  'queue',
+  'tokens',
+  'queue-settings',
+  'displays',
+  'analytics',
+  'booking',
+  'qr',
+];
+
+/** Whether a page or settings tab belongs to the plan; the rest is always on. */
+export function planShows(
+  features: FeatureKey[],
+  screen: string,
+  sessionOpen = false,
+) {
+  if (screen === 'notifications') return features.includes('WHATSAPP');
+  return (
+    !queueScreens.includes(screen) ||
+    features.includes('TOKENS') ||
+    features.includes('APPOINTMENTS') ||
+    // Patients already in line can be served after the feature is turned off.
+    sessionOpen
+  );
+}
+
+/** Reminders start 7 days before the last paid day. */
+export const endsSoon = (activeUntil: string, now = Date.now()) =>
+  Date.parse(activeUntil) - now <= 7 * 86_400_000;
+
+const supportContact = process.env.NEXT_PUBLIC_SUPPORT_CONTACT;
+export const contactUs = (purpose: string) =>
+  `Contact us${supportContact ? ` at ${supportContact}` : ''} ${purpose}.`;
+
 export const roleLabels: Record<OrganizationRole, string> = {
   OWNER: 'Owner',
   ADMIN: 'Administrator',

@@ -198,6 +198,9 @@ the web app reads that as lost access and signs the person out of the screen.
 - **Overview** shows only queue figures today. Without Tokens or Appointments
   it shows a setup summary: branches, doctors, services, fees not set yet, and
   the rate card link.
+- **Turning Tokens off during a session** keeps the queue screens for
+  reception, owners and admins until that session is closed, so patients in line
+  can be served.
 - **Opening a hidden page by its address** shows "This feature is not in your
   plan" with our contact details.
 - **Settings → Plan:** features, monthly price and paid-until date, read-only.

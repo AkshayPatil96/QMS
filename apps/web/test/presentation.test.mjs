@@ -4,12 +4,35 @@ import {
   clockLabel,
   hoursSummary,
   dayLabel,
+  endsSoon,
   openingLabel,
+  planShows,
   plural,
   termsFrom,
   tokenAnnouncement,
 } from '../src/lib/presentation.ts';
 import { brandStyle } from '../src/lib/utils.ts';
+
+test('shows only the screens a plan includes', () => {
+  for (const screen of ['my-queue', 'queue', 'analytics', 'booking', 'qr']) {
+    assert.equal(planShows([], screen), false, screen);
+    assert.equal(planShows(['WEBSITE'], screen), false, screen);
+    assert.equal(planShows(['TOKENS'], screen), true, screen);
+    assert.equal(planShows(['APPOINTMENTS'], screen), true, screen);
+    assert.equal(planShows([], screen, true), true, `${screen} while serving`);
+  }
+  for (const screen of ['', 'services', 'branches', 'settings', 'plan'])
+    assert.equal(planShows([], screen), true, screen);
+  assert.equal(planShows(['TOKENS'], 'notifications', true), false);
+  assert.equal(planShows(['TOKENS', 'WHATSAPP'], 'notifications'), true);
+});
+
+test('reminds from 7 days before the last paid day', () => {
+  const at = (time) => Date.parse(time);
+  assert.equal(endsSoon('2027-01-31', at('2027-01-23T23:59:00Z')), false);
+  assert.equal(endsSoon('2027-01-31', at('2027-01-24T00:00:00Z')), true);
+  assert.equal(endsSoon('2027-01-31', at('2027-01-31T20:00:00Z')), true);
+});
 
 test('pluralizes organization terminology', () => {
   assert.equal(plural('Doctor'), 'Doctors');

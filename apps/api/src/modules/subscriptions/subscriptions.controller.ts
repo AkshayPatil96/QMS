@@ -10,8 +10,14 @@ import {
   Put,
   Query,
 } from '@nestjs/common';
-import { ApiOperation, ApiTags } from '@nestjs/swagger';
-import { CurrentUser, RequirePlatformPermission } from '../../common/access.js';
+import { ApiOperation, ApiParam, ApiTags } from '@nestjs/swagger';
+import {
+  CurrentTenant,
+  CurrentUser,
+  RequireOrganizationPermission,
+  RequirePlatformPermission,
+  type TenantContext,
+} from '../../common/access.js';
 import { PageDto } from '../../common/dto.js';
 import type { AuthenticatedUser } from '../auth/auth.service.js';
 import {
@@ -102,5 +108,23 @@ export class SubscriptionsController {
     @Body() input: VoidPaymentDto,
   ) {
     return this.subscriptions.voidPayment(user.id, id, paymentId, input);
+  }
+}
+
+@ApiTags('organizations')
+@ApiParam({
+  name: 'organizationId',
+  schema: { type: 'string', format: 'uuid' },
+})
+@Controller('organizations/:organizationId/subscription')
+@RequireOrganizationPermission('organization:manage')
+export class OwnSubscriptionController {
+  constructor(private readonly subscriptions: SubscriptionsService) {}
+
+  @Get()
+  @ApiOperation({ summary: 'Read your own plan, prices and paid-until date' })
+  @Header('Cache-Control', 'no-store')
+  get(@CurrentTenant() tenant: TenantContext) {
+    return this.subscriptions.getOwn(tenant);
   }
 }

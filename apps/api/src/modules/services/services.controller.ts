@@ -17,10 +17,11 @@ import {
   RequireOrganizationPermission,
   type TenantContext,
 } from '../../common/access.js';
-import { ListNamedRecordsDto, ListRecordsDto } from '../../common/dto.js';
+import { ListRecordsDto } from '../../common/dto.js';
 import type { AuthenticatedUser } from '../auth/auth.service.js';
 import {
   CreateServiceDto,
+  ListServicesDto,
   SetBranchServiceDto,
   UpdateServiceDto,
 } from './service.dto.js';
@@ -40,7 +41,7 @@ export class ServicesController {
   @Header('Cache-Control', 'no-store')
   list(
     @CurrentTenant() tenant: TenantContext,
-    @Query() query: ListNamedRecordsDto,
+    @Query() query: ListServicesDto,
   ) {
     return this.services.list(tenant, query);
   }

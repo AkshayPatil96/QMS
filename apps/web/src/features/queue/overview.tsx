@@ -3,35 +3,43 @@
 import { useQuery } from '@tanstack/react-query';
 import type { Page } from '@qms/types';
 import {
+  Building2,
   Circle,
   CircleCheck,
   CirclePlay,
+  ExternalLink,
+  IndianRupee,
+  Layers,
   ListOrdered,
   Users,
+  UsersRound,
 } from 'lucide-react';
 import Link from 'next/link';
 import { Kpi } from '@/components/kit';
 import {
+  Card,
   EmptyState,
   ErrorState,
   LoadingState,
+  Metric,
   PageHeading,
 } from '@/components/ui';
 import { useWorkspace } from '@/features/auth/workspace';
 import { SessionBadge } from '@/features/sample/badges';
 import { api } from '@/lib/api';
-import { canManage, type Terms } from '@/lib/presentation';
+import { canManage, rateCardHref, type Terms } from '@/lib/presentation';
 import { accessLost, canOperateQueue } from './queue-data';
 import { useBranchQueues } from '@/features/auth/branch-scope';
 import { QueueStale } from './queue-ui';
 
 export function BusinessOverview() {
-  const { membership, terms } = useWorkspace();
+  const { membership, terms, shows } = useWorkspace();
   const { id, name } = membership.organization;
   const base = `/dashboard/${id}`;
   const allowed = canOperateQueue(membership.role);
   const manager = canManage(membership.role);
   const queues = useBranchQueues(allowed ? id : undefined);
+  if (!shows('queue')) return <SetupSummary />;
   if (!allowed)
     return (
       <>
@@ -192,6 +200,89 @@ export function BusinessOverview() {
   );
 }
 
+const activeTotal = (
+  organizationId: string,
+  resource: string,
+  filter = '',
+) => ({
+  queryKey: ['data', organizationId, resource, 'setup', filter],
+  queryFn: ({ signal }: { signal: AbortSignal }) =>
+    api<Page<unknown>>(
+      `/organizations/${organizationId}/${resource}?status=ACTIVE&limit=1${filter}`,
+      { signal },
+    ).then(({ total }) => total),
+});
+
+// The overview of a clinic without queues: what its public pages are built from.
+function SetupSummary() {
+  const { membership, terms } = useWorkspace();
+  const { id, name, slug } = membership.organization;
+  const branches = useQuery(activeTotal(id, 'branches'));
+  const providers = useQuery(activeTotal(id, 'providers'));
+  const services = useQuery(activeTotal(id, 'services'));
+  const unpriced = useQuery(activeTotal(id, 'services', '&feeMissing=true'));
+  const queries = [branches, providers, services, unpriced];
+  const failed = queries.find(({ isError }) => isError);
+  // Only owners and administrators have these pages in their menu.
+  const href = (page: string) =>
+    canManage(membership.role) ? `/dashboard/${id}/${page}` : undefined;
+  return (
+    <>
+      <PageHeading title={`Welcome to QMS, ${name}`} />
+      {failed ? (
+        <ErrorState
+          error={failed.error}
+          retry={() => queries.forEach((query) => void query.refetch())}
+        />
+      ) : (
+        <div className="metric-grid">
+          <Metric
+            label="Branches"
+            icon={Building2}
+            value={branches.data}
+            href={href('branches')}
+          />
+          <Metric
+            label={terms.providers}
+            icon={UsersRound}
+            value={providers.data}
+            href={href('providers')}
+          />
+          <Metric
+            label={terms.services}
+            icon={Layers}
+            value={services.data}
+            href={href('services')}
+          />
+          {/* Fees are set per branch, from the Branches page. */}
+          <Metric
+            label={`${terms.services} without a fee`}
+            icon={IndianRupee}
+            value={unpriced.data}
+            href={href('branches')}
+          />
+        </div>
+      )}
+      <Card
+        title="Your rate card"
+        description={`The public page with your ${terms.services.toLowerCase()}, fees and ${terms.providers.toLowerCase()}. Share it with ${terms.customers.toLowerCase()}.`}
+        action={
+          <Link className="btn" href={rateCardHref(slug, {})} target="_blank">
+            <ExternalLink aria-hidden="true" />
+            Open<span className="sr-only"> rate card</span>
+          </Link>
+        }
+      >
+        <p className="small muted">
+          {unpriced.data
+            ? `A ${terms.service.toLowerCase()} without a fee shows “Ask at reception”. Set fees from Branches.`
+            : 'It updates as soon as you save a change.'}
+        </p>
+      </Card>
+    </>
+  );
+}
+
 // A new organization needs these in order before a queue can open.
 function SetupChecklist({
   organizationId,
@@ -201,16 +292,8 @@ function SetupChecklist({
   terms: Terms;
 }) {
   const base = `/dashboard/${organizationId}`;
-  const total = (resource: string) => ({
-    queryKey: ['data', organizationId, resource, 'setup'],
-    queryFn: ({ signal }: { signal: AbortSignal }) =>
-      api<Page<unknown>>(
-        `/organizations/${organizationId}/${resource}?status=ACTIVE&limit=1`,
-        { signal },
-      ).then(({ total }) => total),
-  });
-  const services = useQuery(total('services'));
-  const providers = useQuery(total('providers'));
+  const services = useQuery(activeTotal(organizationId, 'services'));
+  const providers = useQuery(activeTotal(organizationId, 'providers'));
   const steps = [
     {
       done: !!services.data,

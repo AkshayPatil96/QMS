@@ -7,6 +7,7 @@ import {
 } from '@nestjs/common';
 import type { Prisma } from '@qms/database';
 import type { OrganizationSubscription, SubscriptionPayment } from '@qms/types';
+import type { TenantContext } from '../../common/access.js';
 import type { PageDto } from '../../common/dto.js';
 import {
   type DatabaseClient,
@@ -143,6 +144,12 @@ export class SubscriptionsService {
 
   async get(id: string) {
     return toView(await this.find(this.prisma, id));
+  }
+
+  /** What a clinic sees of its own plan. The note is for operators only. */
+  async getOwn({ organizationId }: TenantContext) {
+    // JSON leaves out undefined.
+    return { ...(await this.get(organizationId)), note: undefined };
   }
 
   update(
