@@ -4,7 +4,7 @@
 qms-app/
 ├── apps/
 │   ├── api/                  NestJS routes, authorization, services and integrations
-│   └── web/                  Next.js auth, platform and organization workspaces
+│   └── web/                  Next.js auth, platform and organization workspaces, clinic websites
 ├── packages/
 │   ├── database/             Prisma client, schema, migrations and demo seed
 │   ├── eslint-config/        Common ESLint rules

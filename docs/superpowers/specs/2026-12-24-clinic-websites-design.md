@@ -135,7 +135,8 @@ One web app serves the dashboard and every clinic site. `apps/web/src/proxy.ts`
 looks at the address a visitor used:
 
 - **Our app's address:** nothing changes, and `/site/...` returns 404.
-- **Any other address:** the request is rewritten to `/site/<host>/<path>`. The
+- **Any other address:** the request is rewritten to
+  `/site/<host>/<language>/<path>`. The
   dashboard and sign-in pages do not exist there.
 
 The page asks the API for that host and gets one response with the published
@@ -239,7 +240,7 @@ deleted, so there is always a record of who published what.
 
 ```json
 {
-  "design": "clear",
+  "design": "signboard",
   "languages": ["en", "mr"],
   "pages": [
     {
@@ -253,7 +254,7 @@ deleted, so there is always a record of who published what.
           "type": "intro",
           "heading": { "en": "City Care Clinic" },
           "text": { "en": "Consultations on weekdays and Saturday mornings." },
-          "photoId": null,
+          "photo": null,
           "buttons": ["queue", "call"]
         },
         { "id": "a2", "type": "doctors" },
@@ -264,7 +265,8 @@ deleted, so there is always a record of who published what.
 }
 ```
 
-Facts are never copied into it. Text is plain, so there is no HTML to clean.
+A photo is `{ "id": "<SITE_PHOTO id>", "description": { "en": "…" } }`. The designs are
+`signboard`, `letterhead` and `courtyard`. Facts are never copied into it. Text is plain, so there is no HTML to clean.
 Limits: 20 pages, 20 sections per page, 40 photos per section, 5,000 characters
 per text, 500 KB in total. The save route needs a larger body limit than the
 API's default of 100 KB.
@@ -298,8 +300,9 @@ Clinic routes need `organization:manage`.
   log. Publishing over a warning records which warnings.
 
 New settings, with placeholders in `.env.example`: `SITES_DOMAIN` (free addresses;
-when empty, clinic sites are off and nothing else changes) and, with the last pull
-request, the hosting provider's API token.
+when empty in production, clinic sites are off and nothing else changes),
+`SITES_INDEXED` (lets search engines list the sites) and, with the last pull request,
+the hosting provider's API token.
 
 ## Frontend changes
 

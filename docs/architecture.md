@@ -8,6 +8,10 @@ The global JWT guard verifies the access-token cookie and checks its active staf
 
 All API errors use `statusCode`, `message`, and `requestId`. The API generates and returns `X-Request-ID` and includes it in JSON logs. Server errors return a generic message. Configure allowed credentialed browser origins through `CORS_ORIGINS`. Swagger is opt-in through `SWAGGER_ENABLED`.
 
+## Clinic websites
+
+The web app also serves every clinic's website. `apps/web/src/proxy.ts` looks at the host a visitor opened. A clinic's address is served from `src/app/site` and cannot reach sign-in or the dashboard, which live in `src/app/(app)`. The app's own address cannot reach `/site`. Each side has its own root layout, so clinic sites load no dashboard styles, set no cookies and load nothing from other companies. The server asks the API for the site on each visit and keeps no copy. [Site API](public-queue-api.md#clinic-website)
+
 ## Architecture decisions
 
 - A shared database and composite foreign keys enforce same-tenant relationships. The API scopes each tenant lookup and update to the organization from the verified request context.

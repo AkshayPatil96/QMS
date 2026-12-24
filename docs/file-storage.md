@@ -1,11 +1,12 @@
 # File storage
 
-Clinics upload three kinds of files: a logo, doctor photos and the branch registration certificate. Doctor photos appear on public pages only when the clinic turns them on under Settings, Branding. Files go straight from the browser to S3-compatible storage, never through the API.
+Clinics upload four kinds of files: a logo, doctor photos, the branch registration certificate and photos for their website. Website photos have no upload screen until the website editor is built. Doctor photos appear on public pages only when the clinic turns them on under Settings, Branding. Files go straight from the browser to S3-compatible storage, never through the API.
 
 | Kind                       | Bucket        | Types                | Limit | Who can open it                                 |
 | -------------------------- | ------------- | -------------------- | ----- | ----------------------------------------------- |
 | `LOGO`                     | `qms-public`  | JPEG, PNG, WEBP      | 5 MB  | Anyone, through its permanent URL               |
 | `PROVIDER_PHOTO`           | `qms-public`  | JPEG, PNG, WEBP      | 5 MB  | Anyone, through its permanent URL               |
+| `SITE_PHOTO`               | `qms-public`  | JPEG, PNG, WEBP      | 5 MB  | Anyone, through its permanent URL               |
 | `REGISTRATION_CERTIFICATE` | `qms-private` | JPEG, PNG, WEBP, PDF | 10 MB | Staff with `organization:manage`, for 5 minutes |
 
 ## How an upload works

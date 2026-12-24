@@ -48,4 +48,10 @@ The dashboard records fees per branch service with optional provider fees, docto
 
 ## Clinic websites
 
-Part 1 of 4 is built: opening hours and a Google Maps link per branch, timings per doctor and branch, and a setting that shows doctor photos on public pages (off by default). All of it appears on the rate card. The website itself follows in parts 2 to 4. [Spec](superpowers/specs/2026-12-24-clinic-websites-design.md) · [Management API](management-api.md#clinic-profile-and-translations)
+Part 1 of 4 is built: opening hours and a Google Maps link per branch, timings per doctor and branch, and a setting that shows doctor photos on public pages (off by default). All of it appears on the rate card.
+
+Part 2 of 4 is built: clinic websites at `<address>.<SITES_DOMAIN>` with three designs, in English, Marathi and Hindi. A full website has Home, About, Doctors with a page for each doctor, Services and fees, Gallery, FAQ, Contact, Terms and Privacy. The smaller size has the home page, Terms and Privacy. A paused clinic's site shows only its name, address, phone and directions. Both demo clinics get a site from the seed.
+
+Clinics cannot buy or edit a website yet: the editor is part 3, and a clinic's own domain is part 4. A lawyer still has to read the Terms and Privacy text, and a native reader the Marathi and Hindi wording, before the first clinic goes live.
+
+[Try the demo sites](local-development.md#open-a-demo-clinic-website) · [Site API](public-queue-api.md#clinic-website) · [Spec](superpowers/specs/2026-12-24-clinic-websites-design.md) · [Management API](management-api.md#clinic-profile-and-translations)
