@@ -1,6 +1,7 @@
 import { ApiProperty, ApiPropertyOptional, PartialType } from '@nestjs/swagger';
 import { EstablishmentType, Prisma, RecordStatus } from '@qms/database';
-import { mapsUrlHint, mapsUrlMax, mapsUrlPattern } from '@qms/validation';
+import { mapsUrlHint, mapsUrlMax, normalizeMapsUrl } from '@qms/validation';
+import { Transform } from 'class-transformer';
 import {
   IsEnum,
   IsOptional,
@@ -96,8 +97,18 @@ export class CreateBranchDto {
   @IsUUID()
   registrationCertificateId?: string | null;
 
-  @OptionalText(mapsUrlMax)
-  @Matches(mapsUrlPattern, { message: mapsUrlHint })
+  @ApiPropertyOptional({
+    type: String,
+    nullable: true,
+    maxLength: mapsUrlMax,
+    description: 'An https Google Maps link',
+  })
+  @IsOptional()
+  @Transform(({ value }: { value: unknown }) =>
+    typeof value === 'string' ? (normalizeMapsUrl(value) ?? '') : value,
+  )
+  @IsString({ message: mapsUrlHint })
+  @Length(1, mapsUrlMax, { message: mapsUrlHint })
   mapsUrl?: string | null;
 
   @PublishedHours()

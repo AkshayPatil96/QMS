@@ -214,7 +214,12 @@ test('clinic profile data: fees, credentials, registration and translations', as
     assert.deepEqual(renamed.weeklyHours, updated.weeklyHours);
     assert.equal(renamed.mapsUrl, updated.mapsUrl);
 
-    for (const mapsUrl of ['', 'https://example.test/maps', 5])
+    for (const mapsUrl of [
+      '',
+      5,
+      'https://example.test/maps',
+      'https://www.google.com/maps/../url?q=https://example.test',
+    ])
       await rejected(branchPath, 'PATCH', { mapsUrl });
     for (const weeklyHours of [
       [],

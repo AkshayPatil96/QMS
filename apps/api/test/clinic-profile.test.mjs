@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import {
   feeLimitPaise,
-  mapsUrlPattern,
+  normalizeMapsUrl,
   paiseToRupees,
   publishedHoursSchema,
   rupeesToPaise,
@@ -85,7 +85,12 @@ test('only Google Maps links are accepted', () => {
     'https://google.co.in/maps?q=19.07,72.87',
     'https://maps.google.com/?q=19.07,72.87',
   ])
-    assert.ok(mapsUrlPattern.test(good), good);
+    assert.equal(normalizeMapsUrl(` ${good} `), good);
+  assert.equal(
+    normalizeMapsUrl('https://www.google.com/maps/x/../place/Clinic'),
+    'https://www.google.com/maps/place/Clinic',
+    'returns the link a browser would open',
+  );
   for (const bad of [
     'http://maps.app.goo.gl/AbC123',
     'https://maps.app.goo.gl.example.test/AbC123',
@@ -94,7 +99,20 @@ test('only Google Maps links are accepted', () => {
     'https://goo.gl/AbC123',
     'https://example.test/https://maps.google.com/x',
     'javascript:alert(1)//https://maps.google.com/x',
-    'https://maps.google.com/x y',
+    'https://www.google.com/maps/../url?q=https://example.test',
+    'https://www.google.com/maps/%2e%2e/url?q=https://example.test',
+    'https://www.google.com/maps\\..\\url?q=https://example.test',
+    'https://maps.google.com/url?q=https://example.test',
+    'https://maps.google.com/maps/../url?q=https://example.test',
+    'https://goo.gl/maps/../AbC123',
+    'https://www.google.com/mapsfake',
+    'https://user@www.google.com/maps/x',
+    'https://www.google.com:8443/maps/x',
+    'https:\\\\example.test\\maps',
+    'https://maps.app.goo.gl/',
+    `https://www.google.com/maps/${'x'.repeat(2048)}`,
+    'constructor',
+    '',
   ])
-    assert.ok(!mapsUrlPattern.test(bad), bad);
+    assert.equal(normalizeMapsUrl(bad), null, bad);
 });

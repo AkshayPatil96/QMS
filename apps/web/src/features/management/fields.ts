@@ -2,8 +2,7 @@ import { z } from 'zod';
 import {
   emailSchema,
   mapsUrlHint,
-  mapsUrlMax,
-  mapsUrlPattern,
+  normalizeMapsUrl,
   type TranslatableEntity,
   translatableFields,
   translationLocales,
@@ -198,8 +197,7 @@ export const visitFields = (copyFrom: HoursSource[]): Field[] =>
       validation: z
         .string()
         .trim()
-        .max(mapsUrlMax)
-        .refine((value) => !value || mapsUrlPattern.test(value), mapsUrlHint),
+        .refine((value) => !value || !!normalizeMapsUrl(value), mapsUrlHint),
       hint: 'In Google Maps, open the clinic, choose Share and copy the link. Patients get a Directions button.',
     },
     hoursField(
