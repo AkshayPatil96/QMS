@@ -3,6 +3,8 @@ import { test } from 'node:test';
 import {
   canStart,
   checkFeatures,
+  monthlyTotal,
+  nextPeriod,
   planAt,
 } from '../dist/modules/subscriptions/plan.js';
 
@@ -87,6 +89,40 @@ test('new work needs one of the features and a plan that is not paused', () => {
   assert.equal(canStart(at('2027-02-07'), 'APPOINTMENTS', 'TOKENS'), true);
   assert.equal(canStart(at('2027-01-31'), 'APPOINTMENTS'), false);
   assert.equal(canStart(at('2027-02-08'), 'TOKENS'), false);
+});
+
+test('the monthly total charges what is on, plus extra branches', () => {
+  const prices = {
+    features: [
+      { feature: 'TOKENS', pricePaise: 99900 },
+      { feature: 'WHATSAPP', pricePaise: 30000 },
+    ],
+    basePricePaise: 50000,
+    includedBranches: 2,
+    extraBranchPricePaise: 20000,
+    activeBranches: 2,
+  };
+  const total = (features, changes) =>
+    monthlyTotal({ ...prices, ...changes }, { features });
+  assert.equal(total(['TOKENS', 'WHATSAPP']), 179900);
+  assert.equal(total(['TOKENS', 'WHATSAPP'], { activeBranches: 5 }), 239900);
+  assert.equal(total(['TOKENS', 'WHATSAPP'], { activeBranches: 0 }), 179900);
+  assert.equal(total([]), 50000, 'an ended trial is not charged');
+});
+
+test('the next period is one month after the last paid day', () => {
+  const next = (activeUntil) => {
+    const { from, until } = nextPeriod(activeUntil, '2027-05-10');
+    return [from, until];
+  };
+  assert.deepEqual(next(null), ['2027-05-10', '2027-06-09']);
+  assert.deepEqual(next('2026-12-31'), ['2027-01-01', '2027-01-31']);
+  assert.deepEqual(next('2027-01-31'), ['2027-02-01', '2027-02-28']);
+  assert.deepEqual(next('2027-11-14'), ['2027-11-15', '2027-12-14']);
+  assert.deepEqual(next('2027-12-14'), ['2027-12-15', '2028-01-14']);
+  // Shorter months end the period on their last day.
+  assert.deepEqual(next('2027-01-30'), ['2027-01-31', '2027-02-28']);
+  assert.deepEqual(next('2028-01-29'), ['2028-01-30', '2028-02-29']);
 });
 
 test('only built features can be bought, and WhatsApp never alone', () => {

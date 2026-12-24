@@ -16,6 +16,31 @@ Profile updates can change `name`, `slug`, `businessCategory`, `email`, `phone`,
 
 Settings updates can change `customerLabel`, `providerLabel`, `serviceLabel`, and `defaultLocale`.
 
+## Subscriptions and payments
+
+Superadmin only. Dates are calendar days (`YYYY-MM-DD`) and prices are whole paise per month.
+
+| Method | Path under `/admin`                           | Purpose                                                      |
+| ------ | --------------------------------------------- | ------------------------------------------------------------ |
+| `GET`  | `/subscriptions`                              | Every organization's plan, earliest paid-until date first    |
+| `GET`  | `/organizations/:id/subscription`             | One plan with its state, monthly total and next period       |
+| `PUT`  | `/organizations/:id/subscription`             | Replace the features and change prices, dates, grace or note |
+| `POST` | `/organizations/:id/subscription/pause`       | Pause by hand until resumed                                  |
+| `POST` | `/organizations/:id/subscription/resume`      | Resume a plan paused by hand                                 |
+| `GET`  | `/organizations/:id/payments`                 | Payments, latest first, including voided ones                |
+| `POST` | `/organizations/:id/payments`                 | Record money already received                                |
+| `POST` | `/organizations/:id/payments/:paymentId/void` | Void a wrong entry                                           |
+
+Both lists accept `page` and `limit`. `GET /subscriptions?due=true` keeps active organizations whose paid-until date is within 7 days or already past.
+
+`PUT` takes the same fields as `subscription` when [onboarding an organization](authentication-authorization.md), plus `updatedAt` from the plan being edited (`null` if it has none). It returns `409` if the plan changed since then. `features` replaces the whole list; other fields left out keep their value.
+
+The monthly total is the base price, the price of each feature that is on, and the extra branch price for every active branch above the included ones.
+
+Recording a payment needs `amountPaise`, `paidOn`, `method` (`UPI`, `BANK`, `CASH` or `OTHER`), `coversFrom` and `coversUntil`; `reference` is optional. It moves the paid-until date to `coversUntil`, never backwards, and gives a plan without an end date its first one. It does not resume a plan paused by hand. Payments are never edited or deleted. Voiding one needs `activeUntil`, the paid-until date that applies without it (`null` for no end date).
+
+Every change is audited with the old and new terms. The operator note is left out of the log.
+
 ## Branches
 
 | Method  | Path under `/organizations/:organizationId` | Access                      |

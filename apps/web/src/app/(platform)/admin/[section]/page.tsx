@@ -10,10 +10,12 @@ import {
   Usage,
   Users_,
 } from '@/features/platform/admin-pages';
+import { Subscriptions } from '@/features/platform/subscriptions';
 
 // The map lives in this server file: a map imported from a 'use client'
 // module is only a client reference here, so its keys can't be checked.
 const adminSections = {
+  subscriptions: [Subscriptions, 'Subscriptions'],
   users: [Users_, 'Platform users'],
   categories: [Categories, 'Business categories'],
   usage: [Usage, 'Usage'],

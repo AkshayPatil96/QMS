@@ -70,6 +70,15 @@ test('platform onboarding through provider assignment', async ({
     'Service label': 'Service',
   });
   await continueWizard();
+  await expect(page.getByLabel('Tokens', { exact: true })).toBeChecked();
+  await expect(page.getByLabel('Appointments', { exact: true })).toBeDisabled();
+  await expect(page.getByLabel('WhatsApp (add-on)')).toBeDisabled();
+  await fill(page, {
+    'Tokens price per month': '999',
+    'Base price per month': '500.50',
+  });
+  await continueWizard();
+  await expect(page.getByText('₹500.50', { exact: true })).toBeVisible();
   await page
     .getByRole('button', { name: 'Create organization', exact: true })
     .click();
@@ -213,6 +222,67 @@ test('platform onboarding through provider assignment', async ({
   } finally {
     await ownerContext.close();
   }
+
+  // The operator records the first payment, corrects it and pauses the plan.
+  await page
+    .getByRole('link', { name: 'Open organization details', exact: true })
+    .click();
+  const subscription = page.locator('section').filter({
+    has: page.getByRole('heading', { name: 'Subscription', exact: true }),
+  });
+  const detail = (label) =>
+    subscription.locator('dl > div').filter({
+      has: page.getByText(label, { exact: true }),
+    });
+  const operatorDialog = page.getByRole('dialog');
+  const press = (scope, label) =>
+    scope.getByRole('button', { name: label, exact: true }).click();
+  // The owner added a second branch, which is not charged yet.
+  await expect(detail('Branches')).toContainText('2 active, 1 included');
+  await expect(detail('Monthly total')).toContainText('₹1,499.50');
+  await expect(detail('Paid until')).toContainText('No end date');
+
+  await press(subscription, 'Edit plan');
+  await fill(operatorDialog, {
+    'Price per extra branch': '200',
+    'Grace period in days': '15',
+  });
+  await press(operatorDialog, 'Save plan');
+  await expect(operatorDialog).toBeHidden();
+  await expect(detail('Monthly total')).toContainText('₹1,699.50');
+  await expect(detail('Grace period')).toContainText('15 days');
+
+  await press(subscription, 'Record payment');
+  await expect(operatorDialog.getByLabel('Amount received (₹)')).toHaveValue(
+    '1699.50',
+  );
+  await fill(operatorDialog, { Reference: `UPI-${key}` });
+  await press(operatorDialog, 'Record payment');
+  await expect(operatorDialog).toBeHidden();
+  await expect(detail('Paid until')).not.toContainText('No end date');
+  const payment = page.getByRole('row').filter({ hasText: `UPI-${key}` });
+  await expect(payment).toContainText('₹1,699.50');
+
+  await payment.getByRole('button', { name: /^Void payment/ }).click();
+  await fill(operatorDialog, { 'Paid until, without this payment': '' });
+  await press(operatorDialog, 'Void payment');
+  await expect(payment).toContainText('Voided');
+  await expect(detail('Paid until')).toContainText('No end date');
+
+  await press(subscription, 'Pause plan');
+  await press(operatorDialog, 'Pause plan');
+  await expect(subscription.getByText('Paused', { exact: true })).toBeVisible();
+  await press(subscription, 'Resume plan');
+  await expect(subscription.getByText('Active', { exact: true })).toBeVisible();
+
+  await page.getByRole('link', { name: 'Subscriptions', exact: true }).click();
+  await expect(
+    page.getByRole('heading', { name: 'Subscriptions', exact: true }),
+  ).toBeVisible();
+  const listed = page.getByRole('row').filter({ hasText: name });
+  await expect(listed).toContainText('₹1,699.50');
+  await page.getByLabel('Show', { exact: true }).selectOption('due');
+  await expect(listed).toBeHidden();
 });
 
 test('seeded reception staff switch between clinic and dental terminology', async ({

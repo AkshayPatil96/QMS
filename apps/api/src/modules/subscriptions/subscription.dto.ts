@@ -1,18 +1,26 @@
 import { applyDecorators } from '@nestjs/common';
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
-import { FeatureKey } from '@qms/database';
+import { FeatureKey, PaymentMethod } from '@qms/database';
 import { feeLimitPaise } from '@qms/validation';
-import { Type } from 'class-transformer';
+import { Transform, Type } from 'class-transformer';
 import {
   ArrayMaxSize,
   IsArray,
+  IsBoolean,
+  IsDate,
   IsEnum,
   IsInt,
   Max,
   Min,
+  ValidateIf,
   ValidateNested,
 } from 'class-validator';
-import { CalendarDate, ifProvided, OptionalText } from '../../common/dto.js';
+import {
+  CalendarDate,
+  ifProvided,
+  OptionalText,
+  PageDto,
+} from '../../common/dto.js';
 
 const PricePaise = () => applyDecorators(IsInt(), Min(0), Max(feeLimitPaise));
 
@@ -68,4 +76,59 @@ export class SubscriptionDto {
 
   @OptionalText(2000)
   note?: string | null;
+}
+
+export class UpdateSubscriptionDto extends SubscriptionDto {
+  @ApiProperty({
+    type: String,
+    format: 'date-time',
+    nullable: true,
+    description: 'The updatedAt value the change is based on',
+  })
+  @ValidateIf((_, value) => value !== null)
+  @Type(() => Date)
+  @IsDate()
+  updatedAt!: Date | null;
+}
+
+export class ListSubscriptionsDto extends PageDto {
+  @ApiPropertyOptional({
+    description: 'Active organizations paid until 7 days from now or earlier',
+  })
+  @ifProvided()
+  @Transform(({ value }: { value: unknown }) =>
+    value === 'true' ? true : value === 'false' ? false : value,
+  )
+  @IsBoolean()
+  due?: boolean;
+}
+
+export class RecordPaymentDto {
+  @ApiProperty({ minimum: 1, maximum: feeLimitPaise })
+  @IsInt()
+  @Min(1)
+  @Max(feeLimitPaise)
+  amountPaise!: number;
+
+  @CalendarDate({ required: true })
+  paidOn!: Date;
+
+  @ApiProperty({ enum: PaymentMethod })
+  @IsEnum(PaymentMethod)
+  method!: PaymentMethod;
+
+  @OptionalText(120)
+  reference?: string | null;
+
+  @CalendarDate({ required: true })
+  coversFrom!: Date;
+
+  @CalendarDate({ required: true })
+  coversUntil!: Date;
+}
+
+export class VoidPaymentDto {
+  /** The paid-until date that applies without this payment. */
+  @CalendarDate()
+  activeUntil?: Date | null;
 }

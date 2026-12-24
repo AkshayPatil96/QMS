@@ -32,7 +32,7 @@ export const trim = () =>
   );
 export const ifProvided = () => ValidateIf((_, value) => value !== undefined);
 
-export class ListRecordsDto {
+export class PageDto {
   @ApiPropertyOptional({ default: 1, minimum: 1, maximum: 100000 })
   @Type(() => Number)
   @IsInt()
@@ -46,7 +46,9 @@ export class ListRecordsDto {
   @Min(1)
   @Max(100)
   limit = 20;
+}
 
+export class ListRecordsDto extends PageDto {
   @ApiPropertyOptional({ enum: RecordStatus })
   @ifProvided()
   @IsEnum(RecordStatus)
@@ -154,10 +156,14 @@ export const FeePaise = () =>
   );
 
 // A calendar date such as 2028-03-31, stored without a time.
-export const CalendarDate = () =>
+export const CalendarDate = ({ required = false } = {}) =>
   applyDecorators(
-    ApiPropertyOptional({ type: String, format: 'date', nullable: true }),
-    IsOptional(),
+    ...(required
+      ? [ApiProperty({ type: String, format: 'date' })]
+      : [
+          ApiPropertyOptional({ type: String, format: 'date', nullable: true }),
+          IsOptional(),
+        ]),
     ValidateBy({
       name: 'calendarDate',
       validator: {

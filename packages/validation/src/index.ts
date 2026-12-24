@@ -257,6 +257,9 @@ export const specialDaySchema = z
     { path: ['to'], message: `Choose up to ${specialDaysPerRequest} days` },
   );
 
+// Features a clinic can buy today. Each later phase adds its own once built.
+export const availableFeatures = ['TOKENS'] as const;
+
 // Fees are whole paise so sums never drift; ₹10,00,000 is the ceiling.
 export const feeLimitPaise = 100_000_000;
 const rupeePattern = /^(\d{1,7})(?:\.(\d{1,2}))?$/;

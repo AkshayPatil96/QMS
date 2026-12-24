@@ -64,6 +64,48 @@ export type Plan = {
   /** First day (YYYY-MM-DD) that late payment pauses the plan; null without an end date. */
   pausesOn: string | null;
 };
+/** Dates are calendar days (YYYY-MM-DD) and prices are paise per month. */
+export type OrganizationSubscription = {
+  /** The organization's id. */
+  id: string;
+  name: string;
+  plan: Plan;
+  features: {
+    feature: FeatureKey;
+    pricePaise: number;
+    /** Last day of a trial. */
+    endsOn: string | null;
+  }[];
+  basePricePaise: number;
+  includedBranches: number;
+  extraBranchPricePaise: number;
+  /** Last paid day; null means no end date. */
+  activeUntil: string | null;
+  graceDays: number;
+  /** Set while paused by hand. */
+  pausedAt: string | null;
+  note: string | null;
+  /** Send it back when saving; null when no plan was ever saved. */
+  updatedAt: string | null;
+  activeBranches: number;
+  monthlyTotalPaise: number;
+  /** The month a new payment would normally cover. */
+  nextPeriod: { from: string; until: string };
+};
+export type PaymentMethod = 'UPI' | 'BANK' | 'CASH' | 'OTHER';
+export type SubscriptionPayment = {
+  id: string;
+  amountPaise: number;
+  paidOn: string;
+  method: PaymentMethod;
+  reference: string | null;
+  coversFrom: string;
+  coversUntil: string;
+  createdAt: string;
+  recordedBy: { firstName: string; lastName: string };
+  /** A voided payment stays in the history and no longer counts. */
+  voidedAt: string | null;
+};
 export type SessionMembership = {
   role: OrganizationRole;
   /** False when the member is limited to some branches. */

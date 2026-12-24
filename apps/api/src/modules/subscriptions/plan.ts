@@ -1,6 +1,7 @@
 import { BadRequestException, ConflictException } from '@nestjs/common';
 import type { FeatureKey, Prisma } from '@qms/database';
-import type { Plan } from '@qms/types';
+import type { OrganizationSubscription, Plan } from '@qms/types';
+import { availableFeatures } from '@qms/validation';
 import { addDays, localDate } from '../queues/opening-hours.js';
 
 /** What a query selects from an organization so planAt can read its plan. */
@@ -21,7 +22,7 @@ export const planSource = {
 
 type PlanSource = Prisma.OrganizationGetPayload<{ select: typeof planSource }>;
 
-const calendarDay = (date: Date) => date.toISOString().slice(0, 10);
+export const calendarDay = (date: Date) => date.toISOString().slice(0, 10);
 
 // Worked out from the dates on every read, so a payment or a longer grace
 // period applies at once and nothing has to run at midnight.
@@ -51,6 +52,39 @@ export function planAt(
       : current.filter((feature) => feature !== 'WHATSAPP'),
     pausesOn,
   };
+}
+
+type Prices = Pick<
+  OrganizationSubscription,
+  | 'features'
+  | 'basePricePaise'
+  | 'includedBranches'
+  | 'extraBranchPricePaise'
+  | 'activeBranches'
+>;
+
+/** Features that ended or cannot work alone are not charged. */
+export function monthlyTotal(prices: Prices, { features }: Plan) {
+  const extraBranches = Math.max(
+    0,
+    prices.activeBranches - prices.includedBranches,
+  );
+  return prices.features
+    .filter(({ feature }) => features.includes(feature))
+    .reduce(
+      (total, { pricePaise }) => total + pricePaise,
+      prices.basePricePaise + extraBranches * prices.extraBranchPricePaise,
+    );
+}
+
+/** One month from the day after the last paid day, or from today. */
+export function nextPeriod(activeUntil: string | null, today: string) {
+  const from = activeUntil ? addDays(activeUntil, 1) : today;
+  const [year = 0, month = 0, day = 0] = from.split('-').map(Number);
+  // Months count from 0 here, so `month` is already the next one.
+  const nextMonthDays = new Date(Date.UTC(year, month + 1, 0)).getUTCDate();
+  const until = Date.UTC(year, month, Math.min(day - 1, nextMonthDays));
+  return { from, until: calendarDay(new Date(until)) };
 }
 
 const hasQueue = (features: FeatureKey[]) =>
@@ -96,16 +130,14 @@ const featureNames: Record<FeatureKey, string> = {
   WEBSITE: 'Website',
 };
 
-// Each later phase adds its feature here once it is built.
-const availableFeatures: FeatureKey[] = ['TOKENS'];
-
 export function checkFeatures(features: { feature: FeatureKey }[]) {
   const keys = features.map(({ feature }) => feature);
   if (new Set(keys).size !== keys.length)
     throw new BadRequestException('Add each feature only once');
   if (keys.includes('WHATSAPP') && !hasQueue(keys))
     throw new BadRequestException('WhatsApp needs Tokens or Appointments');
-  const unbuilt = keys.find((key) => !availableFeatures.includes(key));
+  const available: readonly FeatureKey[] = availableFeatures;
+  const unbuilt = keys.find((key) => !available.includes(key));
   if (unbuilt)
     throw new BadRequestException(
       `${featureNames[unbuilt]} is not available yet`,

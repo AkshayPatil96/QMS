@@ -6,6 +6,7 @@ export {
   EstablishmentType,
   FeatureKey,
   OrganizationRole,
+  PaymentMethod,
   QueueSessionStatus,
   RecordStatus,
   TokenStatus,

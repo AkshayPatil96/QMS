@@ -144,18 +144,18 @@ gives a feature away.
 Same REST style and guards as the [management API](../../management-api.md).
 The admin routes use the existing `platform:organizations:manage` permission.
 
-| Request                                                       | Purpose                                                                                               |
-| ------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------- |
-| `GET /admin/subscriptions?due=true`                           | Clinics by paid-until date, earliest first. `due` keeps those ending within 7 days or already past it |
-| `GET /admin/organizations/:id/subscription`                   | Features, prices, dates, state, branch count and monthly total                                        |
-| `PUT /admin/organizations/:id/subscription`                   | Replaces the plan: features, prices, `activeUntil`, `graceDays`, `note`                               |
-| `POST /admin/organizations/:id/subscription/pause`, `/resume` | Pause or resume by hand                                                                               |
-| `GET`, `POST /admin/organizations/:id/payments`               | List and record payments. Recording one moves `activeUntil` to `coversUntil`, never backwards         |
-| `POST /admin/organizations/:id/payments/:paymentId/void`      | Body `{ activeUntil }`, so the operator confirms the date that applies without this payment           |
-| `POST /admin/organizations`                                   | Accepts `subscription`. Without it the clinic gets Base only                                          |
-| `GET /auth/memberships`                                       | Each membership gains `plan: { state, features, pausesOn }`                                           |
-| `GET /organizations/:organizationId/subscription`             | For owners and admins (`organization:manage`). Leaves out `note`                                      |
-| `GET /public/organizations/:slug/rate-card`                   | Gains `bookingAvailable`, so the "Join the queue" button hides when it leads nowhere                  |
+| Request                                                       | Purpose                                                                                                                                                   |
+| ------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `GET /admin/subscriptions?due=true`                           | Clinics by paid-until date, earliest first. `due` keeps those ending within 7 days or already past it                                                     |
+| `GET /admin/organizations/:id/subscription`                   | Features, prices, dates, state, branch count and monthly total                                                                                            |
+| `PUT /admin/organizations/:id/subscription`                   | Replaces the plan: features, prices, `activeUntil`, `graceDays`, `note`                                                                                   |
+| `POST /admin/organizations/:id/subscription/pause`, `/resume` | Pause or resume by hand                                                                                                                                   |
+| `GET`, `POST /admin/organizations/:id/payments`               | List and record payments. Recording one moves `activeUntil` to `coversUntil`, never backwards. A plan without an end date gets one from its first payment |
+| `POST /admin/organizations/:id/payments/:paymentId/void`      | Body `{ activeUntil }`, so the operator confirms the date that applies without this payment                                                               |
+| `POST /admin/organizations`                                   | Accepts `subscription`. Without it the clinic gets Base only                                                                                              |
+| `GET /auth/memberships`                                       | Each membership gains `plan: { state, features, pausesOn }`                                                                                               |
+| `GET /organizations/:organizationId/subscription`             | For owners and admins (`organization:manage`). Leaves out `note`                                                                                          |
+| `GET /public/organizations/:slug/rate-card`                   | Gains `bookingAvailable`, so the "Join the queue" button hides when it leads nowhere                                                                      |
 
 **Where the check runs.** One function, `requireFeature(tx, organizationId,
 ...anyOf)`, is called in three existing places: creating a queue,
