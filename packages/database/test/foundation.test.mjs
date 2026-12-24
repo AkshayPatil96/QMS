@@ -377,6 +377,60 @@ test('the migration enforces tenant relationships, uniqueness, and stored-value 
             tx.businessSettings.create({ data: { organizationId: org.id } }),
           { code: 'P2002' },
         );
+
+        const subscription = (data) =>
+          tx.subscription.create({ data: { organizationId: org.id, ...data } });
+        for (const data of [
+          { basePricePaise: -1 },
+          { includedBranches: 0 },
+          { extraBranchPricePaise: -1 },
+          { graceDays: -1 },
+          { graceDays: 91 },
+        ])
+          await rejectWrite(tx, () => subscription(data), /_check/);
+        const feature = (data) =>
+          tx.subscriptionFeature.create({
+            data: { organizationId: org.id, ...data },
+          });
+        // A feature needs a subscription.
+        await rejectWrite(tx, () => feature({ feature: 'TOKENS' }), {
+          code: 'P2003',
+        });
+        assert.equal((await subscription()).graceDays, 7);
+        await rejectWrite(tx, () => subscription(), { code: 'P2002' });
+        await feature({ feature: 'TOKENS' });
+        await rejectWrite(tx, () => feature({ feature: 'TOKENS' }), {
+          code: 'P2002',
+        });
+        for (const data of [
+          { feature: 'APPOINTMENTS', pricePaise: -1 },
+          { feature: 'APPOINTMENTS', websiteTier: 'HOME' },
+          { feature: 'WEBSITE' },
+        ])
+          await rejectWrite(tx, () => feature(data), /_check/);
+        await feature({ feature: 'WEBSITE', websiteTier: 'HOME' });
+
+        const payment = (data) =>
+          tx.subscriptionPayment.create({
+            data: {
+              organizationId: org.id,
+              amountPaise: 99900,
+              paidOn: new Date('2027-01-01'),
+              method: 'UPI',
+              coversFrom: new Date('2027-01-01'),
+              coversUntil: new Date('2027-01-31'),
+              recordedByUserId: user.id,
+              ...data,
+            },
+          });
+        for (const data of [
+          { amountPaise: 0 },
+          { coversUntil: new Date('2026-12-31') },
+          { voidedAt: new Date() },
+        ])
+          await rejectWrite(tx, () => payment(data), /_check/);
+        await payment();
+
         const session = await tx.refreshSession.create({
           data: {
             userId: user.id,

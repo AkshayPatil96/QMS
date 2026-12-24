@@ -32,6 +32,7 @@ test('staff limited to some branches only reach those branches', async (t) => {
       phone: '0000000000',
       timezone: 'Asia/Kolkata',
       settings: { create: {} },
+      subscription: { create: { features: { create: { feature: 'TOKENS' } } } },
     },
   });
   const organizationId = organization.id;
@@ -51,6 +52,7 @@ test('staff limited to some branches only reach those branches', async (t) => {
         prisma.membership.deleteMany(where),
         prisma.branch.deleteMany(where),
         prisma.businessSettings.deleteMany(where),
+        prisma.subscription.deleteMany(where),
         prisma.organization.deleteMany({ where: { id: organizationId } }),
         prisma.refreshSession.deleteMany({
           where: { userId: { in: userIds } },

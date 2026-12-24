@@ -245,6 +245,12 @@ async function seedOrganization(tx, example, demoHashes) {
     update: {},
   });
 
+  await tx.subscription.upsert({
+    where: { organizationId },
+    create: { organizationId, features: { create: { feature: 'TOKENS' } } },
+    update: {},
+  });
+
   for (const { email, firstName, lastName, role } of [
     example.owner,
     example.provider,

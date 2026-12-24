@@ -14,6 +14,12 @@ PostgreSQL stores QMS records in one schema. Prisma uses camelCase field names a
 
 Organizations, branches, services, providers and branch services keep Marathi and Hindi text in a nullable `translations` JSONB column shaped `{ "mr": { "name": "…" }, "hi": { … } }`. English stays in the regular columns. The shared schema in `@qms/validation` limits the languages and fields. Fee columns hold whole paise and the database rejects values outside 0 to 100,000,000.
 
+## Subscriptions
+
+`Subscription` holds one organization's prices, included branches, last paid day and grace period. `SubscriptionFeature` lists what it bought. `SubscriptionPayment` records payments, which are voided and never edited or deleted. An organization without a subscription has the base product only.
+
+No status is stored. The API works out whether a plan is active, in grace or paused from `activeUntil`, `graceDays` and `pausedAt` in the organization's time zone, so no job has to run and a changed date applies at once.
+
 ## Tenant constraints
 
 Tenant-linked foreign keys include `organizationId` so PostgreSQL can reject cross-organization links even if a caller supplies a valid ID from another tenant. A provider assignment references the branch-service link itself, so a service must be offered at that branch before a provider can be assigned. Foreign-key checks enforce relationships. Application authorization must still verify active memberships, roles, and record status before reading or changing data.

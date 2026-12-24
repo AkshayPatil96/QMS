@@ -49,6 +49,7 @@ test('tenant management applies permissions and scopes records to the active org
         prisma.membership.deleteMany({ where: { organizationId } }),
         prisma.branch.deleteMany({ where: { organizationId } }),
         prisma.businessSettings.deleteMany({ where: { organizationId } }),
+        prisma.subscription.deleteMany({ where: { organizationId } }),
         prisma.organization.deleteMany({ where: { id: organizationId } }),
         prisma.user.deleteMany({ where: { id: userId } }),
       ]);
@@ -68,6 +69,9 @@ test('tenant management applies permissions and scopes records to the active org
         phone: '0000000000',
         timezone: 'Europe/London',
         settings: { create: {} },
+        subscription: {
+          create: { features: { create: { feature: 'TOKENS' } } },
+        },
       },
     });
     organizationId.in.push(organization.id);

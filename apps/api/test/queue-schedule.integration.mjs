@@ -82,6 +82,7 @@ test('queues open and close on their opening hours', async (t) => {
       phone: '0000000000',
       timezone: timeZone,
       settings: { create: {} },
+      subscription: { create: { features: { create: { feature: 'TOKENS' } } } },
     },
   });
   const organizationId = organization.id;
@@ -110,6 +111,7 @@ test('queues open and close on their opening hours', async (t) => {
         prisma.membership.deleteMany(where),
         prisma.branch.deleteMany(where),
         prisma.businessSettings.deleteMany(where),
+        prisma.subscription.deleteMany(where),
         prisma.organization.deleteMany({ where: { id: organizationId } }),
         prisma.user.deleteMany({ where: { id: user.id } }),
       ]);

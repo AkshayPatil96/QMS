@@ -17,13 +17,18 @@ import {
   PRISMA,
 } from '../../infrastructure/infrastructure.module.js';
 import type { OpeningSlot } from '@qms/types';
+import { canStart, planAt, planSource } from '../subscriptions/plan.js';
 import {
   bookingClosesAt,
   nextOpening,
   upcomingSpecialDays,
 } from './opening-hours.js';
 import type { PublicBookingDto } from './public-queue.controller.js';
-import { onlineQuotaTokens, schedulesFor } from './queue-session.js';
+import {
+  onlineQuotaTokens,
+  publicQueues,
+  schedulesFor,
+} from './queue-session.js';
 import { isPastServiceDate } from './token-lifecycle.js';
 import { TokensService } from './tokens.service.js';
 
@@ -72,22 +77,21 @@ export class PublicQueueService {
                 providerLabel: true,
               },
             },
+            ...planSource,
           },
         });
         if (!organization)
           throw new NotFoundException('Public booking is unavailable');
-        const { id: organizationId, ...branding } = organization;
+        const {
+          id: organizationId,
+          timezone,
+          subscription,
+          ...branding
+        } = organization;
+        if (!canStart(planAt({ timezone, subscription }), 'TOKENS'))
+          return { organization: branding, offerings: [] };
         const queues = await tx.queue.findMany({
-          where: {
-            organizationId,
-            status: 'ACTIVE',
-            allowPublicBooking: true,
-            branchService: {
-              status: 'ACTIVE',
-              branch: { status: 'ACTIVE' },
-              service: { status: 'ACTIVE' },
-            },
-          },
+          where: { organizationId, ...publicQueues },
           orderBy: [{ name: 'asc' }, { id: 'asc' }],
           select: {
             id: true,

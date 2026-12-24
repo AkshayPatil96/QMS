@@ -76,6 +76,9 @@ model User {
   auditLogs       AuditLog[]
   mediaUploads    MediaAsset[]
 
+  recordedPayments SubscriptionPayment[] @relation("recordedPayments")
+  voidedPayments   SubscriptionPayment[] @relation("voidedPayments")
+
   @@map("users")
 }
 
@@ -101,6 +104,9 @@ model Organization {
   settings    BusinessSettings?
   auditLogs   AuditLog[]
   mediaAssets MediaAsset[]
+
+  subscription         Subscription?
+  subscriptionPayments SubscriptionPayment[]
 
   @@map("organizations")
 }
@@ -594,4 +600,91 @@ model MediaAsset {
   @@index([organizationId, kind])
   @@index([status, createdAt])
   @@map("media_assets")
+}
+
+// What an organization can buy. Named "feature" because a Service is a treatment.
+enum FeatureKey {
+  TOKENS
+  APPOINTMENTS
+  WHATSAPP
+  WEBSITE
+
+  @@map("feature_key")
+}
+
+enum WebsiteTier {
+  HOME
+  FULL
+  CUSTOM
+
+  @@map("website_tier")
+}
+
+enum PaymentMethod {
+  UPI
+  BANK
+  CASH
+  OTHER
+
+  @@map("payment_method")
+}
+
+// An organization without a row has the base product only.
+model Subscription {
+  organizationId        String    @id @map("organization_id") @db.Uuid
+  basePricePaise        Int       @default(0) @map("base_price_paise")
+  includedBranches      Int       @default(1) @map("included_branches")
+  extraBranchPricePaise Int       @default(0) @map("extra_branch_price_paise")
+  // Last paid day; null means no end date.
+  activeUntil           DateTime? @map("active_until") @db.Date
+  graceDays             Int       @default(7) @map("grace_days")
+  // Set only when an operator pauses by hand. Pausing for late payment follows the dates.
+  pausedAt              DateTime? @map("paused_at") @db.Timestamptz(3)
+  note                  String?
+  createdAt             DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt             DateTime  @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  organization Organization          @relation(fields: [organizationId], references: [id], onDelete: Restrict)
+  features     SubscriptionFeature[]
+
+  @@map("subscriptions")
+}
+
+model SubscriptionFeature {
+  organizationId String       @map("organization_id") @db.Uuid
+  feature        FeatureKey
+  // Per month; 0 is free.
+  pricePaise     Int          @default(0) @map("price_paise")
+  websiteTier    WebsiteTier? @map("website_tier")
+  // Last day of a trial; null means no end date.
+  endsOn         DateTime?    @map("ends_on") @db.Date
+  createdAt      DateTime     @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  subscription Subscription @relation(fields: [organizationId], references: [organizationId], onDelete: Cascade)
+
+  @@id([organizationId, feature])
+  @@map("subscription_features")
+}
+
+// Rows are never edited or deleted; a wrong entry is voided.
+model SubscriptionPayment {
+  id               String        @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  organizationId   String        @map("organization_id") @db.Uuid
+  amountPaise      Int           @map("amount_paise")
+  paidOn           DateTime      @map("paid_on") @db.Date
+  method           PaymentMethod
+  reference        String?
+  coversFrom       DateTime      @map("covers_from") @db.Date
+  coversUntil      DateTime      @map("covers_until") @db.Date
+  recordedByUserId String        @map("recorded_by_user_id") @db.Uuid
+  createdAt        DateTime      @default(now()) @map("created_at") @db.Timestamptz(3)
+  voidedAt         DateTime?     @map("voided_at") @db.Timestamptz(3)
+  voidedByUserId   String?       @map("voided_by_user_id") @db.Uuid
+
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Restrict)
+  recordedBy   User         @relation("recordedPayments", fields: [recordedByUserId], references: [id], onDelete: Restrict)
+  voidedBy     User?        @relation("voidedPayments", fields: [voidedByUserId], references: [id], onDelete: Restrict)
+
+  @@index([organizationId, paidOn])
+  @@map("subscription_payments")
 }

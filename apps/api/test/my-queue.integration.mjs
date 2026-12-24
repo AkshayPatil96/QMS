@@ -32,6 +32,7 @@ test('providers serve only their own tokens; desks find tokens and keep prefixes
       phone: '0000000000',
       timezone: 'Asia/Kolkata',
       settings: { create: {} },
+      subscription: { create: { features: { create: { feature: 'TOKENS' } } } },
     },
   });
   const organizationId = organization.id;
@@ -52,6 +53,7 @@ test('providers serve only their own tokens; desks find tokens and keep prefixes
         prisma.membership.deleteMany(where),
         prisma.branch.deleteMany(where),
         prisma.businessSettings.deleteMany(where),
+        prisma.subscription.deleteMany(where),
         prisma.organization.deleteMany({ where: { id: organizationId } }),
         prisma.refreshSession.deleteMany({
           where: { userId: { in: userIds } },

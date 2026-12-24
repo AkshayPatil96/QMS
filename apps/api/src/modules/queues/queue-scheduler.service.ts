@@ -11,6 +11,7 @@ import {
   type DatabaseClient,
   PRISMA,
 } from '../../infrastructure/infrastructure.module.js';
+import { canStart, planAt, planSource } from '../subscriptions/plan.js';
 import { scheduleSteps } from './opening-hours.js';
 import { schedulesFor, unresolvedTokenStatuses } from './queue-session.js';
 import { QueuesService } from './queues.service.js';
@@ -65,7 +66,14 @@ export class QueueSchedulerService
           organizationId: true,
           weeklyHours: true,
           branchService: {
-            select: { branch: { select: { timezone: true } } },
+            select: {
+              branch: {
+                select: {
+                  timezone: true,
+                  organization: { select: planSource },
+                },
+              },
+            },
           },
           sessions: {
             where: { status: { in: ['OPEN', 'PAUSED'] } },
@@ -122,11 +130,23 @@ export class QueueSchedulerService
           ),
         );
         const tenant = { organizationId: queue.organizationId };
+        const mayOpen = canStart(
+          planAt(queue.branchService.branch.organization, now),
+          'TOKENS',
+          'APPOINTMENTS',
+        );
         try {
           for (const step of steps) {
-            if (step.type === 'OPEN')
-              await this.queues.openSession(null, tenant, queue.id, step.slot);
-            else if (session)
+            if (step.type === 'OPEN') {
+              // Not a failure to log each minute; open sessions still close below.
+              if (mayOpen)
+                await this.queues.openSession(
+                  null,
+                  tenant,
+                  queue.id,
+                  step.slot,
+                );
+            } else if (session)
               await this.queues.changeSession(
                 null,
                 tenant,

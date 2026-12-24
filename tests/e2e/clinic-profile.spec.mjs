@@ -92,6 +92,11 @@ test('dental owner records a fee, doctor credentials and Marathi names', async (
   await expect(
     page.getByRole('heading', { name: 'Fees and doctors' }),
   ).toBeVisible();
+  // The demo queue is not open to online booking.
+  await expect(page.getByRole('button', { name: 'Print' })).toBeVisible();
+  await expect(page.getByRole('link', { name: 'Join the queue' })).toHaveCount(
+    0,
+  );
   await page.getByRole('link', { name: 'मराठी', exact: true }).click();
   await expect(page).toHaveURL(/\/c\/demo-smile-care-dental\/rates\?lang=mr$/);
   await expect(

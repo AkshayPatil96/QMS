@@ -15,6 +15,7 @@ import {
   type DatabaseClient,
   PRISMA,
 } from '../../infrastructure/infrastructure.module.js';
+import { planAt, planSource } from '../subscriptions/plan.js';
 import type { AddMembershipDto, ListMembershipsDto } from './membership.dto.js';
 
 const memberSelect = {
@@ -165,16 +166,25 @@ export class MembershipsService {
             slug: true,
             businessCategory: true,
             status: true,
+            ...planSource,
           },
         },
       },
       orderBy: [{ organization: { name: 'asc' } }, { organizationId: 'asc' }],
     });
     // Same rule as findActiveTenant: owners and unlimited members see all.
-    return memberships.map(({ branches, ...membership }) => ({
-      ...membership,
-      allBranches: membership.role === 'OWNER' || !branches.length,
-    }));
+    return memberships.map(
+      ({
+        role,
+        branches,
+        organization: { timezone, subscription, ...organization },
+      }) => ({
+        role,
+        organization,
+        allBranches: role === 'OWNER' || !branches.length,
+        plan: planAt({ timezone, subscription }),
+      }),
+    );
   }
 
   async list(
