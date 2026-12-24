@@ -2,8 +2,16 @@
   "name": "@qms/validation",
   "private": true,
   "version": "0.0.0",
-  "main": "./dist/index.js",
-  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    },
+    "./site-template": {
+      "types": "./dist/site-template.d.ts",
+      "default": "./dist/site-template.js"
+    }
+  },
   "scripts": {
     "build": "tsc",
     "lint": "eslint .",

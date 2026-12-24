@@ -79,6 +79,9 @@ model User {
   recordedPayments SubscriptionPayment[] @relation("recordedPayments")
   voidedPayments   SubscriptionPayment[] @relation("voidedPayments")
 
+  approvedWebsites  Website[]
+  publishedWebsites WebsiteVersion[]
+
   @@map("users")
 }
 
@@ -107,6 +110,9 @@ model Organization {
 
   subscription         Subscription?
   subscriptionPayments SubscriptionPayment[]
+
+  website         Website?
+  websiteVersions WebsiteVersion[]
 
   @@map("organizations")
 }
@@ -590,6 +596,7 @@ enum MediaKind {
   LOGO
   PROVIDER_PHOTO
   REGISTRATION_CERTIFICATE
+  SITE_PHOTO
 
   @@map("media_kind")
 }
@@ -711,4 +718,44 @@ model SubscriptionPayment {
 
   @@index([organizationId, paidOn])
   @@map("subscription_payments")
+}
+
+// A clinic's public site. Text and photos only: doctors, fees and hours are
+// always read from the clinic's own records.
+model Website {
+  organizationId        String    @id @map("organization_id") @db.Uuid
+  // Free address: <address>.<SITES_DOMAIN>.
+  address               String    @unique
+  draft                 Json
+  // Null while the site is offline.
+  publishedVersionId    String?   @map("published_version_id") @db.Uuid
+  // Terms and Privacy are approved once, before the first publish.
+  legalApprovedAt       DateTime? @map("legal_approved_at") @db.Timestamptz(3)
+  legalApprovedByUserId String?   @map("legal_approved_by_user_id") @db.Uuid
+  createdAt             DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt             DateTime  @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  organization     Organization    @relation(fields: [organizationId], references: [id], onDelete: Restrict)
+  publishedVersion WebsiteVersion? @relation(fields: [organizationId, publishedVersionId], references: [organizationId, id], onDelete: Restrict)
+  legalApprovedBy  User?           @relation(fields: [legalApprovedByUserId], references: [id], onDelete: Restrict)
+
+  @@map("websites")
+}
+
+// Rows are never changed or deleted, so there is a record of who published what.
+model WebsiteVersion {
+  id                String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  organizationId    String   @map("organization_id") @db.Uuid
+  number            Int
+  content           Json
+  publishedByUserId String   @map("published_by_user_id") @db.Uuid
+  publishedAt       DateTime @default(now()) @map("published_at") @db.Timestamptz(3)
+
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Restrict)
+  publishedBy  User         @relation(fields: [publishedByUserId], references: [id], onDelete: Restrict)
+  websites     Website[]
+
+  @@unique([organizationId, number])
+  @@unique([organizationId, id])
+  @@map("website_versions")
 }

@@ -74,6 +74,8 @@ const schema = z.object({
       .url({ protocol: /^https?$/ })
       .transform((value) => value.replace(/\/+$/, '')),
   ),
+  // Clinic sites get <address>.<this domain>. Empty turns clinic sites off.
+  SITES_DOMAIN: optional(z.hostname().toLowerCase()),
   SWAGGER_ENABLED: z
     .enum(['true', 'false'])
     .default('false')
@@ -123,5 +125,8 @@ export function validateEnvironment(
     throw new Error(
       `Set every file storage variable or none: missing ${missing.join(', ')}`,
     );
+  // Browsers send every *.localhost address to this computer.
+  if (result.data.NODE_ENV !== 'production')
+    result.data.SITES_DOMAIN ??= 'localhost';
   return result.data;
 }

@@ -136,7 +136,8 @@ export type Membership = {
   /** Empty means every branch. */
   branchIds: string[];
 };
-export type MediaKind = 'LOGO' | 'PROVIDER_PHOTO' | 'REGISTRATION_CERTIFICATE';
+export type MediaKind =
+  'LOGO' | 'PROVIDER_PHOTO' | 'REGISTRATION_CERTIFICATE' | 'SITE_PHOTO';
 /** A finished upload; url is null for private files such as certificates. */
 export type MediaAsset = {
   id: string;
@@ -633,3 +634,102 @@ export type RateCard = {
   }[];
   updatedAt: string;
 };
+
+export type SiteLanguage = 'en' | 'mr' | 'hi';
+export type SiteDesign = 'signboard' | 'letterhead' | 'courtyard';
+/** Plain text. A missing language falls back to English. */
+export type SiteText = Partial<Record<SiteLanguage, string>>;
+export type SitePhoto = {
+  /** A SITE_PHOTO file of the same organization. */
+  id: string;
+  description?: SiteText;
+};
+/** Doctors, fees, hours and contact details are never copied into a section. */
+export type SiteSection = {
+  id: string;
+  hidden?: boolean;
+  heading?: SiteText;
+} & (
+  | {
+      type: 'intro';
+      text?: SiteText;
+      photo: SitePhoto | null;
+      buttons: ('queue' | 'call' | 'directions')[];
+    }
+  | { type: 'text'; text?: SiteText; photo: SitePhoto | null }
+  | { type: 'list'; items: SiteText[] }
+  | { type: 'doctors' | 'services' | 'timings' | 'contact' }
+  | { type: 'photos'; photos: SitePhoto[] }
+  | { type: 'questions'; items: { question: SiteText; answer: SiteText }[] }
+);
+export type SitePage = {
+  /** Fixed pages use their own name; pages the clinic adds use any other id. */
+  id: string;
+  /** Path after the language. Home is empty. */
+  slug: string;
+  title: SiteText;
+  description?: SiteText;
+  hidden?: boolean;
+  sections: SiteSection[];
+};
+export type SiteContent = {
+  design: SiteDesign;
+  /** Always includes English. */
+  languages: SiteLanguage[];
+  pages: SitePage[];
+};
+export type PublicSiteDoctor = Omit<
+  RateCard['providers'][number],
+  'weeklyHours'
+> & {
+  /** The doctor's page: /doctors/<slug>. */
+  slug: string;
+  /** Timings by branch slug. A branch without timings is left out. */
+  hours: { branch: string; weeklyHours: WeeklyHours }[];
+};
+export type PublicSiteService = {
+  id: string;
+  name: string;
+  description: string | null;
+  translations: Translations<'name' | 'description'>;
+  offers: {
+    branch: string;
+    /** Paise; 0 is free and null is not published. */
+    feePaise: number | null;
+    feeNote: string | null;
+    translations: Translations<'feeNote'>;
+    /** Every doctor who offers it here. The fee is null when it is the branch fee. */
+    doctors: { id: string; feePaise: number | null }[];
+  }[];
+};
+/** What a visitor of a clinic's site can see. Draft text is never included. */
+export type PublicSite = {
+  organization: Pick<
+    Organization,
+    | 'name'
+    | 'slug'
+    | 'phone'
+    | 'timezone'
+    | 'logoUrl'
+    | 'brandColor'
+    | 'translations'
+  >;
+  branches: RateCard['branch'][];
+} & (
+  | {
+      /** Only the contact details are shown. */
+      state: 'PAUSED';
+    }
+  | {
+      state: 'LIVE';
+      /** HOME has the home page, Terms and Privacy only. */
+      tier: 'HOME' | 'FULL';
+      content: SiteContent;
+      /** Addresses of the photos used in the content, by id. */
+      photos: Record<string, string>;
+      /** False when the booking page has no queue to join. */
+      bookingAvailable: boolean;
+      doctors: PublicSiteDoctor[];
+      services: PublicSiteService[];
+    }
+);

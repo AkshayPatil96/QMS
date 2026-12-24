@@ -7,6 +7,7 @@ import {
 } from '@nestjs/common';
 import type { Prisma } from '@qms/database';
 import type { OrganizationSubscription, SubscriptionPayment } from '@qms/types';
+import { availableFeatures } from '@qms/validation';
 import type { TenantContext } from '../../common/access.js';
 import type { PageDto } from '../../common/dto.js';
 import {
@@ -171,7 +172,11 @@ export class SubscriptionsService {
         update: {
           ...terms,
           updatedAt: new Date(),
-          features: { deleteMany: {}, create },
+          // Websites set up for demos stay until they can be sold here.
+          features: {
+            deleteMany: { feature: { in: [...availableFeatures] } },
+            create,
+          },
         },
       });
       return this.finish(tx, actorUserId, 'subscription.updated', before);
@@ -281,10 +286,7 @@ export class SubscriptionsService {
     });
   }
 
-  private async find(
-    client: Pick<Prisma.TransactionClient, 'organization'>,
-    id: string,
-  ) {
+  private async find(client: Pick<DatabaseClient, 'organization'>, id: string) {
     const organization = await client.organization.findUnique({
       where: { id },
       select: source,

@@ -11,7 +11,7 @@
     "db:generate": "prisma generate",
     "db:migrate": "prisma migrate deploy",
     "db:test": "node --test test/*.test.mjs",
-    "db:seed": "pnpm db:generate && pnpm build && prisma db seed",
+    "db:seed": "pnpm --filter @qms/validation build && pnpm db:generate && pnpm build && prisma db seed",
     "db:studio": "prisma studio"
   },
   "dependencies": {
@@ -22,6 +22,7 @@
   "devDependencies": {
     "@qms/eslint-config": "workspace:*",
     "@qms/typescript-config": "workspace:*",
+    "@qms/validation": "workspace:*",
     "@types/node": "^24.0.0",
     "eslint": "10.16.0",
     "prisma": "7.10.1",
