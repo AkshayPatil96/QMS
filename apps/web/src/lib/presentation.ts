@@ -260,7 +260,12 @@ export function tokenAnnouncement(label: string, counter: string | null) {
   return `Token ${spoken}. Please go to ${counter ?? 'reception'}.`;
 }
 
-const weekdayShort = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+const weekdayShort = {
+  en: ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'],
+  mr: ['रवि', 'सोम', 'मंगळ', 'बुध', 'गुरु', 'शुक्र', 'शनि'],
+  hi: ['रवि', 'सोम', 'मंगल', 'बुध', 'गुरु', 'शुक्र', 'शनि'],
+};
+const closedWord = { en: 'Closed', mr: 'बंद', hi: 'बंद' };
 export const weekdayNames = [
   'Sunday',
   'Monday',
@@ -278,30 +283,34 @@ export function clockLabel(time: string) {
   return `${hours % 12 || 12}:${String(minutes).padStart(2, '0')} ${hours < 12 ? 'AM' : 'PM'}`;
 }
 
-export function slotsLabel(slots: { open: string; close: string }[]) {
+export function slotsLabel(
+  slots: { open: string; close: string }[],
+  lang: RateCardLanguage = 'en',
+) {
   return (
     slots
       .map(({ open, close }) => `${clockLabel(open)}–${clockLabel(close)}`)
-      .join(', ') || 'Closed'
+      .join(', ') || closedWord[lang]
   );
 }
 
 /** Consecutive days with the same hours share a row: Mon–Fri, Sat, Sun. */
-export function hoursSummary(weeklyHours: { open: string; close: string }[][]) {
+export function hoursSummary(
+  weeklyHours: { open: string; close: string }[][],
+  lang: RateCardLanguage = 'en',
+) {
+  const names = weekdayShort[lang];
   const rows: { days: string; hours: string }[] = [];
   let first = mondayFirst[0]!;
   let last = first;
-  const hours = (day: number) => slotsLabel(weeklyHours[day] ?? []);
+  const hours = (day: number) => slotsLabel(weeklyHours[day] ?? [], lang);
   for (const day of [...mondayFirst.slice(1), undefined]) {
     if (day !== undefined && hours(day) === hours(last)) {
       last = day;
       continue;
     }
     rows.push({
-      days:
-        first === last
-          ? weekdayShort[first]!
-          : `${weekdayShort[first]}–${weekdayShort[last]}`,
+      days: first === last ? names[first]! : `${names[first]}–${names[last]}`,
       hours: hours(last),
     });
     if (day !== undefined) first = last = day;

@@ -239,6 +239,50 @@ export const daySlotsSchema = z
 
 export const weeklyHoursSchema = z.array(daySlotsSchema).length(7);
 
+// Hours shown to patients. A week with no hours at all means "not given".
+export const publishedHoursSchema = weeklyHoursSchema
+  .nullable()
+  .transform((week) =>
+    week?.some((slots) => slots.length)
+      ? week.map((slots) =>
+          [...slots].sort((a, b) => a.open.localeCompare(b.open)),
+        )
+      : null,
+  );
+
+export const mapsUrlMax = 2048;
+const googleMapsPaths: Record<string, RegExp> = {
+  'maps.app.goo.gl': /^\/[\w-]+\/?$/,
+  'goo.gl': /^\/maps\/[\w-]+\/?$/,
+  'google.com': /^\/maps(\/|$)/,
+  'www.google.com': /^\/maps(\/|$)/,
+  'google.co.in': /^\/maps(\/|$)/,
+  'www.google.co.in': /^\/maps(\/|$)/,
+  'maps.google.com': /^\/(maps(\/|$)|$)/,
+  'maps.google.co.in': /^\/(maps(\/|$)|$)/,
+};
+
+// Only Google Maps, so a public page can't send patients anywhere else. Checks
+// and returns the parsed link, because browsers resolve parts such as /../ that
+// would turn a maps link into Google's redirect page.
+export function normalizeMapsUrl(value: string) {
+  let url: URL;
+  try {
+    url = new URL(value.trim());
+  } catch {
+    return null;
+  }
+  if (url.protocol !== 'https:' || url.username || url.password) return null;
+  const allowed = Object.hasOwn(googleMapsPaths, url.host)
+    ? googleMapsPaths[url.host]
+    : undefined;
+  return allowed?.test(url.pathname) && url.href.length <= mapsUrlMax
+    ? url.href
+    : null;
+}
+export const mapsUrlHint =
+  'Paste a Google Maps link, such as https://maps.app.goo.gl/…';
+
 export const specialDaySchema = z
   .object({
     from: z.string().regex(queueServiceDatePattern, 'Choose a date'),

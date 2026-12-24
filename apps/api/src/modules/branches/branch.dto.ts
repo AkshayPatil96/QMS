@@ -1,5 +1,7 @@
 import { ApiProperty, ApiPropertyOptional, PartialType } from '@nestjs/swagger';
 import { EstablishmentType, Prisma, RecordStatus } from '@qms/database';
+import { mapsUrlHint, mapsUrlMax, normalizeMapsUrl } from '@qms/validation';
+import { Transform } from 'class-transformer';
 import {
   IsEnum,
   IsOptional,
@@ -14,6 +16,7 @@ import {
   ifProvided,
   OptionalText,
   PhoneNumber,
+  PublishedHours,
   slugPattern,
   trim,
   Translations,
@@ -93,6 +96,23 @@ export class CreateBranchDto {
   @IsOptional()
   @IsUUID()
   registrationCertificateId?: string | null;
+
+  @ApiPropertyOptional({
+    type: String,
+    nullable: true,
+    maxLength: mapsUrlMax,
+    description: 'An https Google Maps link',
+  })
+  @IsOptional()
+  @Transform(({ value }: { value: unknown }) =>
+    typeof value === 'string' ? (normalizeMapsUrl(value) ?? '') : value,
+  )
+  @IsString({ message: mapsUrlHint })
+  @Length(1, mapsUrlMax, { message: mapsUrlHint })
+  mapsUrl?: string | null;
+
+  @PublishedHours()
+  weeklyHours?: Prisma.InputJsonValue | Prisma.NullableJsonNullValueInput;
 
   @Translations('branch')
   translations?: Prisma.InputJsonValue | Prisma.NullableJsonNullValueInput;

@@ -1,6 +1,11 @@
 'use client';
 
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import {
+  queryOptions,
+  useMutation,
+  useQuery,
+  useQueryClient,
+} from '@tanstack/react-query';
 import type {
   OrganizationRole,
   Page,
@@ -12,6 +17,7 @@ import type {
   QueueTokenDetail,
   QueueTokenStatus,
 } from '@qms/types';
+import type { HoursSource } from '@/components/weekly-hours';
 import { api, ApiError, listOptions } from '@/lib/api';
 import { canManage } from '@/lib/presentation';
 
@@ -41,9 +47,8 @@ export function queueAcceptsIntake(queue: QueueSummary) {
   );
 }
 
-export function useQueues(organizationId?: string) {
-  return useQuery({
-    ...live,
+const queueList = (organizationId?: string) =>
+  queryOptions({
     queryKey: [...key(organizationId), 'list'],
     enabled: !!organizationId,
     queryFn: ({ signal }) =>
@@ -52,6 +57,22 @@ export function useQueues(organizationId?: string) {
         signal,
       ),
   });
+
+export function useQueues(organizationId?: string) {
+  return useQuery({ ...queueList(organizationId), ...live });
+}
+
+/** Queue hours at a branch, to fill other hours from. Not refreshed live. */
+export function useQueueHours(organizationId?: string) {
+  const { data = [] } = useQuery(queueList(organizationId));
+  return (branchId?: string): HoursSource[] =>
+    data
+      .filter(
+        (queue) =>
+          queue.branchId === branchId &&
+          queue.weeklyHours.some((slots) => slots.length),
+      )
+      .map(({ name, weeklyHours }) => ({ label: name, hours: weeklyHours }));
 }
 
 export function useQueueProviders(organizationId: string) {

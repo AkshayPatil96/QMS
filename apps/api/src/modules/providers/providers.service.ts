@@ -1,5 +1,5 @@
 import { Inject, Injectable, NotFoundException } from '@nestjs/common';
-import type { Prisma } from '@qms/database';
+import { Prisma } from '@qms/database';
 import type { TenantContext } from '../../common/access.js';
 import { branchWhere, requireBranch } from '../../common/branch-scope.js';
 import type { ListRecordsDto } from '../../common/dto.js';
@@ -15,6 +15,7 @@ import type {
   CreateProviderDto,
   ListProvidersDto,
   SetProviderAssignmentDto,
+  SetProviderHoursDto,
   UpdateProviderDto,
 } from './provider.dto.js';
 
@@ -53,10 +54,17 @@ export class ProvidersService {
     };
   }
 
-  async get({ organizationId }: TenantContext, id: string) {
+  async get(tenant: TenantContext, id: string) {
+    const { organizationId } = tenant;
     const provider = await this.prisma.serviceProvider.findUnique({
       where: { organizationId_id: { organizationId, id } },
-      include,
+      include: {
+        ...include,
+        branchHours: {
+          where: branchWhere(tenant),
+          select: { branchId: true, weeklyHours: true },
+        },
+      },
     });
     if (!provider) throw new NotFoundException('Provider not found');
     return this.withPhoto(provider);
@@ -220,6 +228,52 @@ export class ProvidersService {
         },
       });
       return assignment;
+    });
+  }
+
+  setBranchHours(
+    actorUserId: string,
+    tenant: TenantContext,
+    { providerId, branchId }: { providerId: string; branchId: string },
+    { weeklyHours }: SetProviderHoursDto,
+  ) {
+    const { organizationId } = tenant;
+    requireBranch(tenant, branchId, 'Branch not found');
+    return this.prisma.$transaction(async (tx) => {
+      const id = (value: string) => ({
+        where: { organizationId_id: { organizationId, id: value } },
+        select: { id: true },
+      });
+      if (!(await tx.serviceProvider.findUnique(id(providerId))))
+        throw new NotFoundException('Provider not found');
+      if (!(await tx.branch.findUnique(id(branchId))))
+        throw new NotFoundException('Branch not found');
+      if (weeklyHours === Prisma.DbNull)
+        await tx.providerBranchHours.deleteMany({
+          where: { organizationId, providerId, branchId },
+        });
+      else {
+        const hours = weeklyHours as Prisma.InputJsonValue;
+        await tx.providerBranchHours.upsert({
+          where: { providerId_branchId: { providerId, branchId } },
+          create: { organizationId, providerId, branchId, weeklyHours: hours },
+          update: { weeklyHours: hours },
+        });
+      }
+      await tx.auditLog.create({
+        data: {
+          organizationId,
+          actorUserId,
+          action: 'provider_hours.updated',
+          entityType: 'ServiceProvider',
+          entityId: providerId,
+          metadata: { branchId },
+        },
+      });
+      return {
+        branchId,
+        weeklyHours: weeklyHours === Prisma.DbNull ? null : weeklyHours,
+      };
     });
   }
 

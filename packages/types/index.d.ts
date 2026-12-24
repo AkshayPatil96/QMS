@@ -123,6 +123,8 @@ export type BusinessSettings = {
   providerLabel: string;
   serviceLabel: string;
   defaultLocale: string;
+  /** Covers every public page, including the rate card. */
+  showDoctorPhotos: boolean;
 };
 export type Membership = {
   id: string;
@@ -167,6 +169,9 @@ export type Branch = {
   registrationValidUntil: string | null;
   registrationCertificateId: string | null;
   registrationCertificate: Pick<MediaAsset, 'id' | 'fileName'> | null;
+  mapsUrl: string | null;
+  /** Shown to patients; queues keep their own hours. Null is not given. */
+  weeklyHours: WeeklyHours | null;
   translations: Translations<'name' | 'addressLine1' | 'addressLine2' | 'city'>;
   status: Status;
 };
@@ -195,6 +200,12 @@ export type Provider = {
   userId: string | null;
   status: Status;
 };
+/** When a doctor sees patients at a branch. */
+export type ProviderBranchHours = {
+  branchId: string;
+  weeklyHours: WeeklyHours;
+};
+export type ProviderDetails = Provider & { branchHours: ProviderBranchHours[] };
 export type BranchService = {
   id: string;
   branchId: string;
@@ -584,6 +595,8 @@ export type RateCard = {
     | 'establishmentType'
     | 'registrationNumber'
     | 'registrationAuthority'
+    | 'mapsUrl'
+    | 'weeklyHours'
     | 'translations'
   > & {
     /** YYYY-MM-DD */
@@ -592,7 +605,7 @@ export type RateCard = {
   branches: Pick<Branch, 'slug' | 'name' | 'translations'>[];
   /** False when the booking page has no queue to join. */
   bookingAvailable: boolean;
-  providers: Pick<
+  providers: (Pick<
     Provider,
     | 'id'
     | 'displayName'
@@ -600,9 +613,13 @@ export type RateCard = {
     | 'qualifications'
     | 'registrationCouncil'
     | 'registrationNumber'
-    | 'photoUrl'
     | 'translations'
-  >[];
+  > & {
+    /** Null unless the clinic shows doctor photos on public pages. */
+    photoUrl: string | null;
+    /** Timings at this branch; null is not given. */
+    weeklyHours: WeeklyHours | null;
+  })[];
   services: {
     id: string;
     name: string;

@@ -1,6 +1,7 @@
 import { ApiProperty, ApiPropertyOptional, PartialType } from '@nestjs/swagger';
 import { Transform, Type } from 'class-transformer';
 import {
+  IsBoolean,
   IsDefined,
   IsEmail,
   IsEnum,
@@ -140,6 +141,14 @@ export class UpdateBusinessSettingsDto {
   @SupportedLocale()
   @MaxLength(35)
   defaultLocale?: string;
+
+  @ApiPropertyOptional({
+    default: false,
+    description: 'Show doctor photos on public pages, including the rate card',
+  })
+  @ifProvided()
+  @IsBoolean()
+  showDoctorPhotos?: boolean;
 }
 
 export class CreateOrganizationDto extends OrganizationProfileDto {

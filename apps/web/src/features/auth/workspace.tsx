@@ -100,6 +100,7 @@ export const defaultSettings: BusinessSettings = {
   providerLabel: 'Provider',
   serviceLabel: 'Service',
   defaultLocale: 'en-IN',
+  showDoctorPhotos: false,
 };
 
 // Organizations created before settings existed return 404; treat that as defaults.

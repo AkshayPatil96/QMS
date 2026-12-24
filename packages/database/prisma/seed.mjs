@@ -11,6 +11,11 @@ const reception = {
   lastName: 'Rao',
   role: 'RECEPTIONIST',
 };
+// Monday to Saturday, closed on Sunday.
+const weekOf = (...slots) => [[], ...Array.from({ length: 6 }, () => slots)];
+const morning = { open: '09:00', close: '13:00' };
+const evening = { open: '17:00', close: '20:00' };
+
 const examples = [
   {
     name: 'City Care Clinic',
@@ -23,6 +28,7 @@ const examples = [
       hi: { name: 'सिटी केयर क्लिनिक' },
     },
     registrationNumber: 'DEMO-REG-0001',
+    weeklyHours: weekOf(morning, evening),
     settings: {
       customerLabel: 'Patient',
       providerLabel: 'Doctor',
@@ -43,6 +49,7 @@ const examples = [
       qualifications: 'MBBS, MD (Medicine)',
       registrationCouncil: 'Maharashtra Medical Council',
       registrationNumber: 'MMC-DEMO-1001',
+      weeklyHours: weekOf({ open: '10:00', close: '13:00' }, evening),
       translations: {
         mr: {
           displayName: 'मीरा शहा',
@@ -89,6 +96,7 @@ const examples = [
       hi: { name: 'स्माइल केयर डेंटल क्लिनिक' },
     },
     registrationNumber: 'DEMO-REG-0002',
+    weeklyHours: weekOf({ open: '10:00', close: '18:00' }),
     settings: {
       customerLabel: 'Patient',
       providerLabel: 'Dentist',
@@ -293,6 +301,8 @@ async function seedOrganization(tx, example, demoHashes) {
       registrationNumber: example.registrationNumber,
       registrationAuthority: 'Demo Municipal Corporation',
       registrationValidUntil: new Date('2028-03-31T00:00:00Z'),
+      mapsUrl: 'https://www.google.com/maps/search/?api=1&query=Mumbai+400001',
+      weeklyHours: example.weeklyHours,
       translations: {
         mr: { name: 'मुख्य शाखा', city: 'नमुना शहर' },
         hi: { name: 'मुख्य शाखा', city: 'नमूना शहर' },
@@ -310,6 +320,7 @@ async function seedOrganization(tx, example, demoHashes) {
     registrationCouncil,
     registrationNumber,
     translations: providerTranslations,
+    weeklyHours,
   } = example.provider;
   await tx.serviceProvider.upsert({
     where: { organizationId_id: { organizationId, id: providerId } },
@@ -325,6 +336,7 @@ async function seedOrganization(tx, example, demoHashes) {
       registrationCouncil,
       registrationNumber,
       translations: providerTranslations,
+      branchHours: weeklyHours && { create: { branchId, weeklyHours } },
     },
     update: {},
   });

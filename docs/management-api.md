@@ -14,7 +14,7 @@ All paths below use `/api/v1`. Sign in first. Browser requests that modify recor
 
 Profile updates can change `name`, `slug`, `businessCategory`, `email`, `phone`, `timezone`, and `logoUrl`. Send `logoUrl: null` to clear the logo. The tenant route also accepts `translations` (see below). Platform administrators change organization status through the existing `/admin/organizations/:id/status` route.
 
-Settings updates can change `customerLabel`, `providerLabel`, `serviceLabel`, and `defaultLocale`.
+Settings updates can change `customerLabel`, `providerLabel`, `serviceLabel`, `defaultLocale`, and `showDoctorPhotos`. Doctor photos are left out of public pages, including the rate card, until `showDoctorPhotos` is `true`.
 
 ## Subscriptions and payments
 
@@ -80,6 +80,7 @@ The API returns `403` if the caller lacks permission for the requested organizat
 | `PATCH` | `/providers/:providerId`                                  | Owner or admin                                            |
 | `GET`   | `/providers/:providerId/assignments`                      | Owner, admin, receptionist, or the provider's linked user |
 | `PUT`   | `/providers/:providerId/assignments/:branchId/:serviceId` | Owner or admin                                            |
+| `PUT`   | `/providers/:providerId/branches/:branchId/hours`         | Owner or admin                                            |
 
 Services require a `name` and positive `defaultDurationMinutes`. Providers require `firstName`, `lastName`, and `displayName`. A provider's optional `userId` must belong to a member of the same organization. Set `userId: null` to unlink the account.
 
@@ -90,6 +91,24 @@ All lists use the same pagination response as branches. Service lists support `s
 ## Clinic profile and translations
 
 Providers accept `qualifications`, `registrationCouncil` and `registrationNumber`, each clearable with `null`.
+
+Branches accept `mapsUrl` (an `https` Google Maps link) and `weeklyHours`. The hours route for a provider requires `weeklyHours`, the times they see patients at that branch. Both are shown to patients and never open or close a queue. The value has seven days, Sunday first, with up to four slots each, in the branch time zone:
+
+```json
+{
+  "weeklyHours": [
+    [],
+    [{ "open": "09:00", "close": "13:00" }],
+    [],
+    [],
+    [],
+    [],
+    []
+  ]
+}
+```
+
+`null`, or a week without any slot, means the hours are not given. `GET /providers/:providerId` also returns `branchHours`, a list of `{ branchId, weeklyHours }` for the branches the caller can access.
 
 Organizations, branches, services, providers and branch services accept `translations` with Marathi (`mr`) and Hindi (`hi`) values. English stays in the record's own fields, and a missing translation falls back to English. Blank values are dropped and `null` clears every translation. Other languages or fields return `400`.
 

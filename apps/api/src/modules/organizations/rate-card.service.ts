@@ -38,6 +38,7 @@ export class RateCardService {
         brandColor: true,
         translations: true,
         updatedAt: true,
+        settings: { select: { showDoctorPhotos: true } },
         branches: {
           where: active,
           orderBy: [{ name: 'asc' }, { id: 'asc' }],
@@ -55,6 +56,7 @@ export class RateCardService {
       updatedAt,
       timezone,
       subscription,
+      settings,
       ...brand
     } = organization;
     const branch = await this.prisma.branch.findFirst({
@@ -72,8 +74,13 @@ export class RateCardService {
         registrationNumber: true,
         registrationAuthority: true,
         registrationValidUntil: true,
+        mapsUrl: true,
+        weeklyHours: true,
         translations: true,
         updatedAt: true,
+        providerHours: {
+          select: { providerId: true, weeklyHours: true, updatedAt: true },
+        },
         branchServices: {
           where: { ...active, service: active },
           orderBy: [{ service: { name: 'asc' } }, { serviceId: 'asc' }],
@@ -125,27 +132,35 @@ export class RateCardService {
       }));
     const {
       branchServices,
+      providerHours,
       registrationValidUntil,
       updatedAt: branchUpdatedAt,
       ...details
     } = branch;
     const changes = [updatedAt, branchUpdatedAt];
+    const hours = new Map(providerHours.map((row) => [row.providerId, row]));
     const providers = new Map<
       string,
       Omit<
         (typeof branchServices)[number]['assignments'][number]['provider'],
         'photo' | 'updatedAt'
-      > & { photoUrl: string | null }
+      > & { photoUrl: string | null; weeklyHours: Prisma.JsonValue }
     >();
     const services = branchServices.map((offer) => {
       changes.push(offer.updatedAt, offer.service.updatedAt);
       const providerFees = [];
       for (const { feePaise, updatedAt, provider } of offer.assignments) {
         const { photo, updatedAt: providerUpdatedAt, ...profile } = provider;
+        const timings = hours.get(provider.id);
         changes.push(updatedAt, providerUpdatedAt);
+        if (timings) changes.push(timings.updatedAt);
         providers.set(provider.id, {
           ...profile,
-          photoUrl: photo && this.storage.publicUrl(photo.storageKey),
+          photoUrl:
+            photo && settings?.showDoctorPhotos
+              ? this.storage.publicUrl(photo.storageKey)
+              : null,
+          weeklyHours: timings?.weeklyHours ?? null,
         });
         if (feePaise !== null && feePaise !== offer.feePaise)
           providerFees.push({ providerId: provider.id, feePaise });

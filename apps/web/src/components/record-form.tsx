@@ -7,12 +7,14 @@ import { z } from 'zod';
 import type { MediaKind } from '@qms/types';
 import { MediaInput, type MediaPreview } from '@/components/media-input';
 import { ErrorNotice } from '@/components/ui';
+import { HoursInput, type HoursSource } from '@/components/weekly-hours';
 
 export type Option = { value: string; label: string };
 export type Field = {
   name: string;
   label: string;
-  // A checkbox list keeps its choices as one comma-separated value.
+  // A checkbox list keeps its choices as one comma-separated value, and weekly
+  // hours are JSON.
   type?:
     | 'email'
     | 'tel'
@@ -21,6 +23,7 @@ export type Field = {
     | 'date'
     | 'textarea'
     | 'checkboxes'
+    | 'hours'
     | 'file';
   required?: boolean;
   full?: boolean;
@@ -29,6 +32,8 @@ export type Field = {
   validation?: z.ZodString;
   /** For a file field: the value is the id of the uploaded file. */
   media?: { kind: MediaKind; organizationId: string; preview?: MediaPreview };
+  /** For an hours field: schedules it can be filled from. */
+  copyFrom?: HoursSource[];
   /** Language of the value, such as mr for a Marathi translation. */
   lang?: string;
   /** Section title; fields with the same group render together. */
@@ -80,6 +85,7 @@ export function RecordForm({
     register,
     handleSubmit,
     setValue,
+    clearErrors,
     getFieldState,
     control,
     formState: { errors, isSubmitting },
@@ -148,7 +154,7 @@ export function RecordForm({
                     className={`field ${field.full ? 'field-full' : ''}`}
                     key={field.name}
                   >
-                    {field.type === 'checkboxes' ? (
+                    {field.type === 'checkboxes' || field.type === 'hours' ? (
                       <span className="field-label" id={`${controlId}-label`}>
                         {field.label}
                       </span>
@@ -182,6 +188,18 @@ export function RecordForm({
                           </label>
                         ))}
                       </div>
+                    ) : field.type === 'hours' ? (
+                      <HoursInput
+                        value={current[field.name] ?? ''}
+                        labelledBy={`${controlId}-label`}
+                        describedBy={props['aria-describedby']}
+                        error={message}
+                        copyFrom={field.copyFrom}
+                        onChange={(value) => {
+                          setValue(field.name, value, { shouldDirty: true });
+                          clearErrors(field.name);
+                        }}
+                      />
                     ) : field.options ? (
                       <select className="input" {...props}>
                         <option value="">

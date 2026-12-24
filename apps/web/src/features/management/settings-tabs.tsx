@@ -7,7 +7,7 @@ import { Copy, ExternalLink, Laptop, MessageCircle } from 'lucide-react';
 import Link from 'next/link';
 import { useId, useState, type FormEvent, type ReactNode } from 'react';
 import { useForm } from 'react-hook-form';
-import type { Organization } from '@qms/types';
+import type { BusinessSettings, Organization } from '@qms/types';
 import {
   FilePicker,
   mediaAccept,
@@ -21,7 +21,7 @@ import { dateTimeLabel, rateCardHref } from '@/lib/presentation';
 import { brandStyle } from '@/lib/utils';
 import { BookingShareButton } from '@/features/queue/booking-share';
 import { useQueues } from '@/features/queue/queue-data';
-import { useWorkspace } from '@/features/auth/workspace';
+import { useSettings, useWorkspace } from '@/features/auth/workspace';
 import { useToast } from '@/providers/query-provider';
 
 function Section({
@@ -74,6 +74,63 @@ function Field({
         </p>
       )}
     </div>
+  );
+}
+
+function DoctorPhotosCard({
+  organizationId,
+  onSaved,
+}: {
+  organizationId: string;
+  onSaved: () => void;
+}) {
+  const path = `/organizations/${organizationId}/settings`;
+  const client = useQueryClient();
+  const toast = useToast();
+  const settings = useSettings(organizationId);
+  const save = useMutation({
+    mutationFn: (showDoctorPhotos: boolean) =>
+      api<BusinessSettings>(path, {
+        method: 'PATCH',
+        body: { showDoctorPhotos },
+      }),
+    onSuccess: (updated) => {
+      client.setQueryData(['data', path], updated);
+      toast(
+        updated.showDoctorPhotos
+          ? 'Doctor photos are now shown to patients'
+          : 'Doctor photos are now hidden from patients',
+      );
+      onSaved();
+    },
+  });
+  const error = settings.error ?? save.error;
+  return (
+    <Section title="Doctor photos">
+      <div className="field-full stack-small">
+        <label className="switch">
+          <input
+            type="checkbox"
+            role="switch"
+            checked={
+              save.isPending
+                ? save.variables
+                : !!settings.data?.showDoctorPhotos
+            }
+            disabled={!settings.data || save.isPending}
+            onChange={(event) => save.mutate(event.target.checked)}
+          />{' '}
+          Show doctor photos on public pages
+        </label>
+        <p className="small muted">
+          Off unless you turn it on. The National Medical Commission’s
+          advertising guidelines do not allow a doctor’s photo where it promotes
+          the doctor. If you show photos, keep them plain and ask each doctor
+          first.
+        </p>
+        {error && <ErrorNotice error={error} />}
+      </div>
+    </Section>
   );
 }
 
@@ -342,6 +399,10 @@ export function BrandingTab({
           />
         </div>
       </section>
+      <DoctorPhotosCard
+        organizationId={organization.id}
+        onSaved={() => setVersion((value) => value + 1)}
+      />
     </div>
   );
 }

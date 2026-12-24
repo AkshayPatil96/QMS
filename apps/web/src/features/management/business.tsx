@@ -37,6 +37,7 @@ import {
 import { LinkTabs } from '@/components/kit';
 import { useSettings, useWorkspace } from '@/features/auth/workspace';
 import { useBranches } from '@/features/auth/branch-scope';
+import { useQueueHours } from '@/features/queue/queue-data';
 import {
   BookingTab,
   BrandingTab,
@@ -70,6 +71,7 @@ import {
   statusField,
   terminologyFields,
   translationFields,
+  visitFields,
 } from './fields';
 
 function useTenantPath() {
@@ -266,6 +268,9 @@ export function BranchesScreen() {
   const { apiPath, href, writable, terms, organization } = useTenantPath();
   const { membership, shows } = useWorkspace();
   const plan = useOwnPlan(writable ? organization.id : undefined).data;
+  const queueHours = useQueueHours(
+    writable && shows('queue') ? organization.id : undefined,
+  );
   return (
     <Catalog<Branch>
       path={`${apiPath}/branches`}
@@ -293,6 +298,7 @@ export function BranchesScreen() {
       fields={(record) => [
         ...branchFields,
         certificateField(organization.id, record),
+        ...visitFields(queueHours(record?.id)),
         ...(record ? [statusField] : []),
         ...branchTranslationFields,
       ]}
