@@ -49,6 +49,7 @@ The platform operator turns features on for each clinic and sets its prices. Bil
 ### Websites
 
 - A full site has Home, About, Doctors with a page for each doctor, Services and fees, Gallery, FAQ, Contact, Terms and Privacy pages. Clinics can add pages of their own, such as "Insurance", from the same sections.
+- Doctor pages show facts only: qualifications, registration, timings, services and fees. There are no testimonials, reviews, before-and-after photos or offers, because the National Medical Commission's [advertising guidelines](https://nmc.org.in/whats-new/download/1874) of 6 October 2026 restrict them. [Websites spec](superpowers/specs/2026-12-24-clinic-websites-design.md)
 - Terms and Privacy start from template text that the clinic reviews and approves.
 - **The clinic buys, owns and renews its own domain.** We give it the DNS records to add (CNAME or A), or add them ourselves if the clinic gives us access. We never pay for or register domains, and never change a clinic's email records.
 - A fully custom site is a separate project that reads the clinic's doctors, fees and booking links from the public API. It has a one-time build fee and monthly maintenance, and its code stays out of this repository.
@@ -76,8 +77,8 @@ Patient data stays minimal: name and phone number. Consent, retention and deleti
 | ----- | --------------------------------------------------------------------------------------------------------------------------------------------- | ------ |
 | 0     | Healthcare positioning: establishment types, healthcare onboarding, dental demo clinic, this document                                         | Done   |
 | 1     | Clinic profile data: doctor credentials, service fees, branch registration, translations, file storage, public rate card                      | Done   |
-| 2     | Subscriptions: features per clinic, operator screens for prices and payments, a dashboard that shows only what the clinic bought              | Next   |
-| 3     | Clinic websites: pages and sections, editor, publish and rollback, gallery, themes, SEO, three languages, subdomains and clinic-owned domains |        |
+| 2     | Subscriptions: features per clinic, operator screens for prices and payments, a dashboard that shows only what the clinic bought              | Done   |
+| 3     | Clinic websites: pages and sections, editor, publish and rollback, gallery, themes, SEO, three languages, subdomains and clinic-owned domains | Next   |
 | 4     | WhatsApp alerts, and voice call-out on the TV display                                                                                         |        |
 | 5     | Appointments in the same line as walk-ins, then booking through WhatsApp                                                                      |        |
 | 6     | Online payment: Razorpay monthly auto-pay and invoices                                                                                        |        |
@@ -94,6 +95,7 @@ Start Meta WhatsApp business verification and Razorpay account verification duri
 
 - One codebase, one deployment and one database for every clinic. Never create a branch or fork per customer. Custom websites are separate projects that use the public API.
 - A clinic pays for a feature by having it turned on, never by running different code.
+- Prices are monthly. Never charge per patient or per booking: the medical commission's advertising guidelines forbid payment linked to getting individual patients.
 - Clinic facts (fees, doctors, timings, registration) live in their own tables. Website pages reference them and never copy them.
 - A new design request becomes a reusable section variant that every clinic can use.
 - Salon and other categories keep working for existing tenants but are no longer offered in onboarding.
