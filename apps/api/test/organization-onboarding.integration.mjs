@@ -132,6 +132,7 @@ test('platform onboarding is transactional and supports one-time owner setup and
     { features: [feature('TOKENS'), feature('TOKENS')] },
     { features: [feature('WHATSAPP')] },
     { features: [feature('WEBSITE')] },
+    { features: [feature('WEBSITE', { websiteTier: 'CUSTOM' })] },
     { features: [], graceDays: 91 },
     { features: [], includedBranches: 0 },
   ])

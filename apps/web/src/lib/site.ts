@@ -1,5 +1,5 @@
 import type {
-  PublicSite,
+  LiveSite,
   PublicSiteDoctor,
   SiteLanguage,
   SitePage,
@@ -7,8 +7,6 @@ import type {
   SiteText,
 } from '@qms/types';
 import { homeTierPages, siteAddressOf } from '@qms/validation';
-
-export type LiveSite = Extract<PublicSite, { state: 'LIVE' }>;
 
 /** Where a clinic's address is served from. Null is our own app. */
 export function siteTarget(

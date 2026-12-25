@@ -8,6 +8,7 @@ import {
   IsArray,
   IsDate,
   IsEnum,
+  IsIn,
   IsInt,
   Max,
   Min,
@@ -28,6 +29,14 @@ class SubscriptionFeatureDto {
   @ApiProperty({ enum: FeatureKey })
   @IsEnum(FeatureKey)
   feature!: FeatureKey;
+
+  @ApiPropertyOptional({
+    enum: ['HOME', 'FULL'],
+    description: 'Required for WEBSITE and refused for other features',
+  })
+  @ifProvided()
+  @IsIn(['HOME', 'FULL'])
+  websiteTier?: 'HOME' | 'FULL';
 
   @ApiProperty({ description: 'Paise per month. 0 is free.' })
   @PricePaise()

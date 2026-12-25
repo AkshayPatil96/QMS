@@ -65,6 +65,8 @@ export type Plan = {
   pausesOn: string | null;
 };
 /** Dates are calendar days (YYYY-MM-DD) and prices are paise per month. */
+/** CUSTOM is built by us outside the editor and cannot be sold yet. */
+export type WebsiteTier = 'HOME' | 'FULL' | 'CUSTOM';
 export type OrganizationSubscription = {
   /** The organization's id. */
   id: string;
@@ -72,6 +74,8 @@ export type OrganizationSubscription = {
   plan: Plan;
   features: {
     feature: FeatureKey;
+    /** Null for every feature except WEBSITE. */
+    websiteTier: WebsiteTier | null;
     pricePaise: number;
     /** Last day of a trial. */
     endsOn: string | null;
@@ -702,8 +706,7 @@ export type PublicSiteService = {
     doctors: { id: string; feePaise: number | null }[];
   }[];
 };
-/** What a visitor of a clinic's site can see. Draft text is never included. */
-export type PublicSite = {
+type SiteClinic = {
   organization: Pick<
     Organization,
     | 'name'
@@ -715,21 +718,59 @@ export type PublicSite = {
     | 'translations'
   >;
   branches: RateCard['branch'][];
-} & (
-  | {
+};
+/** A clinic's site, from its published content or, in the editor, its draft. */
+export type LiveSite = SiteClinic & {
+  state: 'LIVE';
+  /** HOME has the home page, Terms and Privacy only. */
+  tier: 'HOME' | 'FULL';
+  content: SiteContent;
+  /** Addresses of the photos used in the content, by id. */
+  photos: Record<string, string>;
+  /** False when the booking page has no queue to join. */
+  bookingAvailable: boolean;
+  doctors: PublicSiteDoctor[];
+  services: PublicSiteService[];
+};
+/** What a visitor of a clinic's site can see. Draft text is never included. */
+export type PublicSite =
+  | LiveSite
+  | (SiteClinic & {
       /** Only the contact details are shown. */
       state: 'PAUSED';
-    }
-  | {
-      state: 'LIVE';
-      /** HOME has the home page, Terms and Privacy only. */
-      tier: 'HOME' | 'FULL';
-      content: SiteContent;
-      /** Addresses of the photos used in the content, by id. */
-      photos: Record<string, string>;
-      /** False when the booking page has no queue to join. */
-      bookingAvailable: boolean;
-      doctors: PublicSiteDoctor[];
-      services: PublicSiteService[];
-    }
-);
+    });
+
+export type WebsiteVersion = {
+  id: string;
+  /** 1, 2, 3 for each clinic. */
+  number: number;
+  publishedAt: string;
+  publishedBy: { firstName: string; lastName: string };
+};
+export type Website = {
+  address: string;
+  /** Null when free addresses are not set up. */
+  host: string | null;
+  draft: SiteContent;
+  /** Send it back when saving or publishing. */
+  updatedAt: string;
+  /** Terms and Privacy were read and approved. */
+  legalApproved: boolean;
+  /** What visitors see; null while offline. */
+  published: WebsiteVersion | null;
+  /** The draft differs from what visitors see. */
+  changed: boolean;
+};
+/** What the operator sees of a clinic's website. */
+export type OrganizationWebsite = Pick<
+  Website,
+  'address' | 'host' | 'published'
+>;
+/** Something to look at before publishing. It never blocks publishing. */
+export type SiteFinding = {
+  kind: 'WORDS' | 'REGISTRATION' | 'TRANSLATION' | 'PHOTO';
+  message: string;
+  /** Left out when the text comes from the clinic's own records. */
+  pageId?: string;
+  sectionId?: string;
+};

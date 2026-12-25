@@ -2,12 +2,14 @@ import { Inject, Injectable, NotFoundException } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import type { Prisma } from '@qms/database';
 import type {
+  LiveSite,
   PublicSite,
   PublicSiteDoctor,
   PublicSiteService,
   RateCard,
+  SiteContent,
 } from '@qms/types';
-import { siteAddressOf, siteContentSchema } from '@qms/validation';
+import { siteAddressOf, siteContentSchema, visibleSite } from '@qms/validation';
 import type { Environment } from '../../config/environment.js';
 import {
   type DatabaseClient,
@@ -20,9 +22,40 @@ import {
 } from '../organizations/rate-card.service.js';
 import { publicQueues } from '../queues/queue-session.js';
 import { calendarDay, canStart, planAt } from '../subscriptions/plan.js';
-import { doctorSlugs, sitePhotoIds, visibleSite } from './site-content.js';
+import { doctorSlugs, sitePhotoIds } from './site-content.js';
 
 const active = { status: 'ACTIVE' } as const;
+
+const clinicSource = {
+  name: true,
+  slug: true,
+  phone: true,
+  timezone: true,
+  logoUrl: true,
+  brandColor: true,
+  translations: true,
+  branches: {
+    where: active,
+    orderBy: [{ name: 'asc' }, { id: 'asc' }],
+    select: publicBranch,
+  },
+  subscription: { include: { features: true } },
+} satisfies Prisma.OrganizationSelect;
+type Clinic = Prisma.OrganizationGetPayload<{ select: typeof clinicSource }>;
+
+const clinicFacts = ({
+  subscription: _,
+  branches,
+  ...organization
+}: Clinic) => ({
+  organization: organization as PublicSite['organization'],
+  branches: branches.map((branch) => ({
+    ...branch,
+    registrationValidUntil: branch.registrationValidUntil
+      ? calendarDay(branch.registrationValidUntil)
+      : null,
+  })) as RateCard['branch'][],
+});
 
 @Injectable()
 export class SitesService {
@@ -44,51 +77,42 @@ export class SitesService {
         select: {
           organizationId: true,
           publishedVersion: { select: { content: true } },
-          organization: {
-            select: {
-              name: true,
-              slug: true,
-              phone: true,
-              timezone: true,
-              logoUrl: true,
-              brandColor: true,
-              translations: true,
-              branches: {
-                where: active,
-                orderBy: [{ name: 'asc' }, { id: 'asc' }],
-                select: publicBranch,
-              },
-              subscription: { include: { features: true } },
-            },
-          },
+          organization: { select: clinicSource },
         },
       }));
     if (!website || !website.publishedVersion) throw this.unavailable();
-    const { organizationId, publishedVersion } = website;
-    const { subscription, branches, ...organization } = website.organization;
-    const plan = planAt({ timezone: organization.timezone, subscription });
+    const { organizationId, organization, publishedVersion } = website;
+    const plan = planAt(organization);
     // A trial that ended or a feature that was removed takes the site down.
     if (!plan.features.includes('WEBSITE')) throw this.unavailable();
-    const clinic = {
-      organization: organization as PublicSite['organization'],
-      branches: branches.map((branch) => ({
-        ...branch,
-        registrationValidUntil: branch.registrationValidUntil
-          ? calendarDay(branch.registrationValidUntil)
-          : null,
-      })) as RateCard['branch'][],
-    };
-    if (plan.state === 'PAUSED') return { ...clinic, state: 'PAUSED' };
+    if (plan.state === 'PAUSED')
+      return { ...clinicFacts(organization), state: 'PAUSED' };
+    return this.live(organizationId, organization, (tier) =>
+      visibleSite(siteContentSchema.parse(publishedVersion.content), tier),
+    );
+  }
 
-    const tier = subscription?.features.some(
+  /** A site with this content, hidden parts included. Works while paused. */
+  async preview(organizationId: string, content: SiteContent) {
+    const organization = await this.prisma.organization.findUniqueOrThrow({
+      where: { id: organizationId },
+      select: clinicSource,
+    });
+    return this.live(organizationId, organization, () => content);
+  }
+
+  private async live(
+    organizationId: string,
+    organization: Clinic,
+    contentFor: (tier: LiveSite['tier']) => SiteContent,
+  ): Promise<LiveSite> {
+    const plan = planAt(organization);
+    const tier = organization.subscription?.features.some(
       ({ websiteTier }) => websiteTier === 'HOME',
     )
       ? 'HOME'
       : 'FULL';
-    const content = visibleSite(
-      siteContentSchema.parse(publishedVersion.content),
-      tier,
-    );
+    const content = contentFor(tier);
     const [people, bookable, photos] = await Promise.all([
       this.people(organizationId),
       canStart(plan, 'TOKENS') &&
@@ -99,7 +123,7 @@ export class SitesService {
       this.photos(organizationId, sitePhotoIds(content)),
     ]);
     return {
-      ...clinic,
+      ...clinicFacts(organization),
       state: 'LIVE',
       tier,
       content,

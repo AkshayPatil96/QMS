@@ -7,7 +7,7 @@ import {
 } from '@nestjs/common';
 import type { Prisma } from '@qms/database';
 import type { OrganizationSubscription, SubscriptionPayment } from '@qms/types';
-import { availableFeatures } from '@qms/validation';
+
 import type { TenantContext } from '../../common/access.js';
 import type { PageDto } from '../../common/dto.js';
 import {
@@ -66,8 +66,9 @@ const optionalDay = (date: Date | null | undefined) =>
 function termsOf({ subscription }: Source) {
   return {
     features: (subscription?.features ?? []).map(
-      ({ feature, pricePaise, endsOn }) => ({
+      ({ feature, websiteTier, pricePaise, endsOn }) => ({
         feature,
+        websiteTier,
         pricePaise,
         endsOn: optionalDay(endsOn),
       }),
@@ -172,11 +173,7 @@ export class SubscriptionsService {
         update: {
           ...terms,
           updatedAt: new Date(),
-          // Websites set up for demos stay until they can be sold here.
-          features: {
-            deleteMany: { feature: { in: [...availableFeatures] } },
-            create,
-          },
+          features: { deleteMany: {}, create },
         },
       });
       return this.finish(tx, actorUserId, 'subscription.updated', before);

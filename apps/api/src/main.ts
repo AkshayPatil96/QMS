@@ -2,6 +2,7 @@ import 'reflect-metadata';
 import { ConsoleLogger, Logger, ValidationPipe } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { NestFactory } from '@nestjs/core';
+import type { NestExpressApplication } from '@nestjs/platform-express';
 import { DocumentBuilder, SwaggerModule } from '@nestjs/swagger';
 import cookieParser from 'cookie-parser';
 import helmet from 'helmet';
@@ -9,8 +10,10 @@ import { AppModule } from './app.module.js';
 import { correlateRequest, HttpErrorFilter } from './common/http.js';
 import type { Environment } from './config/environment.js';
 
+const websiteDraft = /\/organizations\/[^/]+\/website\/draft$/;
+
 export async function createApp() {
-  const app = await NestFactory.create(AppModule, {
+  const app = await NestFactory.create<NestExpressApplication>(AppModule, {
     logger: new ConsoleLogger({ json: true }),
     abortOnError: false,
   });
@@ -25,6 +28,14 @@ export async function createApp() {
     credentials: true,
     exposedHeaders: ['X-Request-ID'],
   });
+  // A website draft can be larger than the 100 KB that every other route allows.
+  app.useBodyParser('json', {
+    limit: '600kb',
+    type: ({ url, headers }) =>
+      websiteDraft.test(url ?? '') &&
+      !!headers['content-type']?.startsWith('application/json'),
+  });
+  app.useBodyParser('json');
   app.useGlobalPipes(
     new ValidationPipe({
       whitelist: true,

@@ -135,10 +135,26 @@ test('only built features can be bought, and WhatsApp never alone', () => {
     status: 400,
     message: /needs Tokens or Appointments/,
   });
-  for (const key of ['APPOINTMENTS', 'WEBSITE'])
-    assert.throws(() => check(key), { status: 400, message: /not available/ });
+  assert.throws(() => check('APPOINTMENTS'), {
+    status: 400,
+    message: /not available/,
+  });
   assert.throws(() => check('TOKENS', 'WHATSAPP'), {
     status: 400,
     message: /not available/,
   });
+});
+
+test('a website is sold in a size, and nothing else is', () => {
+  const website = { feature: 'WEBSITE', websiteTier: 'HOME' };
+  // A website can be bought on its own.
+  assert.doesNotThrow(() => checkFeatures([website]));
+  assert.throws(() => checkFeatures([{ feature: 'WEBSITE' }]), {
+    status: 400,
+    message: /Home page or Full website/,
+  });
+  assert.throws(
+    () => checkFeatures([{ feature: 'TOKENS', websiteTier: 'FULL' }]),
+    { status: 400, message: /Only Website/ },
+  );
 });

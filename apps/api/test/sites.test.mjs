@@ -1,16 +1,22 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import {
+  freeSiteAddress,
   isSiteAddress,
   siteAddressOf,
   siteContentSchema,
+  visibleSite,
+  websiteOffer,
 } from '@qms/validation';
 import { starterSite } from '@qms/validation/site-template';
 import {
   doctorSlugs,
   sitePhotoIds,
-  visibleSite,
 } from '../dist/modules/websites/site-content.js';
+import {
+  riskyWords,
+  siteFindings,
+} from '../dist/modules/websites/site-checks.js';
 import { PublicSitesController } from '../dist/modules/websites/public-sites.controller.js';
 
 const photoId = '7b1c1c86-53b8-4a7e-9d0c-0f6a3c1d2e4f';
@@ -62,6 +68,105 @@ test('free addresses are short, plain and not one of ours', () => {
   ])
     assert.equal(siteAddressOf(host, 'example.in'), null, host);
   assert.equal(siteAddressOf('city-care.example.in', undefined), null);
+});
+
+test('a clinic gets the free address closest to its name', () => {
+  const taken = ['city-care', 'city-care-2', 'mail-clinic'];
+  for (const [slug, address] of [
+    ['sunrise', 'sunrise'],
+    ['city-care', 'city-care-3'],
+    ['ab', 'ab-clinic'],
+    ['mail', 'mail-clinic-2'],
+    [`${'a'.repeat(53)}-long-name`, 'a'.repeat(53)],
+  ]) {
+    assert.equal(freeSiteAddress(slug, taken), address);
+    assert.ok(isSiteAddress(address), address);
+  }
+});
+
+test('suggests the agreed website offer', () => {
+  assert.deepEqual([0, 1, 2, 3].map(websiteOffer), [
+    'CHARGED',
+    'CHARGED',
+    'HOME_FREE',
+    'FULL_FREE',
+  ]);
+});
+
+test('finds words doctors may not advertise with, in three languages', () => {
+  const words = (text) => riskyWords(text).map(({ word }) => word);
+  for (const [text, ...found] of [
+    [
+      'The BEST dentist. Best care, painless and guaranteed!',
+      'best',
+      'painless',
+      'guaranteed',
+    ],
+    ['Pune’s No. 1 clinic', 'no. 1'],
+    ['100% results', '100%'],
+    ['A leading hospital with 5-star care', 'leading', '5-star'],
+    ['20% off and a free check-up', '20% off', 'free check-up'],
+    ['पुण्यातील सर्वोत्तम दवाखाना, १००% हमी', 'सर्वोत्तम', '१००%', 'हमी'],
+    ['सवलतीच्या दरात मोफत तपासणी', 'सवलतीच्या', 'मोफत तपासणी'],
+    ['सबसे अच्छे डॉक्टर, बिना दर्द इलाज', 'सबसे अच्छे', 'बिना दर्द'],
+    // With and without the dot under फ, which can be typed in two ways.
+    ['मुफ्त जाँच, मुफ़्त जाँच, मुफ\u093cत जाँच', 'मुफ्त जाँच'],
+  ])
+    assert.deepEqual(words(text).sort(), found.sort(), text);
+  for (const text of [
+    'Asbestos bestows securely; obscure manicures',
+    'High sugar can be a leading cause of eye problems',
+    'Shop No. 1, Plot No 12, Room no. 10',
+    'The doctor reviews your reports before and after the test',
+    'श्री. हमीद शेख, सुरक्षित वातावरण',
+    'अपॉइंटमेंट छूटने पर फ़ोन करें',
+    'Fees: ₹100. Open all days except Sunday.',
+  ])
+    assert.deepEqual(words(text), [], text);
+});
+
+test('lists what to look at before publishing', () => {
+  const content = site((_, { home, about, terms, gallery }) => {
+    home.sections[0].text = { en: 'The best clinic' };
+    home.sections[0].photo = { id: photoId };
+    about.sections[0].text = { mr: 'फक्त मराठी' };
+    // Hidden, so nobody will see it.
+    gallery.description = { en: 'Painless' };
+    terms.sections[0].text = { en: 'No guarantee', mr: 'हमी नाही' };
+  });
+  const live = {
+    content,
+    tier: 'FULL',
+    branches: [{ establishmentType: 'DENTAL_CLINIC' }],
+    doctors: [
+      { displayName: 'Dr. Asha Rao', registrationNumber: 'MMC 1' },
+      { displayName: 'Dr. Neel Shah', registrationNumber: null },
+    ],
+    services: [
+      {
+        name: 'Cleaning',
+        description: null,
+        translations: { mr: { name: 'सफाई' } },
+        offers: [{ feeNote: 'Festive offer', translations: null }],
+      },
+    ],
+  };
+  const found = (change) =>
+    siteFindings({ ...live, ...change }).map(
+      ({ kind, pageId, sectionId, message }) =>
+        [kind, pageId, sectionId, message].filter(Boolean).join(' | '),
+    );
+  assert.deepEqual(found(), [
+    'WORDS | home | s1 | “best” reads as a claim about being better than others',
+    'TRANSLATION | home | s1 | 1 text has no Marathi. Visitors see the English instead',
+    'PHOTO | home | s1 | 1 photo has no description for people who can’t see it',
+    'TRANSLATION | about | s1 | 1 text has no English, so visitors who read English won’t see it',
+    'WORDS | “festive offer” in the service Cleaning reads as an offer to attract patients',
+    'REGISTRATION | Dr. Neel Shah has no registration number',
+  ]);
+  assert.ok(!found({ tier: 'HOME' }).some((line) => line.includes('| about |')));
+  const lab = { branches: [{ establishmentType: 'DIAGNOSTIC_LAB' }] };
+  assert.ok(!found(lab).some((line) => line.startsWith('REGISTRATION')));
 });
 
 test('the starter site is valid and uses only what is known', () => {

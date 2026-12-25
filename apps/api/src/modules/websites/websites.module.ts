@@ -3,10 +3,19 @@ import { InfrastructureModule } from '../../infrastructure/infrastructure.module
 import { AuthModule } from '../auth/auth.module.js';
 import { PublicSitesController } from './public-sites.controller.js';
 import { SitesService } from './sites.service.js';
+import {
+  PlatformWebsiteController,
+  WebsiteController,
+} from './website.controller.js';
+import { WebsiteService } from './website.service.js';
 
 @Module({
   imports: [InfrastructureModule, AuthModule],
-  controllers: [PublicSitesController],
-  providers: [SitesService],
+  controllers: [
+    PublicSitesController,
+    WebsiteController,
+    PlatformWebsiteController,
+  ],
+  providers: [SitesService, WebsiteService],
 })
 export class WebsitesModule {}

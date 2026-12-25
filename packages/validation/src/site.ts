@@ -209,3 +209,41 @@ export const siteContentSchema = z
       siteLimits.bytes,
     'The website has too much text',
   );
+
+type Content = z.output<typeof siteContentSchema>;
+
+/** What visitors get: no hidden pages or sections, and only what the tier has. */
+export function visibleSite(content: Content, tier: 'HOME' | 'FULL'): Content {
+  return {
+    ...content,
+    pages: content.pages
+      .filter(
+        ({ id, hidden }) =>
+          !hidden && (tier === 'FULL' || homeTierPages.includes(id)),
+      )
+      .map((page) => ({
+        ...page,
+        sections: page.sections.filter(({ hidden }) => !hidden),
+      })),
+  };
+}
+
+/** The first address like the clinic's slug that nobody has yet. */
+export function freeSiteAddress(slug: string, taken: readonly string[]) {
+  // Room for "-clinic" or a number within 63 characters.
+  const name = slug.slice(0, 54).replace(/-+$/, '');
+  const base = isSiteAddress(name) ? name : `${name}-clinic`;
+  let address = base;
+  for (let next = 2; taken.includes(address); next += 1)
+    address = `${base}-${next}`;
+  return address;
+}
+
+/**
+ * What the website should cost next to Tokens, Appointments and WhatsApp. The
+ * operator still sets the price.
+ */
+export function websiteOffer(otherFeatures: number) {
+  if (otherFeatures >= 3) return 'FULL_FREE';
+  return otherFeatures === 2 ? 'HOME_FREE' : 'CHARGED';
+}
