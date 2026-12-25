@@ -177,6 +177,7 @@ Only the operator can connect a domain, so nobody can claim one that belongs to 
 Each returns the website with its `domain`, which the clinic's own `GET` also has: `name`, `active`, `checkedAt` and the DNS `records` to add. A record has its `type`, `name`, `value`, whether it is `ok`, and `found`: where that name leads now when it is wrong.
 
 - While `active` is `false`, the site still answers at the free address. Once a check finds the domain working, the free address leads to the domain. If a later check finds it broken, for example because it was not renewed, the free address works again.
+- The API checks every domain once an hour by itself. When no check has succeeded for a day, for example because the Vercel token expired, the free address stops leading to the domain, because a stranger may own it by then.
 - A problem with only the `www` address does not hold the domain back.
 - A `TXT` record is asked for only when another Vercel account used the domain before.
 - A clinic has one domain: a second one returns `409` until the first is removed. So does a domain of another clinic, a domain in another Vercel project, and any request while `VERCEL_TOKEN` is not set. Our own domains return `400`, anything else that Vercel refuses `422` with its reason, and `503` means that Vercel did not answer.

@@ -38,8 +38,11 @@ test('a clinic edits, publishes and restores its own website only', async (t) =>
   const vercel = fakeVercel();
   t.after(vercel.restore);
   const { createApp } = await import('../dist/main.js');
+  const { DomainCheckService } =
+    await import('../dist/modules/websites/domain-check.service.js');
   const app = await createApp();
   const prisma = app.get(PRISMA);
+  const domainChecks = app.get(DomainCheckService);
   const key = randomUUID();
   const organizationIds = [];
   const userIds = [];
@@ -665,10 +668,32 @@ test('a clinic edits, publishes and restores its own website only', async (t) =>
     vercel.down = 0;
     assert.equal((await read()).domain.active, true);
 
-    // The domain ran out: the free address works again after a check.
-    vercel.pointed.clear();
-    assert.equal((await ok(asOperator, ...check)).domain.active, false);
+    // Nobody could check for a day, so the free address stays on its own site.
+    const checkedAt = async (hours) =>
+      prisma.website.update({
+        where: { organizationId: clinic },
+        data: {
+          domainCheckedAt: new Date(Date.now() - hours * 3_600_000),
+          updatedAt: new Date(updatedAt),
+        },
+      });
+    await checkedAt(25);
+    vercel.down = 500;
+    await domainChecks.tick();
     assert.equal((await visit(free)).body.state, 'LIVE');
+    assert.equal((await host(domain)).body.state, 'LIVE');
+    vercel.down = 0;
+    await domainChecks.tick();
+    assert.deepEqual((await visit(free)).body, moved);
+
+    // The domain ran out: the free address works again after the hourly check.
+    vercel.pointed.clear();
+    await domainChecks.tick();
+    assert.deepEqual((await visit(free)).body, moved);
+    await checkedAt(2);
+    await domainChecks.tick();
+    assert.equal((await visit(free)).body.state, 'LIVE');
+    assert.equal((await read()).domain.active, false);
 
     vercel.down = 500;
     await refused(503, /Unavailable/, asOperator, 'DELETE', path);

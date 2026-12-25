@@ -179,7 +179,7 @@ nobody can claim a domain that belongs to someone else.
    Website → Address and can copy them.
 2. "Check now" tests whether the domain points to us and says which record is
    missing or wrong. DNS changes can take a day or two.
-   The owner can check too.
+   The owner can check too, and we check every domain once an hour.
 3. Once it does, HTTPS is set up automatically, `www` and the free address
    redirect to the domain, and Google is told the domain is the main address.
 
@@ -379,8 +379,10 @@ layout. Their addresses do not change.
 9. **An old version has a section type we changed.** The schema must keep reading
    old documents. A test loads one saved example of every section.
 10. **The word "best" in a harmless sentence.** It is a warning, not a block.
-11. **Domain not renewed, or pointed elsewhere.** "Check now" shows it, and the
-    free address works again. The operator then removes the domain.
+11. **Domain not renewed, or pointed elsewhere.** A stranger may buy it, so the
+    free address must not keep leading there. The hourly check notices it, and
+    the free address works again. The same happens when no check has succeeded
+    for a day. The operator then removes the domain.
 12. **Two clinics want the same address.** First come, first served; the form
     suggests another.
 13. **Test and staging sites** tell search engines not to list them.

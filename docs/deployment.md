@@ -129,7 +129,7 @@ The operator adds a clinic's domain in our app, and the API passes it to Vercel.
 
    > This token can change everything in that team, so keep nothing else in the team. [A token for one project](https://vercel.com/docs/accounts/access-tokens) would be safer, but by Vercel's rules it may not read whether a domain's DNS is right. We could not try that yet. If it turns out to work in step 7, use it instead.
 
-2. Choose when it expires and put a reminder in your calendar. After that day, sites and connected domains keep working, but no domain can be added, checked or removed until there is a new token.
+2. Choose when it expires and put a reminder in your calendar. After that day, no domain can be added, checked or removed until there is a new token. Sites keep working at both addresses, but one day later the free addresses stop leading to the domains.
 3. In DigitalOcean, add two environment variables to `api`: `VERCEL_TOKEN` with **Encrypt** switched on, and `VERCEL_PROJECT_ID` from the project's **Settings → General** in Vercel. The API restarts by itself.
 
 `APP_WEB_URL` must be right on Vercel for this: the web app treats every other domain that leads to it as a clinic's website.
@@ -205,9 +205,9 @@ The clinic buys the domain in its own name and renews it. We never need its pass
 
 1. Open the clinic under **Organizations** and choose **Connect domain**.
 2. The clinic's owner finds the records under **Website → Address** and adds them where the domain was bought. If records with the same name and another value are there, they have to go. If the domain's DNS is at Cloudflare, they must be **DNS only**.
-3. Press **Check now**, or the owner does. It can take from a few minutes to two days.
+3. We check every hour, or press **Check now**. It can take from a few minutes to two days until the domain works.
 
-Nameservers and email records stay as they are. When the clinic does not renew a domain or moves it away, press **Check now** or **Remove domain**, and the free address works again.
+Nameservers and email records stay as they are. When the clinic does not renew a domain or moves it away, the free address works again within about an hour. Then use **Remove domain**.
 
 ## Growing
 

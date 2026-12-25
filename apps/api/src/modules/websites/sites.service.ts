@@ -69,6 +69,19 @@ const clinicFacts = (clinic: Clinic) => ({
   })) as RateCard['branch'][],
 });
 
+const dayMs = 24 * 60 * 60_000;
+
+/**
+ * Whether the clinic's domain led to us at the last check. Checks run every
+ * hour; after a day without one, a stranger may have the domain by now.
+ */
+const domainWorks = (website: {
+  domainActiveAt: Date | null;
+  domainCheckedAt: Date | null;
+}) =>
+  !!website.domainActiveAt &&
+  Date.now() - (website.domainCheckedAt?.getTime() ?? 0) < dayMs;
+
 @Injectable()
 export class SitesService {
   constructor(
@@ -91,6 +104,7 @@ export class SitesService {
           organizationId: true,
           domain: true,
           domainActiveAt: true,
+          domainCheckedAt: true,
           publishedVersion: { select: { content: true } },
           organization: { select: clinicSource },
         },
@@ -101,11 +115,11 @@ export class SitesService {
     // A trial that ended or a feature that was removed takes the site down.
     if (!plan.features.includes('WEBSITE')) throw this.unavailable();
     // One address per site, so search engines don't list it twice: www leads
-    // to the clinic's domain, and so does the free address once that works.
+    // to the clinic's domain, and so does the free address while that works.
     if (
       website.domain &&
       website.domain !== host &&
-      (domain || website.domainActiveAt)
+      (domain || domainWorks(website))
     )
       return { state: 'MOVED', domain: website.domain };
     if (plan.state === 'PAUSED')

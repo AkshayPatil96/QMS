@@ -45,7 +45,7 @@ export function DomainRecords({
       <p className="muted">
         {active
           ? 'Visitors find the website at this domain, and the free address leads to it. Leave these records as they are.'
-          : 'Add these records where the domain was bought. Leave its nameservers and email records (MX and other TXT) as they are. A change can take up to two days to work everywhere.'}
+          : 'Add these records where the domain was bought. Leave its nameservers and email records (MX and other TXT) as they are. A change can take up to two days to work everywhere. We check every hour.'}
       </p>
       <ul className="site-records">
         {records.map((record) => (
