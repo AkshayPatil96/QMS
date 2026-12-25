@@ -19,9 +19,10 @@ import { EmptyState, ErrorNotice, PageHeading } from '@/components/ui';
 import type { SitePlace } from '@/features/site/preview-frame';
 import { textIn } from '@/lib/clinic-text';
 import { contactUs, dateTimeLabel } from '@/lib/presentation';
-import { hasContent, sitePages } from '@/lib/site';
+import { hasContent, siteHost, sitePages } from '@/lib/site';
 import { useToast } from '@/providers/query-provider';
 import { LookForm } from './designs';
+import { AddressDialog } from './domain';
 import { LanguageTabs, MoveButtons, type PhotoUrls } from './fields';
 import { PageForm } from './page-form';
 import { SitePreview } from './preview';
@@ -53,7 +54,16 @@ const onePerPage: SectionType[] = [
 ];
 
 type Open =
-  | { kind: 'look' | 'history' | 'publish' | 'offline' | 'types' | 'newPage' }
+  | {
+      kind:
+        | 'look'
+        | 'history'
+        | 'publish'
+        | 'address'
+        | 'offline'
+        | 'types'
+        | 'newPage';
+    }
   | { kind: 'page' | 'removePage'; page: SitePage }
   | { kind: 'section' | 'removeSection'; section: SiteSection };
 
@@ -106,6 +116,7 @@ export function WebsiteEditor({
   const filled = new Set(sitePages(shown).map(({ id }) => id));
   const store = { organizationId, urls: shown.photos, setUrls };
   const publishable = !published || changed;
+  const host = siteHost(website);
 
   const close = () => setOpen(undefined);
   const go = ({ slug }: { slug: string }) =>
@@ -160,12 +171,10 @@ export function WebsiteEditor({
         >
           {!published ? 'Offline' : paused ? 'Paused' : 'Live'}
         </span>
-        {website.host && published ? (
-          <SiteLink host={website.host} />
+        {host && published ? (
+          <SiteLink host={host} />
         ) : (
-          <span className="muted">
-            {website.host ?? 'Address not set up yet'}
-          </span>
+          <span className="muted">{host ?? 'Address not set up yet'}</span>
         )}
         <span className="muted">
           {published
@@ -175,15 +184,24 @@ export function WebsiteEditor({
         {published && changed && (
           <span className="badge badge-warning">Changes not published</span>
         )}
-        {published && (
+        <div className="row">
           <button
             type="button"
             className="btn btn-sm"
-            onClick={() => setOpen({ kind: 'offline' })}
+            onClick={() => setOpen({ kind: 'address' })}
           >
-            Take offline
+            Address
           </button>
-        )}
+          {published && (
+            <button
+              type="button"
+              className="btn btn-sm"
+              onClick={() => setOpen({ kind: 'offline' })}
+            >
+              Take offline
+            </button>
+          )}
+        </div>
       </section>
       {error != null && <ErrorNotice error={error} />}
       <div className="seg site-switch" role="group" aria-label="Show">
@@ -433,6 +451,13 @@ export function WebsiteEditor({
                 : { kind: 'page', page: target },
             );
           }}
+          onClose={close}
+        />
+      )}
+      {open?.kind === 'address' && (
+        <AddressDialog
+          website={website}
+          onCheck={() => editor.send('domain/check')}
           onClose={close}
         />
       )}

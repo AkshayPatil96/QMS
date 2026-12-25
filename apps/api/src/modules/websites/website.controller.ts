@@ -1,6 +1,7 @@
 import {
   Body,
   Controller,
+  Delete,
   Get,
   Header,
   HttpCode,
@@ -19,6 +20,7 @@ import {
   type TenantContext,
 } from '../../common/access.js';
 import { PageDto } from '../../common/dto.js';
+import { AuthRateLimitService } from '../auth/auth-rate-limit.service.js';
 import type { AuthenticatedUser } from '../auth/auth.service.js';
 import {
   CreateWebsiteDto,
@@ -26,6 +28,7 @@ import {
   SaveDraftDto,
   WebsiteAddressDto,
   WebsiteChangeDto,
+  WebsiteDomainDto,
 } from './website.dto.js';
 import { WebsiteService } from './website.service.js';
 
@@ -37,7 +40,10 @@ import { WebsiteService } from './website.service.js';
 @Controller('organizations/:organizationId/website')
 @RequireOrganizationPermission('organization:manage')
 export class WebsiteController {
-  constructor(private readonly websites: WebsiteService) {}
+  constructor(
+    private readonly websites: WebsiteService,
+    private readonly limits: AuthRateLimitService,
+  ) {}
 
   @Get()
   @ApiOperation({ summary: 'Read the website and its draft; null before one' })
@@ -124,6 +130,17 @@ export class WebsiteController {
   ) {
     return this.websites.restore(organizationId, id, updatedAt);
   }
+
+  @Post('domain/check')
+  @ApiOperation({ summary: 'Test whether the clinic’s own domain leads here' })
+  @HttpCode(200)
+  @Header('Cache-Control', 'no-store')
+  async checkDomain(@CurrentTenant() { organizationId }: TenantContext) {
+    // Every clinic shares our limit at the hosting company.
+    await this.limits.consume('site-domain-check', organizationId, 10);
+    await this.websites.checkDomain(organizationId);
+    return this.websites.get(organizationId);
+  }
 }
 
 @ApiTags('platform websites')
@@ -147,5 +164,34 @@ export class PlatformWebsiteController {
     @Body() { address }: WebsiteAddressDto,
   ) {
     return this.websites.setAddress(user.id, id, address);
+  }
+
+  @Put('domain')
+  @ApiOperation({ summary: 'Connect the clinic’s own domain' })
+  @Header('Cache-Control', 'no-store')
+  connectDomain(
+    @CurrentUser() user: AuthenticatedUser,
+    @Param('id', ParseUUIDPipe) id: string,
+    @Body() { domain }: WebsiteDomainDto,
+  ) {
+    return this.websites.connectDomain(user.id, id, domain);
+  }
+
+  @Delete('domain')
+  @ApiOperation({ summary: 'Remove the domain. The free address works again' })
+  @Header('Cache-Control', 'no-store')
+  removeDomain(
+    @CurrentUser() user: AuthenticatedUser,
+    @Param('id', ParseUUIDPipe) id: string,
+  ) {
+    return this.websites.removeDomain(user.id, id);
+  }
+
+  @Post('domain/check')
+  @ApiOperation({ summary: 'Test whether the domain leads here' })
+  @HttpCode(200)
+  @Header('Cache-Control', 'no-store')
+  checkDomain(@Param('id', ParseUUIDPipe) id: string) {
+    return this.websites.checkDomain(id);
   }
 }

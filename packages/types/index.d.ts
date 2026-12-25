@@ -739,6 +739,26 @@ export type PublicSite =
       /** Only the contact details are shown. */
       state: 'PAUSED';
     });
+/** This address leads to the clinic's own domain. */
+export type MovedSite = { state: 'MOVED'; domain: string };
+
+/** A DNS record that the clinic adds where it bought its domain. */
+export type SiteDomainRecord = {
+  type: 'A' | 'CNAME' | 'TXT';
+  /** Without the domain, as DNS forms ask for it: @ or www. */
+  name: string;
+  value: string;
+  ok: boolean;
+  /** Where the name leads now, when that is wrong. Empty when nowhere. */
+  found: string[];
+};
+export type SiteDomain = {
+  name: string;
+  /** The domain leads to the site, and the free address leads to the domain. */
+  active: boolean;
+  checkedAt: string;
+  records: SiteDomainRecord[];
+};
 
 export type WebsiteVersion = {
   id: string;
@@ -749,8 +769,10 @@ export type WebsiteVersion = {
 };
 export type Website = {
   address: string;
-  /** Null when free addresses are not set up. */
+  /** The free address. Null when free addresses are not set up. */
   host: string | null;
+  /** The clinic's own domain. */
+  domain: SiteDomain | null;
   draft: SiteContent;
   /** Send it back when saving or publishing. */
   updatedAt: string;
@@ -764,7 +786,7 @@ export type Website = {
 /** What the operator sees of a clinic's website. */
 export type OrganizationWebsite = Pick<
   Website,
-  'address' | 'host' | 'published'
+  'address' | 'host' | 'domain' | 'published'
 >;
 /** Something to look at before publishing. It never blocks publishing. */
 export type SiteFinding = {

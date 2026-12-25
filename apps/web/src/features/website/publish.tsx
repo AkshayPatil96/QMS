@@ -16,7 +16,7 @@ import { ErrorNotice, ErrorState, LoadingState } from '@/components/ui';
 import { api } from '@/lib/api';
 import { textIn } from '@/lib/clinic-text';
 import { dateTimeLabel } from '@/lib/presentation';
-import { siteUrl } from '@/lib/site';
+import { siteHost, siteUrl } from '@/lib/site';
 import { LanguageTabs } from './fields';
 import { sectionKinds } from './site-draft';
 
@@ -99,6 +99,7 @@ export function PublishDialog({
   onClose: () => void;
 }) {
   const { draft } = website;
+  const host = siteHost(website);
   const checks = useQuery({
     queryKey: ['data', `${path}/checks`],
     queryFn: ({ signal }) => api<SiteFinding[]>(`${path}/checks`, { signal }),
@@ -134,11 +135,11 @@ export function PublishDialog({
             <div>
               <strong>Version {website.published?.number} is published</strong>
               <p>
-                {website.host
+                {host
                   ? 'Anyone can open it at this address:'
                   : 'Its address is not set up yet. We will tell you when it is.'}
               </p>
-              {website.host && <SiteLink host={website.host} />}
+              {host && <SiteLink host={host} />}
             </div>
           </div>
           <div className="form-actions">

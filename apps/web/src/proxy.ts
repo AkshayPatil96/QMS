@@ -1,6 +1,6 @@
 import { NextResponse, type NextRequest } from 'next/server';
 import { siteTarget } from '@/lib/site';
-import { sitesDomain } from '@/lib/site-environment';
+import { appHost, sitesDomain } from '@/lib/site-environment';
 
 // Clinic sites and our app share one server. A clinic's address only ever
 // reaches the pages under app/site, and our own address never does.
@@ -10,6 +10,7 @@ export function proxy(request: NextRequest) {
     request.headers.get('host') ?? '',
     pathname,
     sitesDomain,
+    appHost,
   );
   const url = request.nextUrl.clone();
   if (!target) {

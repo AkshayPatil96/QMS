@@ -70,6 +70,23 @@ export function siteAddressOf(host: string, sitesDomain: string | undefined) {
   return isSiteAddress(address) ? address : null;
 }
 
+const domainPattern =
+  /^(?=.{4,253}$)([a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?\.)+([a-z]{2,63}|xn--[a-z0-9-]{1,59})$/;
+
+/**
+ * The domain in what someone typed or pasted, such as https://www.citycare.in/.
+ * It never starts with www. Null when there is no domain in it.
+ */
+export function siteDomain(input: string) {
+  const [host = ''] = input
+    .trim()
+    .toLowerCase()
+    .replace(/^https?:\/\//, '')
+    .split(/[/?#:]/, 1);
+  const domain = host.replace(/^www\./, '').replace(/\.$/, '');
+  return domainPattern.test(domain) ? domain : null;
+}
+
 export const siteLimits = {
   pages: 20,
   sections: 20,

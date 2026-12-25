@@ -1,6 +1,7 @@
 import { Module } from '@nestjs/common';
 import { InfrastructureModule } from '../../infrastructure/infrastructure.module.js';
 import { AuthModule } from '../auth/auth.module.js';
+import { DomainCheckService } from './domain-check.service.js';
 import { PublicSitesController } from './public-sites.controller.js';
 import { SitesService } from './sites.service.js';
 import {
@@ -16,6 +17,6 @@ import { WebsiteService } from './website.service.js';
     WebsiteController,
     PlatformWebsiteController,
   ],
-  providers: [SitesService, WebsiteService],
+  providers: [DomainCheckService, SitesService, WebsiteService],
 })
 export class WebsitesModule {}

@@ -58,6 +58,8 @@ Part 2 of 4 is built: clinic websites at `<address>.<SITES_DOMAIN>` with three d
 
 Part 3 of 4 is built: the operator sells the website as a home page or a full website and can change its free address. Owners and administrators choose a design, edit pages and sections in three languages, add photos and see a live preview. A check points out words that advertising rules do not allow, missing registration numbers and missing translations. Every published version is kept and can be loaded back into the draft.
 
-A clinic's own domain is part 4. A lawyer still has to read the Terms and Privacy text, and a native reader the Marathi and Hindi wording, before the first clinic goes live.
+Part 4 of 4 is built: the operator connects a domain that the clinic owns, and both see which DNS records are missing. HTTPS comes from Vercel, and `www` and the free address lead to the domain. It was tested against a stand-in for Vercel's API; the first real domain is part of the [deployment check](deployment.md#7-check-before-inviting-a-clinic).
+
+A lawyer still has to read the Terms and Privacy text, and a native reader the Marathi and Hindi wording, before the first clinic goes live.
 
 [Try the demo sites](local-development.md#open-a-demo-clinic-website) · [Site API](public-queue-api.md#clinic-website) · [Spec](superpowers/specs/2026-12-24-clinic-websites-design.md) · [Management API](management-api.md#clinic-profile-and-translations)

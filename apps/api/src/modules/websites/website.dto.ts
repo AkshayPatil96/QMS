@@ -2,7 +2,14 @@ import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import type { SiteDesign } from '@qms/types';
 import { siteDesigns } from '@qms/validation';
 import { Type } from 'class-transformer';
-import { IsBoolean, IsDate, IsIn, IsObject, IsString } from 'class-validator';
+import {
+  IsBoolean,
+  IsDate,
+  IsIn,
+  IsObject,
+  IsString,
+  MaxLength,
+} from 'class-validator';
 import { ifProvided, trim } from '../../common/dto.js';
 
 export class CreateWebsiteDto {
@@ -45,6 +52,13 @@ export class PublishWebsiteDto extends WebsiteChangeDto {
   @ifProvided()
   @IsBoolean()
   approveLegal?: boolean;
+}
+
+export class WebsiteDomainDto {
+  @ApiProperty({ maxLength: 300, example: 'citycare.in' })
+  @IsString()
+  @MaxLength(300)
+  domain!: string;
 }
 
 export class WebsiteAddressDto {

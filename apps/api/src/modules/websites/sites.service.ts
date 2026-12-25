@@ -3,13 +3,19 @@ import { ConfigService } from '@nestjs/config';
 import type { Prisma } from '@qms/database';
 import type {
   LiveSite,
+  MovedSite,
   PublicSite,
   PublicSiteDoctor,
   PublicSiteService,
   RateCard,
   SiteContent,
 } from '@qms/types';
-import { siteAddressOf, siteContentSchema, visibleSite } from '@qms/validation';
+import {
+  siteAddressOf,
+  siteContentSchema,
+  siteDomain,
+  visibleSite,
+} from '@qms/validation';
 import type { Environment } from '../../config/environment.js';
 import {
   type DatabaseClient,
@@ -63,6 +69,19 @@ const clinicFacts = (clinic: Clinic) => ({
   })) as RateCard['branch'][],
 });
 
+const dayMs = 24 * 60 * 60_000;
+
+/**
+ * Whether the clinic's domain led to us at the last check. Checks run every
+ * hour; after a day without one, a stranger may have the domain by now.
+ */
+const domainWorks = (website: {
+  domainActiveAt: Date | null;
+  domainCheckedAt: Date | null;
+}) =>
+  !!website.domainActiveAt &&
+  Date.now() - (website.domainCheckedAt?.getTime() ?? 0) < dayMs;
+
 @Injectable()
 export class SitesService {
   constructor(
@@ -71,17 +90,21 @@ export class SitesService {
     private readonly config: ConfigService<Environment, true>,
   ) {}
 
-  async site(host: string): Promise<PublicSite> {
-    const address = siteAddressOf(
-      host.toLowerCase(),
-      this.config.get('SITES_DOMAIN', { infer: true }),
-    );
+  async site(host: string): Promise<PublicSite | MovedSite> {
+    const sitesDomain = this.config.get('SITES_DOMAIN', { infer: true });
+    const address = siteAddressOf(host, sitesDomain);
+    const domain = sitesDomain && !address ? siteDomain(host) : null;
     const website =
-      address &&
+      (address || domain) &&
       (await this.prisma.website.findUnique({
-        where: { address, organization: active },
+        where: address
+          ? { address, organization: active }
+          : { domain: domain ?? '', organization: active },
         select: {
           organizationId: true,
+          domain: true,
+          domainActiveAt: true,
+          domainCheckedAt: true,
           publishedVersion: { select: { content: true } },
           organization: { select: clinicSource },
         },
@@ -91,6 +114,14 @@ export class SitesService {
     const plan = planAt(organization);
     // A trial that ended or a feature that was removed takes the site down.
     if (!plan.features.includes('WEBSITE')) throw this.unavailable();
+    // One address per site, so search engines don't list it twice: www leads
+    // to the clinic's domain, and so does the free address while that works.
+    if (
+      website.domain &&
+      website.domain !== host &&
+      (domain || domainWorks(website))
+    )
+      return { state: 'MOVED', domain: website.domain };
     if (plan.state === 'PAUSED')
       return { ...clinicFacts(organization), state: 'PAUSED' };
     return this.live(organizationId, organization, (tier) =>

@@ -732,6 +732,12 @@ model Website {
   // Terms and Privacy are approved once, before the first publish.
   legalApprovedAt       DateTime? @map("legal_approved_at") @db.Timestamptz(3)
   legalApprovedByUserId String?   @map("legal_approved_by_user_id") @db.Uuid
+  // The clinic's own domain, without www, with the result of the last check.
+  domain                String?   @unique
+  // Set while the domain leads to us. The free address then leads to it.
+  domainActiveAt        DateTime? @map("domain_active_at") @db.Timestamptz(3)
+  domainCheckedAt       DateTime? @map("domain_checked_at") @db.Timestamptz(3)
+  domainRecords         Json?     @map("domain_records")
   createdAt             DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
   updatedAt             DateTime  @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
 

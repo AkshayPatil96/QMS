@@ -79,6 +79,9 @@ const schema = z.object({
   ),
   // Clinic sites get <address>.<this domain>. Empty turns clinic sites off.
   SITES_DOMAIN: optional(z.hostname().toLowerCase()),
+  // Connects the clinics' own domains to the web app's Vercel project.
+  VERCEL_TOKEN: optional(z.string().trim().min(1)),
+  VERCEL_PROJECT_ID: optional(z.string().regex(/^[\w.-]+$/)),
   SWAGGER_ENABLED: z
     .enum(['true', 'false'])
     .default('false')
@@ -130,6 +133,10 @@ export function validateEnvironment(
   if (missing.length && missing.length < storage.length)
     throw new Error(
       `${configurationError} ${missing.join(', ')} (set every file storage variable or none)`,
+    );
+  if (!result.data.VERCEL_TOKEN !== !result.data.VERCEL_PROJECT_ID)
+    throw new Error(
+      `${configurationError} set both VERCEL_TOKEN and VERCEL_PROJECT_ID or neither`,
     );
   // Browsers send every *.localhost address to this computer.
   if (result.data.NODE_ENV !== 'production')

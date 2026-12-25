@@ -1,12 +1,17 @@
 import type { SiteLanguage } from '@qms/types';
 import type { Metadata } from 'next';
 import { headers } from 'next/headers';
-import { notFound, redirect } from 'next/navigation';
+import { notFound, permanentRedirect, redirect } from 'next/navigation';
 import { loadSite } from '@/features/site/load-site';
 import { SitePageView } from '@/features/site/site-page';
 import { pageSummary, structuredData } from '@/features/site/structured-data';
 import { siteHref, siteView } from '@/lib/site';
-import { bookingUrl, siteOrigin, sitesIndexed } from '@/lib/site-environment';
+import {
+  bookingUrl,
+  movedOrigin,
+  siteOrigin,
+  sitesIndexed,
+} from '@/lib/site-environment';
 
 type Props = {
   params: Promise<{ host: string; lang: SiteLanguage; path?: string[] }>;
@@ -16,10 +21,15 @@ async function load({ params }: Props) {
   const { host, lang, path = [] } = await params;
   const site = await loadSite(host);
   if (!site) notFound();
+  const hostHeader = (await headers()).get('host') ?? host;
+  if (site.state === 'MOVED')
+    permanentRedirect(
+      movedOrigin(site.domain, hostHeader) + siteHref(lang, path.join('/')),
+    );
   const view = siteView(site, lang, path);
   if (view.kind === 'redirect') redirect(view.to);
   if (view.kind === 'missing') notFound();
-  return { site, lang, view, host: (await headers()).get('host') ?? host };
+  return { site, lang, view, host: hostHeader };
 }
 
 const icon = (color: string | null, name: string) =>

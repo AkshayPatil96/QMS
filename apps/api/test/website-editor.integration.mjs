@@ -5,6 +5,7 @@ import { test } from 'node:test';
 import { URL } from 'node:url';
 import { PRISMA } from '../dist/infrastructure/infrastructure.module.js';
 import { hashPassword } from '../dist/modules/auth/password.js';
+import { fakeVercel } from './fake-vercel.mjs';
 
 test('a clinic edits, publishes and restores its own website only', async (t) => {
   assert.ok(env.QMS_TEST_DATABASE_URL && env.QMS_TEST_REDIS_URL);
@@ -26,14 +27,22 @@ test('a clinic edits, publishes and restores its own website only', async (t) =>
     JWT_ACCESS_SECRET: randomBytes(32).toString('hex'),
     CORS_ORIGINS: origin,
     SITES_DOMAIN: 'sites.example.test',
+    APP_WEB_URL: 'https://app.example.org',
+    VERCEL_TOKEN: 'test-token',
+    VERCEL_PROJECT_ID: 'test-project',
     STORAGE_ENDPOINT: 'http://127.0.0.1:9',
     STORAGE_ACCESS_KEY_ID: 'unused',
     STORAGE_SECRET_ACCESS_KEY: 'unused',
     STORAGE_PUBLIC_BASE_URL: 'https://media.example.test',
   });
+  const vercel = fakeVercel();
+  t.after(vercel.restore);
   const { createApp } = await import('../dist/main.js');
+  const { DomainCheckService } =
+    await import('../dist/modules/websites/domain-check.service.js');
   const app = await createApp();
   const prisma = app.get(PRISMA);
+  const domainChecks = app.get(DomainCheckService);
   const key = randomUUID();
   const organizationIds = [];
   const userIds = [];
@@ -512,6 +521,7 @@ test('a clinic edits, publishes and restores its own website only', async (t) =>
     const { website: site } = await ok(asOperator, 'GET', path);
     assert.deepEqual(Object.keys(site).sort(), [
       'address',
+      'domain',
       'host',
       'published',
     ]);
@@ -541,6 +551,180 @@ test('a clinic edits, publishes and restores its own website only', async (t) =>
       `admin/organizations/${unsold}/website/address`,
       { address: `unsold-${key}` },
     );
+  });
+
+  await t.test('the operator connects the clinic’s own domain', async () => {
+    const path = `admin/organizations/${clinic}/website/domain`;
+    const domain = `care-${key}.test`;
+    const connect = (name, id = clinic) => [
+      'PUT',
+      `admin/organizations/${id}/website/domain`,
+      { domain: name },
+    ];
+    const check = ['POST', `${path}/check`];
+    const host = (name) => send(null, 'GET', `public/sites/${name}`);
+    const free = `moved-${key}`;
+    const { updatedAt } = await read();
+
+    for (const [name, message] of [
+      ['citycare', /such as citycare\.in/],
+      ['192.0.2.1', /such as citycare\.in/],
+      ['app.example.org', /is ours/],
+      ['https://www.example.org', /is ours/],
+      ['clinic.sites.example.test', /is ours/],
+      ['our-project.vercel.app', /is ours/],
+    ])
+      await refused(400, message, asOperator, ...connect(name));
+    await refused(404, /no website/, asOperator, ...connect(domain, unsold));
+    await refused(404, /no domain/, asOperator, ...check);
+    assert.equal(vercel.domains.size, 0);
+
+    // Nothing is kept when the hosting company says no.
+    vercel.foreign.add(domain);
+    await refused(409, /another Vercel/, asOperator, ...connect(domain));
+    vercel.foreign.clear();
+    vercel.down = 400;
+    await refused(422, /refused this: Broken/, asOperator, ...connect(domain));
+    vercel.down = 500;
+    await refused(503, /Unavailable/, asOperator, ...connect(domain));
+    vercel.down = 0;
+    assert.equal((await read()).domain, null);
+
+    // Another account used the domain before, so it asks for a TXT record.
+    vercel.unproven.add(domain);
+    const added = await ok(
+      asOperator,
+      ...connect(` https://WWW.${domain}/about `),
+    );
+    assert.equal(added.domain.name, domain);
+    assert.equal(added.domain.active, false);
+    assert.deepEqual(
+      // Some networks answer for names that don't exist, so "found" varies.
+      added.domain.records.map(({ type, name, value, ok }) => [
+        type,
+        name,
+        value,
+        ok,
+      ]),
+      [
+        ['A', '@', '192.0.2.1', false],
+        ['TXT', '_vercel', `vc-domain-verify=${domain}`, false],
+        ['CNAME', 'www', 'cname.example.test', false],
+        ['TXT', '_vercel', `vc-domain-verify=www.${domain}`, false],
+      ],
+    );
+    assert.deepEqual(vercel.domains.get(`www.${domain}`).redirect, domain);
+    assert.deepEqual((await read()).domain, added.domain);
+    assert.equal((await visit(free)).body.state, 'LIVE');
+
+    await refused(
+      409,
+      new RegExp(`Remove ${domain} first`),
+      asOperator,
+      ...connect(`other-${domain}`),
+    );
+    await refused(409, /Another clinic/, asOperator, ...connect(domain, other));
+
+    // The clinic adds the records; without www the domain already works.
+    vercel.unproven.clear();
+    vercel.pointed.add(domain);
+    assert.equal((await visit(free)).body.state, 'LIVE');
+    const { body: checked } = await send(
+      asOwner,
+      'POST',
+      at(clinic, '/domain/check'),
+    );
+    assert.equal(checked.domain.active, true);
+    assert.deepEqual(
+      checked.domain.records.map(({ name, ok }) => [name, ok]),
+      [
+        ['@', true],
+        ['www', false],
+      ],
+    );
+    assert.equal(checked.updatedAt, updatedAt);
+    for (const [cookie, id, status] of [
+      [asDesk, clinic, 403],
+      [asRival, clinic, 403],
+      [asOwner, other, 403],
+      [null, clinic, 401],
+    ])
+      assert.equal(
+        (await send(cookie, 'POST', at(id, '/domain/check'))).status,
+        status,
+      );
+    assert.equal((await send(asOwner, ...connect(domain))).status, 403);
+    assert.equal((await send(asOwner, 'DELETE', path)).status, 403);
+
+    const moved = { state: 'MOVED', domain };
+    assert.equal((await host(domain)).body.state, 'LIVE');
+    assert.equal((await host(domain.toUpperCase())).body.state, 'LIVE');
+    assert.deepEqual((await host(`www.${domain}`)).body, moved);
+    assert.deepEqual((await visit(free)).body, moved);
+
+    // A failed check says nothing about the domain, so it changes nothing.
+    vercel.down = 500;
+    await refused(503, /Unavailable/, asOperator, ...check);
+    vercel.down = 0;
+    assert.equal((await read()).domain.active, true);
+
+    // Nobody could check for a day, so the free address stays on its own site.
+    const checkedAt = async (hours) =>
+      prisma.website.update({
+        where: { organizationId: clinic },
+        data: {
+          domainCheckedAt: new Date(Date.now() - hours * 3_600_000),
+          updatedAt: new Date(updatedAt),
+        },
+      });
+    await checkedAt(25);
+    vercel.down = 500;
+    await domainChecks.tick();
+    assert.equal((await visit(free)).body.state, 'LIVE');
+    assert.equal((await host(domain)).body.state, 'LIVE');
+    vercel.down = 0;
+    await domainChecks.tick();
+    assert.deepEqual((await visit(free)).body, moved);
+
+    // Someone else has the domain at Vercel, so the redirect stops at once.
+    const ours = new Map(vercel.domains);
+    vercel.domains.clear();
+    vercel.foreign.add(domain);
+    await checkedAt(2);
+    await domainChecks.tick();
+    assert.equal((await visit(free)).body.state, 'LIVE');
+    const taken = (await read()).domain;
+    assert.equal(taken.active, false);
+    assert.ok(taken.records.every(({ ok }) => !ok));
+    vercel.foreign.clear();
+    for (const [name, value] of ours) vercel.domains.set(name, value);
+    assert.equal((await ok(asOperator, ...check)).domain.active, true);
+
+    // The domain ran out: the free address works again after the hourly check.
+    vercel.pointed.clear();
+    await domainChecks.tick();
+    assert.deepEqual((await visit(free)).body, moved);
+    await checkedAt(2);
+    await domainChecks.tick();
+    assert.equal((await visit(free)).body.state, 'LIVE');
+    assert.equal((await read()).domain.active, false);
+
+    vercel.down = 500;
+    await refused(503, /Unavailable/, asOperator, 'DELETE', path);
+    vercel.down = 0;
+    assert.equal((await read()).domain.name, domain);
+    for (let time = 0; time < 2; time++)
+      assert.equal((await ok(asOperator, 'DELETE', path)).domain, null);
+    assert.equal(vercel.domains.size, 0);
+    assert.equal((await host(domain)).status, 404);
+    assert.equal((await read()).updatedAt, updatedAt);
+    for (const action of ['connected', 'removed']) {
+      const entries = await audits(`website.domain_${action}`);
+      assert.deepEqual(
+        entries.map(({ metadata }) => metadata),
+        [{ domain }],
+      );
+    }
   });
 
   await t.test('a site can be taken offline and published again', async () => {

@@ -1,6 +1,6 @@
 import { loadSite } from '@/features/site/load-site';
 import { siteHref, sitePages } from '@/lib/site';
-import { siteOrigin } from '@/lib/site-environment';
+import { movedOrigin, siteOrigin } from '@/lib/site-environment';
 
 /** Every page in every language, each naming its other languages. */
 export async function GET(
@@ -9,8 +9,17 @@ export async function GET(
 ) {
   const { host } = await params;
   const site = await loadSite(host);
+  const hostHeader = request.headers.get('host') ?? host;
+  if (site?.state === 'MOVED')
+    return new Response(null, {
+      status: 308,
+      headers: {
+        Location: `${movedOrigin(site.domain, hostHeader)}/sitemap.xml`,
+        'Cache-Control': 'no-store',
+      },
+    });
   if (site?.state !== 'LIVE') return new Response(null, { status: 404 });
-  const origin = siteOrigin(request.headers.get('host') ?? host);
+  const origin = siteOrigin(hostHeader);
   const { languages } = site.content;
   const paths = sitePages(site).flatMap(({ id, slug }) =>
     id === 'doctors'

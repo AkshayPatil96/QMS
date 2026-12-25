@@ -2,21 +2,39 @@ import type {
   LiveSite,
   PublicSite,
   PublicSiteDoctor,
+  SiteDomainRecord,
   SiteLanguage,
   SitePage,
   SiteSection,
   SiteText,
+  Website,
 } from '@qms/types';
-import { homeTierPages, siteAddressOf } from '@qms/validation';
+import { homeTierPages, siteAddressOf, siteDomain } from '@qms/validation';
+
+/** Whether visitors of this host get a clinic's site instead of our app. */
+function isSiteHost(host: string, sitesDomain: string, appHost?: string) {
+  if (!sitesDomain) return false;
+  if (host === sitesDomain || host.endsWith(`.${sitesDomain}`))
+    return !!siteAddressOf(host, sitesDomain);
+  // Any other domain is a clinic's own. Without knowing our app's address we
+  // could take that for one, so then nothing is.
+  return (
+    !!appHost &&
+    host !== appHost &&
+    !host.endsWith('.vercel.app') &&
+    !!siteDomain(host)
+  );
+}
 
 /** Where a clinic's address is served from. Null is our own app. */
 export function siteTarget(
   hostHeader: string,
   pathname: string,
   sitesDomain: string,
+  appHost?: string,
 ) {
   const host = hostHeader.toLowerCase().replace(/:\d+$/, '');
-  if (!siteAddressOf(host, sitesDomain)) return null;
+  if (!isSiteHost(host, sitesDomain, appHost)) return null;
   // Next.js gives folders named sitemap.xml or robots.txt a meaning of its own.
   const file = /^\/(sitemap\.xml|robots\.txt)$/.exec(pathname)?.[1];
   if (file)
@@ -40,6 +58,21 @@ export const siteUrl = (host: string) => {
   const { protocol, port } = window.location;
   return `${protocol}//${host}${port && `:${port}`}`;
 };
+
+/** The address to give visitors: the clinic's own domain once it works. */
+export const siteHost = ({ host, domain }: Pick<Website, 'host' | 'domain'>) =>
+  domain?.active ? domain.name : host;
+
+/** What the last check found, and what to do about it. */
+export function recordState({ ok, value, found }: SiteDomainRecord) {
+  if (ok) return 'Correct';
+  if (!found.length) return 'Not found yet';
+  const others = found.filter((item) => item !== value).join(', ');
+  if (!others) return 'Found, but it does not work yet';
+  return found.includes(value)
+    ? `Also leads to ${others}. Remove that record`
+    : `Leads to ${others} now. Change it to this value`;
+}
 
 const hasText = (text?: SiteText) => Object.values(text ?? {}).some(Boolean);
 

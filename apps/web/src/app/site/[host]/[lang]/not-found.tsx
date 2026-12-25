@@ -9,7 +9,7 @@ export default async function SiteNotFound() {
   const site = await loadSite(host).catch(() => null);
   return (
     <MissingPage
-      site={site}
+      site={site?.state === 'MOVED' ? null : site}
       lang={(request.get('x-site-lang') ?? 'en') as SiteLanguage}
     />
   );
