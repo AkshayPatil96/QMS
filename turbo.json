@@ -11,6 +11,7 @@
         "APP_WEB_URL",
         "AUTH_COOKIE_DOMAIN",
         "AUTH_COOKIE_SAME_SITE",
+        "CLIENT_IP_HEADER",
         "CORS_ORIGINS",
         "DATABASE_URL",
         "JWT_ACCESS_SECRET",
@@ -43,9 +44,12 @@
     "build": {
       "dependsOn": ["^build", "db:generate"],
       "env": [
+        "APP_WEB_URL",
         "NEXT_PUBLIC_API_URL",
         "NEXT_PUBLIC_SHOW_PREVIEWS",
-        "NEXT_PUBLIC_SUPPORT_CONTACT"
+        "NEXT_PUBLIC_SUPPORT_CONTACT",
+        "SITES_DOMAIN",
+        "SITES_INDEXED"
       ],
       "outputs": ["dist/**", ".next/**", "!.next/cache/**"]
     },
