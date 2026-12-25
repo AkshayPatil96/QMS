@@ -1,11 +1,7 @@
 import type { ClinicSubscription, Plan } from '@qms/types';
 import { Check, CircleAlert, CirclePause } from 'lucide-react';
 import type { ReactNode } from 'react';
-import {
-  calendarDateLabel,
-  featureLabels,
-  formatFee,
-} from '@/lib/presentation';
+import { calendarDateLabel, featureName, formatFee } from '@/lib/presentation';
 
 const stateBadges = {
   ACTIVE: ['badge-success', Check, 'Active'],
@@ -66,15 +62,18 @@ export function PlanDetails({
         <dd>
           {plan.features.length ? (
             <ul>
-              {plan.features.map(({ feature, pricePaise, endsOn }) => (
-                <li key={feature}>
-                  {featureLabels[feature]}: {formatFee(pricePaise)}
-                  {endsOn &&
-                    (plan.plan.features.includes(feature)
-                      ? `, trial until ${calendarDateLabel(endsOn)}`
-                      : `, ended ${calendarDateLabel(endsOn)}`)}
-                </li>
-              ))}
+              {plan.features.map(
+                ({ feature, websiteTier, pricePaise, endsOn }) => (
+                  <li key={feature}>
+                    {featureName({ feature, websiteTier })}:{' '}
+                    {formatFee(pricePaise)}
+                    {endsOn &&
+                      (plan.plan.features.includes(feature)
+                        ? `, trial until ${calendarDateLabel(endsOn)}`
+                        : `, ended ${calendarDateLabel(endsOn)}`)}
+                  </li>
+                ),
+              )}
             </ul>
           ) : (
             'Base only'

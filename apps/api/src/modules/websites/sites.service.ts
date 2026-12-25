@@ -43,13 +43,19 @@ const clinicSource = {
 } satisfies Prisma.OrganizationSelect;
 type Clinic = Prisma.OrganizationGetPayload<{ select: typeof clinicSource }>;
 
-const clinicFacts = ({
-  subscription: _,
-  branches,
-  ...organization
-}: Clinic) => ({
-  organization: organization as PublicSite['organization'],
-  branches: branches.map((branch) => ({
+// Visitors get this, so the fields are listed one by one: the clinic's plan
+// must not come along.
+const clinicFacts = (clinic: Clinic) => ({
+  organization: {
+    name: clinic.name,
+    slug: clinic.slug,
+    phone: clinic.phone,
+    timezone: clinic.timezone,
+    logoUrl: clinic.logoUrl,
+    brandColor: clinic.brandColor,
+    translations: clinic.translations,
+  } as PublicSite['organization'],
+  branches: clinic.branches.map((branch) => ({
     ...branch,
     registrationValidUntil: branch.registrationValidUntil
       ? calendarDay(branch.registrationValidUntil)

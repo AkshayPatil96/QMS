@@ -95,7 +95,7 @@ Add an optional `subscription` to choose what the organization can use. Without 
 }
 ```
 
-Only `features` is required. Prices are paise per month. A feature can have an `endsOn` date for a trial. `activeUntil` is the last paid day, and leaving it out means no end date. `TOKENS` is the only feature that can be turned on so far. To change the plan later, see [subscriptions and payments](management-api.md#subscriptions-and-payments).
+Only `features` is required. Prices are paise per month. A feature can have an `endsOn` date for a trial. `activeUntil` is the last paid day, and leaving it out means no end date. `TOKENS` and `WEBSITE` can be turned on so far; `WEBSITE` also needs `websiteTier`, `HOME` or `FULL`. To change the plan later, see [subscriptions and payments](management-api.md#subscriptions-and-payments).
 
 In the platform workspace, copy the single-use owner setup link and send it privately to the verified recipient. The link keeps its token in a URL fragment that the setup page clears from the address bar after reading it. The owner chooses a password and returns to sign-in. Automatic email delivery is deferred.
 

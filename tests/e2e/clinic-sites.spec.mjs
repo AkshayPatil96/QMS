@@ -107,7 +107,10 @@ test('a home page site has one page and shows only contacts when paused', async 
   const paidUntil = async (activeUntil) => {
     const { updatedAt } = await admin('GET', plan);
     await admin('PUT', plan, {
-      features: [{ feature: 'TOKENS', pricePaise: 0 }],
+      features: [
+        { feature: 'TOKENS', pricePaise: 0 },
+        { feature: 'WEBSITE', websiteTier: 'HOME', pricePaise: 0 },
+      ],
       activeUntil,
       updatedAt,
     });
@@ -122,7 +125,6 @@ test('a home page site has one page and shows only contacts when paused', async 
   } finally {
     await paidUntil(null);
   }
-  // Editing the plan leaves the website in it.
   await page.reload();
   await expect(main).toContainText('₹');
 });

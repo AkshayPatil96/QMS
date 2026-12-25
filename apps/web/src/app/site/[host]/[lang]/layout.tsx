@@ -1,44 +1,9 @@
-import type { SiteDesign, SiteLanguage } from '@qms/types';
-import {
-  Anek_Devanagari,
-  Baloo_2,
-  Martel,
-  Martel_Sans,
-  Mukta,
-} from 'next/font/google';
+import type { SiteLanguage } from '@qms/types';
 import type { ReactNode } from 'react';
+import { siteFonts } from '@/features/site/fonts';
 import { loadSite } from '@/features/site/load-site';
-import { siteColors } from '@/lib/utils';
+import { siteLook } from '@/features/site/look';
 import '@/features/site/site.css';
-
-// Each family has Latin and Devanagari. A design uses one or two of them, so
-// none is preloaded and the browser only fetches those.
-const anek = Anek_Devanagari({ preload: false, variable: '--font-anek' });
-const martel = Martel({
-  preload: false,
-  weight: ['400', '700'],
-  variable: '--font-martel',
-});
-const martelSans = Martel_Sans({
-  preload: false,
-  weight: ['400', '700'],
-  variable: '--font-martel-sans',
-});
-const baloo = Baloo_2({ preload: false, variable: '--font-baloo' });
-const mukta = Mukta({
-  preload: false,
-  weight: ['400', '600'],
-  variable: '--font-mukta',
-});
-const fonts = [anek, martel, martelSans, baloo, mukta]
-  .map(({ variable }) => variable)
-  .join(' ');
-
-const designColors: Record<SiteDesign, string> = {
-  signboard: '#0a4da2',
-  letterhead: '#1f5a4c',
-  courtyard: '#a3386c',
-};
 
 export default async function SiteLayout({
   children,
@@ -55,11 +20,8 @@ export default async function SiteLayout({
     <html
       lang={lang as SiteLanguage}
       data-design={design}
-      className={fonts}
-      style={siteColors(
-        site?.organization.brandColor ?? null,
-        designColors[design],
-      )}
+      className={siteFonts}
+      style={siteLook(design, site?.organization.brandColor ?? null)}
     >
       <body>{children}</body>
     </html>

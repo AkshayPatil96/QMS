@@ -22,7 +22,7 @@ import {
   count,
   establishmentLabels,
   establishmentTerms,
-  featureLabels,
+  featureName,
   formatFee,
   toSlug,
 } from '@/lib/presentation';
@@ -471,8 +471,8 @@ export function CreateOrganization() {
             'Plan',
             4,
             [
-              ...plan.features.map(({ feature, pricePaise, endsOn }) => [
-                featureLabels[feature],
+              ...plan.features.map(({ pricePaise, endsOn, ...feature }) => [
+                featureName(feature),
                 formatFee(pricePaise) + (endsOn ? ` until ${endsOn}` : ''),
               ]),
               ['Base price', formatFee(plan.basePricePaise)],

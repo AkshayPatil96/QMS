@@ -1,6 +1,6 @@
 # File storage
 
-Clinics upload four kinds of files: a logo, doctor photos, the branch registration certificate and photos for their website. Website photos have no upload screen until the website editor is built. Doctor photos appear on public pages only when the clinic turns them on under Settings, Branding. Files go straight from the browser to S3-compatible storage, never through the API.
+Clinics upload four kinds of files: a logo, doctor photos, the branch registration certificate and photos for their website. Website photos are made smaller in the browser first, to at most 1,600 pixels as JPEG, which also removes the location a phone stores in them. Doctor photos appear on public pages only when the clinic turns them on under Settings, Branding. Files go straight from the browser to S3-compatible storage, never through the API.
 
 | Kind                       | Bucket        | Types                | Limit | Who can open it                                 |
 | -------------------------- | ------------- | -------------------- | ----- | ----------------------------------------------- |
@@ -14,7 +14,7 @@ Clinics upload four kinds of files: a logo, doctor photos, the branch registrati
 1. The dashboard calls `POST /organizations/:organizationId/media/uploads` with the kind, type, size and file name. The API checks the limits, records a `PENDING` row in `media_assets` and returns a presigned `PUT` URL valid for 10 minutes. The signature covers the type and size, so storage refuses a different file.
 2. The browser sends the file to that URL.
 3. The dashboard calls `POST .../media/:assetId/complete`. The API reads the object's size and type from storage. A match marks the asset `READY` and returns its public URL. A mismatch deletes the object and returns `422`.
-4. Saving the form attaches the file: `logoUrl` on the organization, `photoId` on a provider, or `registrationCertificateId` on a branch. Only a `READY` asset of the right kind from the same organization can be attached; the database also enforces the organization through composite foreign keys.
+4. Saving the form attaches the file: `logoUrl` on the organization, `photoId` on a provider, `registrationCertificateId` on a branch, or the photo's id in the website draft. Only a `READY` asset of the right kind from the same organization can be attached; the database also enforces the organization through composite foreign keys.
 
 Certificates open through `GET .../media/:assetId/download`, which returns a presigned link valid for 5 minutes. Keys look like `org/<organizationId>/<kind>/<assetId>.<ext>`.
 

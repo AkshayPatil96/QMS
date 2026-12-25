@@ -253,14 +253,15 @@ svg {
   opacity: 1;
   transform: translateX(-50%);
 }
-/* A header button sits at the right edge, so its tip opens to the left. */
-.card-header .btn-icon[aria-label]::after {
+/* These buttons sit at the right edge, so their tip opens to the left. */
+:is(.card-header, .site-item-actions) .btn-icon[aria-label]::after {
   right: 0;
   left: auto;
   transform: scale(0);
 }
-.card-header .btn-icon[aria-label]:hover::after,
-.card-header .btn-icon[aria-label]:focus-visible::after {
+:is(.card-header, .site-item-actions) .btn-icon[aria-label]:hover::after,
+:is(.card-header, .site-item-actions)
+  .btn-icon[aria-label]:focus-visible::after {
   transform: none;
 }
 /* Table rows open upward and to the left so the scroll area never clips them. */

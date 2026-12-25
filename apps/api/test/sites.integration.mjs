@@ -349,6 +349,8 @@ test('a clinic site shows published text with current facts', async (t) => {
     'state',
   ]);
   assert.equal(paused.state, 'PAUSED');
+  // Prices and payment terms stay out of what visitors get.
+  assert.doesNotMatch(JSON.stringify(paused), /subscription|pricePaise|grace/i);
   await terms({ activeUntil: null });
 
   await feature({ endsOn: daysAgo(3) });

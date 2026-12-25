@@ -15,6 +15,7 @@ import { MyQueueScreen } from '@/features/queue/my-queue';
 import { QueueSettingsScreen } from '@/features/queue/queue-settings';
 import { TokenHistoryScreen } from '@/features/queue/token-history';
 import { ProviderWorkspaceScreen } from '@/features/sample/provider-workspace';
+import { WebsiteScreen } from '@/features/website/website';
 
 const screens = {
   branches: BranchesScreen,
@@ -30,6 +31,7 @@ const screens = {
   displays: DisplaysScreen,
   notifications: NotificationsScreen,
   analytics: AnalyticsScreen,
+  website: WebsiteScreen,
 };
 
 const titles = {
@@ -46,6 +48,7 @@ const titles = {
   displays: 'Display screens',
   notifications: 'Notifications',
   analytics: 'Analytics',
+  website: 'Website',
 };
 
 export async function generateMetadata({

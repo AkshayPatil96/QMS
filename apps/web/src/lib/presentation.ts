@@ -4,6 +4,7 @@ import type {
   FeatureKey,
   OrganizationRole,
   PaymentMethod,
+  WebsiteTier,
 } from '@qms/types';
 
 export const establishmentLabels: Record<EstablishmentType, string> = {
@@ -57,6 +58,22 @@ export const featureLabels: Record<FeatureKey, string> = {
   WHATSAPP: 'WhatsApp',
   WEBSITE: 'Website',
 };
+export const websiteTierLabels: Record<WebsiteTier, string> = {
+  HOME: 'Home page',
+  FULL: 'Full website',
+  CUSTOM: 'Custom website',
+};
+/** A bought feature's name, with the size of a website. */
+export const featureName = ({
+  feature,
+  websiteTier,
+}: {
+  feature: FeatureKey;
+  websiteTier?: WebsiteTier | null;
+}) =>
+  websiteTier
+    ? `${featureLabels[feature]} (${websiteTierLabels[websiteTier].toLowerCase()})`
+    : featureLabels[feature];
 export const paymentMethodLabels: Record<PaymentMethod, string> = {
   UPI: 'UPI',
   BANK: 'Bank transfer',
@@ -83,6 +100,7 @@ export function planShows(
   sessionOpen = false,
 ) {
   if (screen === 'notifications') return features.includes('WHATSAPP');
+  if (screen === 'website') return features.includes('WEBSITE');
   return (
     !queueScreens.includes(screen) ||
     features.includes('TOKENS') ||

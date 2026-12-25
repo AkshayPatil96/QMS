@@ -84,7 +84,7 @@ The demo seed publishes a website for both sample clinics. Browsers send every `
 | [city-care.localhost:3000](http://city-care.localhost:3000)   | City Care Clinic         | Full website | Signboard | English, Marathi, Hindi |
 | [smile-care.localhost:3000](http://smile-care.localhost:3000) | Smile Care Dental Clinic | Home page    | Courtyard | English, Marathi        |
 
-Change a fee, a doctor or opening hours in the dashboard and reload the site to see it. "Join the queue" appears once a queue allows public booking.
+Change a fee, a doctor or opening hours in the dashboard and reload the site to see it. "Join the queue" appears once a queue allows public booking. To change the text, photos or design, sign in as the clinic's owner, open **Website** and publish.
 
 Start the web app without `--hostname 127.0.0.1`. With it, Next.js loses the clinic's address and every site returns 404.
 

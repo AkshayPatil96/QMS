@@ -164,7 +164,9 @@ test('lists what to look at before publishing', () => {
     'WORDS | “festive offer” in the service Cleaning reads as an offer to attract patients',
     'REGISTRATION | Dr. Neel Shah has no registration number',
   ]);
-  assert.ok(!found({ tier: 'HOME' }).some((line) => line.includes('| about |')));
+  assert.ok(
+    !found({ tier: 'HOME' }).some((line) => line.includes('| about |')),
+  );
   const lab = { branches: [{ establishmentType: 'DIAGNOSTIC_LAB' }] };
   assert.ok(!found(lab).some((line) => line.startsWith('REGISTRATION')));
 });
