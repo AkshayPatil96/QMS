@@ -686,6 +686,20 @@ test('a clinic edits, publishes and restores its own website only', async (t) =>
     await domainChecks.tick();
     assert.deepEqual((await visit(free)).body, moved);
 
+    // Someone else has the domain at Vercel, so the redirect stops at once.
+    const ours = new Map(vercel.domains);
+    vercel.domains.clear();
+    vercel.foreign.add(domain);
+    await checkedAt(2);
+    await domainChecks.tick();
+    assert.equal((await visit(free)).body.state, 'LIVE');
+    const taken = (await read()).domain;
+    assert.equal(taken.active, false);
+    assert.ok(taken.records.every(({ ok }) => !ok));
+    vercel.foreign.clear();
+    for (const [name, value] of ours) vercel.domains.set(name, value);
+    assert.equal((await ok(asOperator, ...check)).domain.active, true);
+
     // The domain ran out: the free address works again after the hourly check.
     vercel.pointed.clear();
     await domainChecks.tick();

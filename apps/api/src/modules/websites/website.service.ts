@@ -31,7 +31,11 @@ import {
   type DatabaseClient,
   PRISMA,
 } from '../../infrastructure/infrastructure.module.js';
-import { VERCEL, type Vercel } from '../../infrastructure/vercel.js';
+import {
+  DomainTakenException,
+  VERCEL,
+  type Vercel,
+} from '../../infrastructure/vercel.js';
 import { requireFeature } from '../subscriptions/plan.js';
 import { siteFindings } from './site-checks.js';
 import { sitePhotoIds } from './site-content.js';
@@ -356,13 +360,26 @@ export class WebsiteService {
 
   /** Reads again which DNS records are missing. */
   async checkDomain(organizationId: string): Promise<OrganizationWebsite> {
-    const { domain } = await this.find(this.prisma, organizationId);
-    if (!domain) throw new NotFoundException('There is no domain to check');
-    return this.saveDomain(
+    const { domain, domainRecords } = await this.find(
+      this.prisma,
       organizationId,
-      domain,
-      await this.vercel.connect(domain),
     );
+    if (!domain) throw new NotFoundException('There is no domain to check');
+    try {
+      const check = await this.vercel.connect(domain);
+      return await this.saveDomain(organizationId, domain, check);
+    } catch (error) {
+      // Someone else has it now, so the free address must stop leading there.
+      if (error instanceof DomainTakenException)
+        await this.saveDomain(organizationId, domain, {
+          active: false,
+          records: (domainRecords as SiteDomainRecord[]).map((record) => ({
+            ...record,
+            ok: false,
+          })),
+        });
+      throw error;
+    }
   }
 
   async removeDomain(

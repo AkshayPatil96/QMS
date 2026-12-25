@@ -10,6 +10,9 @@ import type { Environment } from '../config/environment.js';
 
 export const VERCEL = Symbol('vercel');
 
+/** Another project at Vercel has the domain. */
+export class DomainTakenException extends ConflictException {}
+
 type ProjectDomain = {
   name: string;
   /** citycare.in for www.citycare.in. */
@@ -182,7 +185,7 @@ export class Vercel {
       `${method} ${path} failed: ${status || 'no answer'} ${error?.code ?? ''}`,
     );
     if (status === 409)
-      throw new ConflictException(
+      throw new DomainTakenException(
         'This domain belongs to another Vercel project. Remove it there first.',
       );
     // The operator needs the reason, and messages of 5xx errors are not shown.
