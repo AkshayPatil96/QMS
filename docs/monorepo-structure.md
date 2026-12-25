@@ -13,7 +13,9 @@ qms-app/
 │   └── validation/           Shared Zod schemas and validation limits
 ├── tests/e2e/                Playwright tests and the local test API entry point
 ├── docs/                     Architecture, setup, API and testing guides
+├── .do/app.yaml              DigitalOcean app for the API
 ├── .github/workflows/ci.yml   Pull request and push verification
+├── Dockerfile                Container for the API and the migrations
 ├── docker-compose.yml        Loopback-only PostgreSQL and Redis services
 └── turbo.json                Workspace tasks and build dependencies
 ```

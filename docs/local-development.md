@@ -29,6 +29,7 @@ The API and Prisma load the root `.env`. The API validates required URLs, the si
 | Keys                                                                                 | Purpose                                                            |
 | ------------------------------------------------------------------------------------ | ------------------------------------------------------------------ |
 | `NODE_ENV`, `API_PORT`, `SWAGGER_ENABLED`                                            | API mode, port and Swagger visibility                              |
+| `CLIENT_IP_HEADER`                                                                   | Visitor address behind a host's proxy; empty locally               |
 | `POSTGRES_DB`, `POSTGRES_USER`, `POSTGRES_PASSWORD`, `POSTGRES_PORT`, `DATABASE_URL` | Local PostgreSQL service and Prisma connection                     |
 | `REDIS_PASSWORD`, `REDIS_PORT`, `REDIS_URL`                                          | Local Redis service and API connection                             |
 | `JWT_ACCESS_SECRET`, `JWT_ACCESS_TTL_SECONDS`, `REFRESH_SESSION_TTL_SECONDS`         | Access signing secret and session lifetimes                        |
