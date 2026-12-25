@@ -31,12 +31,13 @@ An unknown or inactive organization or branch returns `404`. The page at `/c/<sl
 
 ## Clinic website
 
-`GET /api/v1/public/sites/:host` takes the host a visitor opened, such as `city-care.example.in`, and needs no sign-in. Our web server makes this request for every visitor, so requests are counted per host instead of per IP address. Above 600 a minute, the site is not refused, because that would let one person take a clinic's site down. It is served from a copy that is at most five seconds old.
+`GET /api/v1/public/sites/:host` takes the host a visitor opened, such as `city-care.example.in` or the clinic's own `citycare.in`, and needs no sign-in. Our web server makes this request for every visitor, so requests are counted per host instead of per IP address. Above 600 a minute, the site is not refused, because that would let one person take a clinic's site down. It is served from a copy that is at most five seconds old.
 
 | Response | When                                                                                              | Contents                                                                           |
 | -------- | ------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------- |
 | `LIVE`   | The clinic has the Website feature and a published version, and is paid up or in the grace period | Everything below                                                                   |
 | `PAUSED` | The plan is paused                                                                                | `organization` and `branches` only, so patients can still call and find the clinic |
+| `MOVED`  | The free address once the clinic's own domain works, and always the `www` address of that domain  | `domain`. The web app sends visitors to the same page there with a `308`           |
 | `404`    | Unknown host, nothing published, no Website feature, or an inactive organization                  | "This website is not available"                                                    |
 
 A live response holds the `tier` (`HOME` or `FULL`), the published `content`, the addresses of its `photos` by id, and the clinic's current `doctors`, `services` and `bookingAvailable`. Fees, hours and doctors are read on every request, so a change shows without publishing again. Hidden pages and sections are left out, and `HOME` contains only the home page, Terms and Privacy. A doctor's `slug` is the address of their page; when two doctors share a name, the newer one ends in `-2`. The response never contains draft text, staff names or email addresses, private files, or anything about payment.

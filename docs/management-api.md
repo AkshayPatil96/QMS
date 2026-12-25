@@ -153,6 +153,7 @@ Owners and administrators edit the website as a draft. Visitors see the last pub
 | `POST /unpublish`                                      | Take the site offline. The draft and all versions stay                                   |
 | `GET /versions`                                        | Published versions, latest first, with `page` and `limit`                                |
 | `POST /versions/:id/restore`                           | Body `{ updatedAt }`. Copies the version into the draft; visitors see it once published  |
+| `POST /domain/check`                                   | Test the clinic's own domain again. At most 10 a minute per clinic                       |
 
 - `updatedAt` is the value from the website that was edited. When someone else saved in the meantime, the change is refused with `409`.
 - The check looks for words that medical council advertising rules do not allow, missing registration numbers, missing translations and photos without a description. It never blocks publishing: with findings, `confirmed` must be `true`. It is a reminder, not legal advice.
@@ -162,6 +163,24 @@ Owners and administrators edit the website as a draft. Visitors see the last pub
 - Creating, publishing, taking offline and address changes are audited. Publishing records the findings that were confirmed.
 
 The operator reads the address and status with `GET /admin/organizations/:id/website` and changes the free address with `PUT /admin/organizations/:id/website/address` and `{ address }`. The old address stops working at once. A taken address returns `409` with a free one.
+
+### A clinic's own domain
+
+Only the operator can connect a domain, so nobody can claim one that belongs to someone else. The clinic buys and renews it.
+
+| Request under `/admin/organizations/:id/website` | Purpose                                                                                    |
+| ------------------------------------------------ | ------------------------------------------------------------------------------------------ |
+| `PUT /domain`                                    | Body `{ domain }`, such as `citycare.in`. Connects it and its `www` address to the web app |
+| `POST /domain/check`                             | Test again whether the domain leads to us                                                  |
+| `DELETE /domain`                                 | Disconnect it. The site stops there at once, and the free address works again              |
+
+Each returns the website with its `domain`, which the clinic's own `GET` also has: `name`, `active`, `checkedAt` and the DNS `records` to add. A record has its `type`, `name`, `value`, whether it is `ok`, and `found`: where that name leads now when it is wrong.
+
+- While `active` is `false`, the site still answers at the free address. Once a check finds the domain working, the free address leads to the domain. If a later check finds it broken, for example because it was not renewed, the free address works again.
+- A problem with only the `www` address does not hold the domain back.
+- A `TXT` record is asked for only when another Vercel account used the domain before.
+- A clinic has one domain: a second one returns `409` until the first is removed. So does a domain of another clinic, a domain in another Vercel project, and any request while `VERCEL_TOKEN` is not set. Our own domains return `400`, anything else that Vercel refuses `422` with its reason, and `503` means that Vercel did not answer.
+- Connecting and removing are audited.
 
 ## Staff memberships
 

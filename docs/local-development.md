@@ -39,6 +39,7 @@ The API and Prisma load the root `.env`. The API validates required URLs, the si
 | `NEXT_PUBLIC_API_URL`                                                                | Browser-visible API base URL                                       |
 | `NEXT_PUBLIC_SUPPORT_CONTACT`                                                        | Contact shown to clinics in payment messages                       |
 | `SITES_DOMAIN`, `SITES_INDEXED`, `APP_WEB_URL`                                       | Clinic websites; see [the demo sites](#open-a-demo-clinic-website) |
+| `VERCEL_TOKEN`, `VERCEL_PROJECT_ID`                                                  | Clinics' own domains; production only, leave empty locally         |
 | `STORAGE_*`                                                                          | File uploads; see [File storage](file-storage.md)                  |
 
 ## Choose a sign-in path
@@ -89,10 +90,10 @@ Change a fee, a doctor or opening hours in the dashboard and reload the site to 
 
 Start the web app without `--hostname 127.0.0.1`. With it, Next.js loses the clinic's address and every site returns 404.
 
-| Key             | Set it on       | Local default                         | Production                                                                      |
-| --------------- | --------------- | ------------------------------------- | ------------------------------------------------------------------------------- |
-| `SITES_DOMAIN`  | API and web app | `localhost`                           | The domain of the free addresses. Clinic sites are off while it is empty        |
-| `SITES_INDEXED` | Web app         | Off, so search engines skip the sites | `true`, on production only                                                      |
-| `APP_WEB_URL`   | API and web app | `http://localhost` on the same port   | The app's own address. Without it, clinic sites have no "Join the queue" button |
+| Key             | Set it on       | Local default                         | Production                                                                                                          |
+| --------------- | --------------- | ------------------------------------- | ------------------------------------------------------------------------------------------------------------------- |
+| `SITES_DOMAIN`  | API and web app | `localhost`                           | The domain of the free addresses. Clinic sites are off while it is empty                                            |
+| `SITES_INDEXED` | Web app         | Off, so search engines skip the sites | `true`, on production only                                                                                          |
+| `APP_WEB_URL`   | API and web app | `http://localhost` on the same port   | The app's own address. Without it, clinic sites have no "Join the queue" button and clinics' own domains don't work |
 
 Next.js does not read the root `.env`. Set the web app's values in `apps/web/.env.local` or in the shell.

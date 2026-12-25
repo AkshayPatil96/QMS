@@ -179,6 +179,7 @@ nobody can claim a domain that belongs to someone else.
    Website → Address and can copy them.
 2. "Check now" tests whether the domain points to us and says which record is
    missing or wrong. DNS changes can take a day or two.
+   The owner can check too.
 3. Once it does, HTTPS is set up automatically, `www` and the free address
    redirect to the domain, and Google is told the domain is the main address.
 
@@ -228,6 +229,7 @@ conventions (foreign keys, UUID ids, `timestamptz(3)`).
 | `legal_approved_at`, `legal_approved_by_user_id` | Terms and Privacy approval                                         |
 | `domain`                                         | TEXT, unique, null until added (fourth pull request)               |
 | `domain_active_at`                               | TIMESTAMPTZ, set when the domain points to us                      |
+| `domain_records`, `domain_checked_at`            | JSONB and TIMESTAMPTZ: what the last check found, and when         |
 | `updated_at`                                     | Used to refuse a save over someone else's newer one                |
 
 `website_versions`: `id`, `organization_id`, `number` (1, 2, 3 per clinic),
@@ -291,6 +293,7 @@ Clinic routes need `organization:manage`.
 | `PUT .../providers/:providerId/branches/:branchId/hours`                         | A doctor's timings at a branch                                                                      |
 | `PUT /admin/organizations/:id/website/address`                                   | Change the free address. The old one stops working                                                  |
 | `PUT`, `DELETE /admin/organizations/:id/website/domain`, `POST .../domain/check` | Connect, remove and test the clinic's domain                                                        |
+| `POST /organizations/:organizationId/website/domain/check`                       | The same test for the clinic's owner, who changes the DNS                                           |
 | Subscription routes                                                              | A `WEBSITE` feature needs `websiteTier`. The editor reads the size from the preview                 |
 
 - Publishing calls the existing `requireFeature(tx, organizationId, ['WEBSITE'])`.
@@ -376,8 +379,8 @@ layout. Their addresses do not change.
 9. **An old version has a section type we changed.** The schema must keep reading
    old documents. A test loads one saved example of every section.
 10. **The word "best" in a harmless sentence.** It is a warning, not a block.
-11. **Domain not renewed, or pointed elsewhere.** "Check now" shows it. The
-    operator removes the domain and the free address works again.
+11. **Domain not renewed, or pointed elsewhere.** "Check now" shows it, and the
+    free address works again. The operator then removes the domain.
 12. **Two clinics want the same address.** First come, first served; the form
     suggests another.
 13. **Test and staging sites** tell search engines not to list them.

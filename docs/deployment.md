@@ -121,6 +121,19 @@ Verify the sending domain in Resend and create an API key that can only send. Se
 
 A change to a variable takes effect after the next deployment. Only `main` is deployed: other branches have no API to talk to.
 
+### Let the API connect clinics' own domains
+
+The operator adds a clinic's domain in our app, and the API passes it to Vercel. Until this is set up, everything else works and connecting a domain says that it is not set up yet.
+
+1. In Vercel, open your [account tokens](https://vercel.com/account/tokens) and create one with the team of this project as its **Scope** and **All Projects** selected.
+
+   > This token can change everything in that team, so keep nothing else in the team. [A token for one project](https://vercel.com/docs/accounts/access-tokens) would be safer, but by Vercel's rules it may not read whether a domain's DNS is right. We could not try that yet. If it turns out to work in step 7, use it instead.
+
+2. Choose when it expires and put a reminder in your calendar. After that day, sites and connected domains keep working, but no domain can be added, checked or removed until there is a new token.
+3. In DigitalOcean, add two environment variables to `api`: `VERCEL_TOKEN` with **Encrypt** switched on, and `VERCEL_PROJECT_ID` from the project's **Settings → General** in Vercel. The API restarts by itself.
+
+`APP_WEB_URL` must be right on Vercel for this: the web app treats every other domain that leads to it as a clinic's website.
+
 ## 6. First administrator
 
 In DigitalOcean open the app's **Console** tab and choose `api`. Type this with your own email, and a unique password of 8–128 characters:
@@ -142,6 +155,7 @@ The first two lines each wait for you to type a value and press Enter; the passw
 - [ ] Invite a staff member and receive the email.
 - [ ] Open a queue, book from a phone on mobile data, and follow the token.
 - [ ] Publish the test clinic's website and open it at its free address.
+- [ ] Connect a real domain to the test clinic: **Connect domain** on its organization page, add the records it shows where the domain was bought, then **Check now**. Open the domain, its `www` address and the free address on a phone; all three must end at `https://<domain>`. Then remove it and open the free address again.
 - [ ] Check that visitors do not share one limit. Sign in on a phone using mobile data. Then run this on the computer; the last answers must be `429` (too many requests):
 
   ```powershell
@@ -184,6 +198,16 @@ To restore, set `DATABASE_URL` to a **new, empty** database in the same way and 
 ```powershell
 docker run --rm -e DATABASE_URL -v "${PWD}/packages/database:/app/packages/database:ro" -v "${HOME}/qms-backups:/backup" postgres:17-alpine sh -c 'pg_restore --no-owner --no-privileges --schema=public --dbname=$DATABASE_URL /backup/qms-2026-12-25.dump'
 ```
+
+## Connecting a clinic's own domain
+
+The clinic buys the domain in its own name and renews it. We never need its password.
+
+1. Open the clinic under **Organizations** and choose **Connect domain**.
+2. The clinic's owner finds the records under **Website → Address** and adds them where the domain was bought. If records with the same name and another value are there, they have to go. If the domain's DNS is at Cloudflare, they must be **DNS only**.
+3. Press **Check now**, or the owner does. It can take from a few minutes to two days.
+
+Nameservers and email records stay as they are. When the clinic does not renew a domain or moves it away, press **Check now** or **Remove domain**, and the free address works again.
 
 ## Growing
 
