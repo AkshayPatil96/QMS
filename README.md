@@ -36,7 +36,7 @@ The frontend uses `http://localhost:4000/api/v1` by default. If your API runs el
 
 After creating an organization in the platform dashboard, copy the owner setup link and share it privately with the owner. The owner picks a password and returns to sign-in. For receptionists and other staff, open **Staff → Invite staff member**. [Staff invitation setup](docs/staff-invitations.md)
 
-Readiness probes PostgreSQL through Prisma and Redis through ioredis. `pnpm infra:logs` tails both services. `pnpm infra:down` stops them and preserves their volumes. Both infrastructure ports bind to localhost. Production infrastructure will be configured separately.
+Readiness probes PostgreSQL through Prisma and Redis through ioredis. `pnpm infra:logs` tails both services. `pnpm infra:down` stops them and preserves their volumes. Both infrastructure ports bind to localhost. To put the product online, follow the [deployment guide](docs/deployment.md).
 
 ## WhatsApp test send
 

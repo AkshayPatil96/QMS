@@ -85,7 +85,7 @@ Patient data stays minimal: name and phone number. Consent, retention and deleti
 | 7     | Disclosure pack: checklist, locked disclosure block, certificate expiry reminders, change history                                             |             |
 | 8     | Self-serve signup                                                                                                                             |             |
 
-Hosting, database backups and monitoring must be in place before the first paying clinic goes live, whichever phase is being built then.
+Hosting, database backups and monitoring must be in place before the first paying clinic goes live, whichever phase is being built then. The [deployment guide](deployment.md) covers all three. The free database it starts with has no automatic backups, so upgrade it before that clinic.
 
 This order replaced the earlier one on 24 December 2026. The [Phase 1 spec](superpowers/specs/2026-12-23-clinic-profile-data-design.md) uses the old numbers: its Phase 2 (websites) is now Phase 3, and its Phase 4 (disclosure pack) is now Phase 7.
 

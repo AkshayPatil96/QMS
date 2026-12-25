@@ -35,7 +35,7 @@ Access JWTs default to 15 minutes. Refresh sessions default to 30 days from sign
 
 Cookies are host-only by default. The access cookie uses `/`, and the refresh cookie uses `/api/v1/auth`. `AUTH_COOKIE_DOMAIN` allows an explicit shared cookie domain when the deployment needs one. `AUTH_COOKIE_SAME_SITE` defaults to `lax`. Production cookies always use `Secure`, as do cookies configured with `SameSite=None`.
 
-Redis limits login to five attempts per normalized email and 60 per client IP per 15 minutes. Refresh and logout each allow 60 requests per IP per minute. The two authenticated read endpoints are limited per user. A request above its limit receives `429`. Auth endpoints return `503` if Redis cannot enforce the limit. When deploying behind a reverse proxy, configure the trusted proxy boundary before relying on forwarded client addresses.
+Redis limits login to five attempts per normalized email and 60 per client IP per 15 minutes. Refresh and logout each allow 60 requests per IP per minute. The two authenticated read endpoints are limited per user. A request above its limit receives `429`. Auth endpoints return `503` if Redis cannot enforce the limit. Behind a host's proxy, set `CLIENT_IP_HEADER` to the header in which that proxy puts the visitor's address, or every visitor shares one limit. Set it only when the proxy always overwrites the header. See [Deployment](deployment.md).
 
 ## Permissions and ownership
 

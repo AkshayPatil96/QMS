@@ -12,4 +12,5 @@ packages/database/src/generated/
 .env
 .env.*
 !.env.example
+.do/*.private.yaml
 .DS_Store

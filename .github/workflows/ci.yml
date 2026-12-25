@@ -14,6 +14,18 @@ permissions:
   contents: read
 
 jobs:
+  container:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+      - run: docker build -t qms-api .
+      - name: The migration tool runs in the container
+        run: >-
+          docker run --rm qms-api packages/database/node_modules/.bin/prisma
+          validate --config packages/database/prisma.config.ts
+      - name: The API starts and asks for its settings
+        run: docker run --rm qms-api 2>&1 | grep 'environment variables:.*DATABASE_URL'
+
   verify:
     runs-on: ubuntu-latest
     services:

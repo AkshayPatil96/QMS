@@ -186,13 +186,14 @@ We never ask a clinic to change its nameservers or its email (MX, TXT) records.
 
 ### Hosting decides how step 3 is done
 
-| Option                                       | HTTPS for clinic domains                | Watch out for                                                                                                                                                                                                                                 |
-| -------------------------------------------- | --------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| **Vercel Pro for the web app (recommended)** | Automatic, domain added through its API | [Soft limit of 100,000 domains](https://vercel.com/docs/platforms/multi-tenant-platforms/limits). The API, PostgreSQL and Redis need another host, because the queue scheduler must always run                                                |
-| One server of our own with Caddy             | Automatic, on first visit               | Everything on one machine that we patch, back up and watch ourselves                                                                                                                                                                          |
-| Cloudflare for SaaS in front of any host     | Automatic                               | [100 domains included, then $0.10 each](https://developers.cloudflare.com/cloudflare-for-platforms/cloudflare-for-saas/plans/). `citycare.in` without `www` needs an Enterprise add-on, unless the clinic's DNS provider allows a CNAME there |
+| Option                                   | HTTPS for clinic domains                | Watch out for                                                                                                                                                                                                                                 |
+| ---------------------------------------- | --------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Vercel Pro for the web app (chosen)**  | Automatic, domain added through its API | [Soft limit of 100,000 domains](https://vercel.com/docs/platforms/multi-tenant-platforms/limits). The API, PostgreSQL and Redis need another host, because the queue scheduler must always run                                                |
+| One server of our own with Caddy         | Automatic, on first visit               | Everything on one machine that we patch, back up and watch ourselves                                                                                                                                                                          |
+| Cloudflare for SaaS in front of any host | Automatic                               | [100 domains included, then $0.10 each](https://developers.cloudflare.com/cloudflare-for-platforms/cloudflare-for-saas/plans/). `citycare.in` without `www` needs an Enterprise add-on, unless the clinic's DNS provider allows a CNAME there |
 
-Only the last pull request depends on this choice. Clinic sites are easier to keep
+Chosen on 25 December 2026: Vercel Pro, with the API on DigitalOcean and the database
+on Supabase. See the [deployment guide](../../deployment.md). Clinic sites are easier to keep
 online when they do not share one server with everything else, hence Vercel.
 
 `akshforge.com` has to stay on Cloudflare DNS for file storage. Free addresses
@@ -437,7 +438,7 @@ Four pull requests into `staging`, in order:
 | --------------------------------------------------- | -------------------------------------------------------------------------------------------------- | --------------- |
 | Doctor photos on public pages                       | Off by default, and the clinic can turn them on. The rate card, which shows them today, follows it | PR 1            |
 | Which domain the free addresses use                 | The product's own domain once it has a name, or `akshforge.com` until then                         | First live site |
-| Hosting                                             | Vercel Pro for the web app, with the API, database and Redis on a managed host                     | PR 4            |
+| Hosting                                             | Decided: Vercel Pro for the web app, DigitalOcean for the API, Supabase for the database           | PR 4            |
 | Who checks Terms, Privacy and the advertising rules | A lawyer reads the template text once, before the first clinic publishes                           | First live site |
 
 Until WhatsApp (Phase 4) and appointments (Phase 5) are built, a clinic can have only

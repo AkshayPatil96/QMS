@@ -1,0 +1,114 @@
+# DigitalOcean App Platform: the API, its database migrations and Valkey.
+# Used once, to create the app. After that the app's own settings are the truth,
+# and DigitalOcean does not read changes made here. See docs/deployment.md.
+# Fill every CHANGE-ME in a private copy or in the dashboard, never in this file.
+name: qms-api
+region: blr
+
+alerts:
+  - rule: DEPLOYMENT_FAILED
+  - rule: DOMAIN_FAILED
+
+ingress:
+  rules:
+    - component:
+        name: api
+      match:
+        path:
+          prefix: /
+
+services:
+  - name: api
+    github:
+      repo: AkshayPatil96/QMS
+      branch: main
+      deploy_on_push: true
+    dockerfile_path: Dockerfile
+    http_port: 4000
+    instance_size_slug: apps-s-1vcpu-0.5gb
+    # The queue scheduler runs inside the API, so at least one must always be on.
+    instance_count: 1
+    health_check:
+      http_path: /api/v1/health/ready
+      initial_delay_seconds: 10
+      period_seconds: 15
+      timeout_seconds: 5
+      failure_threshold: 5
+    alerts:
+      - rule: MEM_UTILIZATION
+        operator: GREATER_THAN
+        value: 85
+        window: TEN_MINUTES
+      - rule: RESTART_COUNT
+        operator: GREATER_THAN
+        value: 2
+        window: TEN_MINUTES
+    envs:
+      # The migration job below copies this value, so fill it in only here.
+      - key: DATABASE_URL
+        type: SECRET
+        scope: RUN_TIME
+        value: &database CHANGE-ME
+      - key: CLIENT_IP_HEADER
+        value: do-connecting-ip
+      - key: REDIS_URL
+        value: redis://valkey:6379
+      - key: APP_WEB_URL
+        value: https://app.CHANGE-ME
+      - key: CORS_ORIGINS
+        value: https://app.CHANGE-ME
+      - key: SITES_DOMAIN
+        value: CHANGE-ME
+      - key: JWT_ACCESS_SECRET
+        type: SECRET
+        value: CHANGE-ME
+      - key: PUBLIC_TRACKING_KEYS
+        type: SECRET
+        value: CHANGE-ME
+      - key: STAFF_INVITE_FROM_EMAIL
+        value: CHANGE-ME
+      - key: RESEND_API_KEY
+        type: SECRET
+        value: CHANGE-ME
+      - key: STORAGE_ENDPOINT
+        value: https://CHANGE-ME.r2.cloudflarestorage.com
+      - key: STORAGE_PUBLIC_BASE_URL
+        value: https://media.CHANGE-ME
+      - key: STORAGE_ACCESS_KEY_ID
+        type: SECRET
+        value: CHANGE-ME
+      - key: STORAGE_SECRET_ACCESS_KEY
+        type: SECRET
+        value: CHANGE-ME
+
+  # Holds only rate-limit counters, so nothing is lost when it restarts. It has
+  # no public address; only this app can reach it.
+  - name: valkey
+    image:
+      registry_type: DOCKER_HUB
+      registry: valkey
+      repository: valkey
+      tag: 8-alpine
+    internal_ports:
+      - 6379
+    instance_size_slug: apps-s-1vcpu-0.5gb
+    instance_count: 1
+    health_check:
+      port: 6379
+
+jobs:
+  # A failed migration stops the release, and the running version stays up.
+  - name: migrate
+    kind: PRE_DEPLOY
+    github:
+      repo: AkshayPatil96/QMS
+      branch: main
+      deploy_on_push: true
+    dockerfile_path: Dockerfile
+    run_command: /app/packages/database/node_modules/.bin/prisma migrate deploy --config /app/packages/database/prisma.config.ts
+    instance_size_slug: apps-s-1vcpu-0.5gb
+    envs:
+      - key: DATABASE_URL
+        type: SECRET
+        scope: RUN_TIME
+        value: *database

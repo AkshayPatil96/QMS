@@ -1,0 +1,13 @@
+**
+!package.json
+!pnpm-lock.yaml
+!pnpm-workspace.yaml
+!apps/api
+!packages
+**/.env*
+**/.turbo
+**/node_modules
+**/dist
+**/test
+**/*.tsbuildinfo
+packages/database/src/generated

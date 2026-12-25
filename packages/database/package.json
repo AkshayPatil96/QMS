@@ -17,7 +17,8 @@
   "dependencies": {
     "@node-rs/argon2": "2.2.2",
     "@prisma/adapter-pg": "7.10.1",
-    "@prisma/client": "7.10.1"
+    "@prisma/client": "7.10.1",
+    "prisma": "7.10.1"
   },
   "devDependencies": {
     "@qms/eslint-config": "workspace:*",
@@ -25,7 +26,6 @@
     "@qms/validation": "workspace:*",
     "@types/node": "^24.0.0",
     "eslint": "10.16.0",
-    "prisma": "7.10.1",
     "typescript": "~5.9.3"
   }
 }
