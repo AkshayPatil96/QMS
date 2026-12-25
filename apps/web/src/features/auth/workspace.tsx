@@ -10,6 +10,7 @@ import {
   ChartNoAxesCombined,
   ContactRound,
   CreditCard,
+  Globe,
   HeartPulse,
   KeyRound,
   Layers,
@@ -188,6 +189,7 @@ function navItems(
     },
     manager && { label: 'Branches', href: `${base}/branches`, icon: Building2 },
     manager && { label: 'Staff', href: `${base}/staff`, icon: ContactRound },
+    manager && { label: 'Website', href: `${base}/website`, icon: Globe },
     manager && {
       label: 'Notifications',
       href: `${base}/notifications`,

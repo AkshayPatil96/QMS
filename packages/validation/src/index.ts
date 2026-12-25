@@ -304,7 +304,7 @@ export const specialDaySchema = z
   );
 
 // Features a clinic can buy today. Each later phase adds its own once built.
-export const availableFeatures = ['TOKENS'] as const;
+export const availableFeatures = ['TOKENS', 'WEBSITE'] as const;
 
 // Fees are whole paise so sums never drift; ₹10,00,000 is the ceiling.
 export const feeLimitPaise = 100_000_000;

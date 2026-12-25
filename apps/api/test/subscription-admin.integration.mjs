@@ -195,7 +195,7 @@ test('a platform administrator manages plans and payments', async (t) => {
       pausesOn: null,
     });
     assert.deepEqual(plan.features, [
-      { feature: 'TOKENS', pricePaise: 99900, endsOn: null },
+      { feature: 'TOKENS', websiteTier: null, pricePaise: 99900, endsOn: null },
     ]);
   });
 
@@ -420,5 +420,37 @@ test('a platform administrator manages plans and payments', async (t) => {
     assert.equal(saved.status, 200);
     assert.deepEqual(saved.body.plan.features, ['TOKENS']);
     assert.ok(saved.body.updatedAt);
+  });
+
+  await t.test('a website is added in a size and removed again', async () => {
+    const path = `${at(missing)}/subscription`;
+    const website = {
+      feature: 'WEBSITE',
+      websiteTier: 'HOME',
+      pricePaise: 5000,
+    };
+    const save = async (...features) => {
+      const { updatedAt } = await get(missing);
+      return admin('PUT', path, { features, updatedAt });
+    };
+    assert.equal(
+      (await save({ ...website, websiteTier: undefined })).status,
+      400,
+    );
+    assert.equal(
+      (await save({ ...website, websiteTier: 'CUSTOM' })).status,
+      400,
+    );
+    assert.equal((await save(tokens({ websiteTier: 'HOME' }))).status, 400);
+    const { body } = await save(tokens(), website);
+    assert.deepEqual(
+      body.features.map(({ feature, websiteTier }) => [feature, websiteTier]),
+      [
+        ['TOKENS', null],
+        ['WEBSITE', 'HOME'],
+      ],
+    );
+    assert.equal(body.monthlyTotalPaise, 5000);
+    assert.deepEqual((await save(tokens())).body.plan.features, ['TOKENS']);
   });
 });

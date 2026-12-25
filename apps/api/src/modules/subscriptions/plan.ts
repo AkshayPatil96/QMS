@@ -1,6 +1,6 @@
 import { BadRequestException, ConflictException } from '@nestjs/common';
 import type { FeatureKey, Prisma } from '@qms/database';
-import type { OrganizationSubscription, Plan } from '@qms/types';
+import type { OrganizationSubscription, Plan, WebsiteTier } from '@qms/types';
 import { availableFeatures } from '@qms/validation';
 import { addDays, localDate } from '../queues/opening-hours.js';
 
@@ -130,7 +130,9 @@ const featureNames: Record<FeatureKey, string> = {
   WEBSITE: 'Website',
 };
 
-export function checkFeatures(features: { feature: FeatureKey }[]) {
+export function checkFeatures(
+  features: { feature: FeatureKey; websiteTier?: WebsiteTier }[],
+) {
   const keys = features.map(({ feature }) => feature);
   if (new Set(keys).size !== keys.length)
     throw new BadRequestException('Add each feature only once');
@@ -142,4 +144,11 @@ export function checkFeatures(features: { feature: FeatureKey }[]) {
     throw new BadRequestException(
       `${featureNames[unbuilt]} is not available yet`,
     );
+  for (const { feature, websiteTier } of features)
+    if ((feature === 'WEBSITE') !== !!websiteTier)
+      throw new BadRequestException(
+        websiteTier
+          ? 'Only Website has a website size'
+          : 'Choose Home page or Full website',
+      );
 }

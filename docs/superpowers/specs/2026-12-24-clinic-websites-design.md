@@ -279,18 +279,18 @@ Clinic routes need `organization:manage`.
 | Request                                                                          | Purpose                                                                                             |
 | -------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------- |
 | `GET /public/sites/:host`                                                        | Published content and current clinic facts, or the paused details, or `redirectTo`. `404` otherwise |
-| `GET`, `POST /organizations/:organizationId/website`                             | Read it, or create the first draft with a chosen design                                             |
+| `GET`, `POST /organizations/:organizationId/website`                             | Read it as `{ website }`, `null` before the first draft, or create that draft with a chosen design  |
 | `PUT .../website/draft`                                                          | Save. Body holds the document and `updatedAt`; `409` when someone saved after it was loaded         |
 | `GET .../website/preview`                                                        | Same shape as the public response, using the draft                                                  |
 | `GET .../website/checks`                                                         | What the publish check found                                                                        |
-| `POST .../website/publish`                                                       | Body `{ updatedAt, confirmed, approveLegal? }`. `409` with the findings until confirmed             |
+| `POST .../website/publish`                                                       | Body `{ updatedAt, confirmed, approveLegal? }`. `409` until findings are confirmed                  |
 | `POST .../website/unpublish`                                                     | Take the site offline                                                                               |
 | `GET .../website/versions`, `POST .../website/versions/:id/restore`              | History. Restoring loads a version into the draft; publishing it is a separate step                 |
 | `PATCH .../branches/:branchId`                                                   | Accepts `weeklyHours` and `mapsUrl`                                                                 |
 | `PUT .../providers/:providerId/branches/:branchId/hours`                         | A doctor's timings at a branch                                                                      |
 | `PUT /admin/organizations/:id/website/address`                                   | Change the free address. The old one stops working                                                  |
 | `PUT`, `DELETE /admin/organizations/:id/website/domain`, `POST .../domain/check` | Connect, remove and test the clinic's domain                                                        |
-| Subscription routes                                                              | A `WEBSITE` feature needs `websiteTier`. `plan` in memberships gains `websiteTier`                  |
+| Subscription routes                                                              | A `WEBSITE` feature needs `websiteTier`. The editor reads the size from the preview                 |
 
 - Publishing calls the existing `requireFeature(tx, organizationId, ['WEBSITE'])`.
 - Photo ids in a draft must be `READY` `SITE_PHOTO` files of the same clinic.
@@ -323,7 +323,7 @@ the hosting provider's API token.
 - **First visit:** three designs shown with the clinic's own name, logo and data.
   Choosing one creates the draft.
 - **Editor:** pages and sections on the left, preview on the right with phone,
-  desktop and language switches. On a phone, the preview opens full screen.
+  desktop and language switches. On narrow screens, a switch shows one or the other.
   Sections open in the existing drawer and move with up and down buttons, which
   also work from the keyboard. English, मराठी and हिंदी use the tabs from the
   other forms.

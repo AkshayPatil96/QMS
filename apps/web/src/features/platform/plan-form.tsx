@@ -6,15 +6,21 @@ import {
   feeLimitPaise,
   paiseToRupees,
   rupeesToPaise,
+  websiteOffer,
 } from '@qms/validation';
 import { useId, useState, type InputHTMLAttributes } from 'react';
 import { Input } from '@/components/input';
 import type { FormValues } from '@/components/record-form';
-import { featureLabels } from '@/lib/presentation';
+import { count, featureLabels, websiteTierLabels } from '@/lib/presentation';
 
 const features = Object.keys(featureLabels) as FeatureKey[];
 const available: readonly FeatureKey[] = availableFeatures;
 const needsQueue = 'Needs Tokens or Appointments';
+const offers = {
+  CHARGED: 'the website is charged',
+  HOME_FREE: 'the home page is free',
+  FULL_FREE: 'the full website is free',
+};
 const hasQueue = (on: FeatureKey[]) =>
   on.includes('TOKENS') || on.includes('APPOINTMENTS');
 
@@ -41,6 +47,9 @@ export function planValues(plan: OrganizationSubscription): FormValues {
         [`endsOn_${feature}`, endsOn ?? ''],
       ]),
     ),
+    websiteTier:
+      plan.features.find(({ feature }) => feature === 'WEBSITE')?.websiteTier ??
+      '',
     basePrice: paiseToRupees(plan.basePricePaise),
     includedBranches: String(plan.includedBranches),
     extraBranchPrice: paiseToRupees(plan.extraBranchPricePaise),
@@ -57,6 +66,12 @@ export function planPayload(values: FormValues) {
       .filter((feature) => available.includes(feature))
       .map((feature) => ({
         feature,
+        ...(feature === 'WEBSITE' && {
+          websiteTier:
+            values.websiteTier === 'FULL'
+              ? ('FULL' as const)
+              : ('HOME' as const),
+        }),
         pricePaise: paise(`price_${feature}`),
         endsOn: values[`endsOn_${feature}`] || null,
       })),
@@ -105,6 +120,9 @@ export function PlanFields({ values }: { values: FormValues }) {
     setDropped(drop);
   }
 
+  const others = on.filter((feature) => feature !== 'WEBSITE').length;
+  const offer = `${count(others, 'other feature')}: ${offers[websiteOffer(others)]}.`;
+
   return (
     <>
       <input type="hidden" name="features" value={on.join(',')} />
@@ -139,6 +157,38 @@ export function PlanFields({ values }: { values: FormValues }) {
                   </p>
                 )}
               </div>
+              {feature === 'WEBSITE' && on.includes(feature) && (
+                <div
+                  className="stack-small"
+                  role="radiogroup"
+                  aria-label="Website size"
+                >
+                  {(
+                    [
+                      ['HOME', 'One page, with Terms and Privacy.'],
+                      ['FULL', 'Every page, and pages the clinic adds.'],
+                    ] as const
+                  ).map(([tier, text]) => (
+                    <label className="choice" key={tier}>
+                      <input
+                        type="radio"
+                        name="websiteTier"
+                        value={tier}
+                        defaultChecked={
+                          (values.websiteTier === 'FULL') === (tier === 'FULL')
+                        }
+                      />
+                      <span>
+                        <strong>{websiteTierLabels[tier]}</strong>
+                        <small className="muted">{text}</small>
+                      </span>
+                    </label>
+                  ))}
+                  <p className="field-hint" role="status">
+                    {offer} You set the price.
+                  </p>
+                </div>
+              )}
               {on.includes(feature) && (
                 <div className="form-grid">
                   <Price

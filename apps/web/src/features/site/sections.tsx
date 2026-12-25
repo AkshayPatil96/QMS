@@ -1,4 +1,5 @@
 import type {
+  LiveSite,
   PublicSite,
   PublicSiteDoctor,
   PublicSiteService,
@@ -17,7 +18,7 @@ import {
   textIn,
 } from '@/lib/clinic-text';
 import { hoursSummary, slotsLabel } from '@/lib/presentation';
-import { siteHref, sitePages, type LiveSite } from '@/lib/site';
+import { siteHref, sitePages } from '@/lib/site';
 
 /** What every part of a site needs: the data, the language and the booking page. */
 export type SiteProps<S extends PublicSite = LiveSite> = {

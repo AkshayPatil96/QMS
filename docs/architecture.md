@@ -12,6 +12,8 @@ All API errors use `statusCode`, `message`, and `requestId`. The API generates a
 
 The web app also serves every clinic's website. `apps/web/src/proxy.ts` looks at the host a visitor opened. A clinic's address is served from `src/app/site` and cannot reach sign-in or the dashboard, which live in `src/app/(app)`. The app's own address cannot reach `/site`. Each side has its own root layout, so clinic sites load no dashboard styles, set no cookies and load nothing from other companies. The server asks the API for the site on each visit and keeps no copy. [Site API](public-queue-api.md#clinic-website)
 
+The website editor previews a draft with the same components. It loads `/site-preview` in a frame and sends it the draft; the frame accepts messages only from the page that opened it, on the app's own address. [Management API](management-api.md#clinic-website)
+
 ## Architecture decisions
 
 - A shared database and composite foreign keys enforce same-tenant relationships. The API scopes each tenant lookup and update to the organization from the verified request context.

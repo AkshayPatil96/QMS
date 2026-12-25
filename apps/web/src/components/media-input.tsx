@@ -6,7 +6,7 @@ import { FileText, ImagePlus, LoaderCircle } from 'lucide-react';
 import { useState } from 'react';
 import { api, errorMessage } from '@/lib/api';
 
-class UploadError extends Error {}
+export class UploadError extends Error {}
 
 // Shows the reason a file was refused, or the usual connection message.
 export const uploadErrorMessage = (error: unknown) =>
@@ -74,6 +74,8 @@ export function FilePicker({
   busy,
   image,
   replacing,
+  multiple,
+  disabled,
   onFile,
 }: {
   id: string;
@@ -82,31 +84,34 @@ export function FilePicker({
   busy?: boolean;
   image?: boolean;
   replacing?: boolean;
-  onFile: (file: File) => void;
+  multiple?: boolean;
+  disabled?: boolean;
+  /** `files` has every chosen file, for a picker that takes several. */
+  onFile: (file: File, files: File[]) => void;
 }) {
   const noun = image ? 'image' : 'file';
+  const what = multiple ? `${noun}s` : `${image ? 'an' : 'a'} ${noun}`;
   const Icon = busy ? LoaderCircle : image ? ImagePlus : FileText;
   return (
-    <div className={busy ? 'file-pick busy' : 'file-pick'}>
+    <div className={`file-pick ${busy ? 'busy' : ''} ${disabled ? 'off' : ''}`}>
       <Icon className={busy ? 'spinner' : undefined} aria-hidden="true" />
       <span aria-hidden="true">
         <strong>
-          {busy
-            ? 'Uploading…'
-            : `${replacing ? 'Replace' : 'Choose'} ${image ? 'an' : 'a'} ${noun}`}
+          {busy ? 'Uploading…' : `${replacing ? 'Replace' : 'Choose'} ${what}`}
         </strong>
-        <small>or drag it here</small>
+        <small>or drag {multiple ? 'them' : 'it'} here</small>
       </span>
       <input
         id={id}
         type="file"
         accept={accept}
         aria-describedby={describedBy}
-        disabled={busy}
+        multiple={multiple}
+        disabled={busy || disabled}
         onChange={(event) => {
-          const file = event.target.files?.[0];
+          const files = [...(event.target.files ?? [])];
           event.target.value = '';
-          if (file) onFile(file);
+          if (files[0]) onFile(files[0], files);
         }}
       />
     </div>

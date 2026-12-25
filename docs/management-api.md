@@ -33,7 +33,7 @@ Superadmin only. Dates are calendar days (`YYYY-MM-DD`) and prices are whole pai
 
 Both lists accept `page` and `limit`. `GET /subscriptions?due=true` keeps active organizations whose paid-until date is within 7 days or already past.
 
-`PUT` takes the same fields as `subscription` when [onboarding an organization](authentication-authorization.md), plus `updatedAt` from the plan being edited (`null` if it has none). It returns `409` if the plan changed since then. `features` replaces the whole list; other fields left out keep their value.
+`PUT` takes the same fields as `subscription` when [onboarding an organization](authentication-authorization.md), plus `updatedAt` from the plan being edited (`null` if it has none). It returns `409` if the plan changed since then. `features` replaces the whole list, so leaving out a feature turns it off; other fields left out keep their value. A `WEBSITE` feature needs `websiteTier`, `HOME` (home page, Terms and Privacy) or `FULL`; other features never have one.
 
 The monthly total is the base price, the price of each feature that is on, and the extra branch price for every active branch above the included ones.
 
@@ -45,7 +45,7 @@ Owners and admins read their own plan with `GET /organizations/:organizationId/s
 
 The dashboard uses the plan as follows:
 
-- Queue pages and the Booking and QR code settings need Tokens or Appointments, and Notifications needs WhatsApp. A hidden page opened by its address says the feature is not in the plan.
+- Queue pages and the Booking and QR code settings need Tokens or Appointments, Notifications needs WhatsApp, and Website needs the website. A hidden page opened by its address says the feature is not in the plan.
 - When Tokens is turned off during a session, reception, owners and admins keep the queue pages until that session is closed.
 - Owners and admins see a reminder from 7 days before the paid-until date or the end of a trial, and a warning during grace. All staff see when the plan is paused.
 - Open screens pick up a changed plan within 5 minutes.
@@ -128,7 +128,7 @@ Organizations, branches, services, providers and branch services accept `transla
 
 ## Files
 
-Managers upload logos, doctor photos and registration certificates in three steps; see [File storage](file-storage.md).
+Managers upload logos, doctor photos, website photos and registration certificates in three steps; see [File storage](file-storage.md).
 
 | Request                            | Result                                                                                                  |
 | ---------------------------------- | ------------------------------------------------------------------------------------------------------- |
@@ -137,6 +137,31 @@ Managers upload logos, doctor photos and registration certificates in three step
 | `GET .../media/:assetId/download`  | Certificates only. Returns `{ url, expiresAt }`, valid for 5 minutes.                                   |
 
 Providers accept `photoId` and return `photoUrl`. Branches accept `registrationCertificateId` and return `registrationCertificate` as `{ id, fileName }`. Both accept `null` to remove the file. An id that is not a finished upload of that kind in the organization returns `422`, as does completing an upload that is missing or differs from what was declared. Unconfigured or unreachable storage returns `503`.
+
+## Clinic website
+
+Owners and administrators edit the website as a draft. Visitors see the last published version, with the clinic's current doctors, fees, timings and contact details. [What visitors get](public-queue-api.md#clinic-website)
+
+| Request under `/organizations/:organizationId/website` | Purpose                                                                                  |
+| ------------------------------------------------------ | ---------------------------------------------------------------------------------------- |
+| `GET`                                                  | `{ website }`: the draft, address and published version. `null` before the first draft   |
+| `POST`                                                 | Create the first draft. Body `{ design }`: `signboard`, `letterhead` or `courtyard`      |
+| `PUT /draft`                                           | Save the whole draft. Body `{ content, updatedAt }`, at most 500 KB                      |
+| `GET /preview`                                         | The draft in the shape visitors get, or a new site when there is no draft                |
+| `GET /checks`                                          | Things to look at before publishing, each with the page and section it is on             |
+| `POST /publish`                                        | Body `{ updatedAt, confirmed?, approveLegal? }`. Adds a version and shows it to visitors |
+| `POST /unpublish`                                      | Take the site offline. The draft and all versions stay                                   |
+| `GET /versions`                                        | Published versions, latest first, with `page` and `limit`                                |
+| `POST /versions/:id/restore`                           | Body `{ updatedAt }`. Copies the version into the draft; visitors see it once published  |
+
+- `updatedAt` is the value from the website that was edited. When someone else saved in the meantime, the change is refused with `409`.
+- The check looks for words that medical council advertising rules do not allow, missing registration numbers, missing translations and photos without a description. It never blocks publishing: with findings, `confirmed` must be `true`. It is a reminder, not legal advice.
+- The first publish needs `approveLegal: true`, after someone at the clinic read the Terms and Privacy pages.
+- Creating and publishing need the website in a plan that is not paused; otherwise the API returns `409`. Editing, previewing and taking offline keep working.
+- Photos are uploaded as `SITE_PHOTO` [files](#files) first. A draft with a photo that is not a finished upload of the same clinic is refused with `422`.
+- Creating, publishing, taking offline and address changes are audited. Publishing records the findings that were confirmed.
+
+The operator reads the address and status with `GET /admin/organizations/:id/website` and changes the free address with `PUT /admin/organizations/:id/website/address` and `{ address }`. The old address stops working at once. A taken address returns `409` with a free one.
 
 ## Staff memberships
 

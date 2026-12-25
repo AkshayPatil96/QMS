@@ -5,6 +5,7 @@ import {
   hoursSummary,
   dayLabel,
   endsSoon,
+  featureName,
   openingLabel,
   planShows,
   plural,
@@ -25,6 +26,16 @@ test('shows only the screens a plan includes', () => {
     assert.equal(planShows([], screen), true, screen);
   assert.equal(planShows(['TOKENS'], 'notifications', true), false);
   assert.equal(planShows(['TOKENS', 'WHATSAPP'], 'notifications'), true);
+  assert.equal(planShows(['TOKENS'], 'website', true), false);
+  assert.equal(planShows(['WEBSITE'], 'website'), true);
+});
+
+test('names a website by its size', () => {
+  assert.equal(featureName({ feature: 'TOKENS', websiteTier: null }), 'Tokens');
+  assert.equal(
+    featureName({ feature: 'WEBSITE', websiteTier: 'FULL' }),
+    'Website (full website)',
+  );
 });
 
 test('reminds from 7 days before the last paid day', () => {

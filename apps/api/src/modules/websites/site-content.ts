@@ -1,36 +1,17 @@
-import type { SiteContent } from '@qms/types';
-import { homeTierPages } from '@qms/validation';
+import type { SiteContent, SitePhoto, SiteSection } from '@qms/types';
 
-/** What visitors get: no hidden pages or sections, and only what the tier has. */
-export function visibleSite(
-  content: SiteContent,
-  tier: 'HOME' | 'FULL',
-): SiteContent {
-  return {
-    ...content,
-    pages: content.pages
-      .filter(
-        ({ id, hidden }) =>
-          !hidden && (tier === 'FULL' || homeTierPages.includes(id)),
-      )
-      .map((page) => ({
-        ...page,
-        sections: page.sections.filter(({ hidden }) => !hidden),
-      })),
-  };
-}
+export const sectionPhotos = (section: SiteSection): SitePhoto[] =>
+  section.type === 'photos'
+    ? section.photos
+    : 'photo' in section && section.photo
+      ? [section.photo]
+      : [];
 
 export const sitePhotoIds = ({ pages }: SiteContent) => [
   ...new Set(
     pages
       .flatMap(({ sections }) => sections)
-      .flatMap((section) =>
-        section.type === 'photos'
-          ? section.photos
-          : 'photo' in section && section.photo
-            ? [section.photo]
-            : [],
-      )
+      .flatMap(sectionPhotos)
       .map(({ id }) => id),
   ),
 ];

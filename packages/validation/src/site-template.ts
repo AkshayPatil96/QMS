@@ -32,8 +32,12 @@ const kinds: Record<string, AllLanguages> = {
   NURSING_HOME: t('Nursing home', 'नर्सिंग होम', 'नर्सिंग होम'),
   HOSPITAL: t('Hospital', 'रुग्णालय', 'अस्पताल'),
 };
-// People here are often not doctors, so the page is not called Doctors.
-const withoutDoctors = ['PHYSIOTHERAPY', 'DIAGNOSTIC_LAB', 'IMAGING_CENTRE'];
+/** People here are often not doctors, so the page is not called Doctors. */
+export const withoutDoctors: readonly string[] = [
+  'PHYSIOTHERAPY',
+  'DIAGNOSTIC_LAB',
+  'IMAGING_CENTRE',
+];
 
 const contactHeading = t('Contact', 'संपर्क', 'संपर्क');
 

@@ -1,0 +1,265 @@
+import { Buffer } from 'node:buffer';
+import { randomBytes } from 'node:crypto';
+import { env } from 'node:process';
+import { expect, test } from '@playwright/test';
+
+const api = 'http://127.0.0.1:4300/api/v1';
+const day = (offset) =>
+  new Date(Date.now() + offset * 86_400_000).toISOString().slice(0, 10);
+const dot = Buffer.from(
+  'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==',
+  'base64',
+);
+
+// One wrong step would otherwise wait for the whole test to time out.
+test.use({ actionTimeout: 15_000 });
+
+test('a clinic builds, publishes and restores its website', async ({
+  page: operator,
+  browser,
+  baseURL,
+}) => {
+  test.setTimeout(150_000);
+  const key = randomBytes(4).toString('hex');
+  const password = randomBytes(24).toString('base64url');
+  const send = async (page, method, path, data) => {
+    const response = await page.request.fetch(`${api}/${path}`, {
+      method,
+      data,
+      headers: { Origin: baseURL },
+    });
+    expect(response.ok(), `${method} ${path}: ${response.status()}`).toBe(true);
+    return response.text().then((body) => body && JSON.parse(body));
+  };
+  const signIn = (page, email, secret) =>
+    send(page, 'POST', 'auth/login', { email, password: secret });
+
+  await signIn(operator, env.SEED_ADMIN_EMAIL.trim(), env.SEED_ADMIN_PASSWORD);
+  const { organization, owner, ownerSetup } = await send(
+    operator,
+    'POST',
+    'admin/organizations',
+    {
+      name: `Site Clinic ${key}`,
+      slug: `site-${key}`,
+      businessCategory: 'HEALTHCARE',
+      email: `site-${key}@qms-demo.test`,
+      phone: '5550100100',
+      owner: {
+        email: `site-owner-${key}@qms-demo.test`,
+        firstName: 'Mina',
+        lastName: 'Reed',
+      },
+      branch: {
+        name: 'Main Branch',
+        slug: 'main',
+        addressLine1: '100 Example Lane',
+        city: 'Sample City',
+        state: 'Maharashtra',
+        postalCode: '400001',
+      },
+      subscription: { features: [{ feature: 'TOKENS', pricePaise: 0 }] },
+    },
+  );
+  const subscription = `admin/organizations/${organization.id}/subscription`;
+
+  // The operator sells the full website.
+  await operator.goto(`/admin/organizations/${organization.id}`);
+  await operator.getByRole('button', { name: 'Edit plan' }).click();
+  const planForm = operator.getByRole('dialog');
+  await planForm.getByRole('checkbox', { name: 'Website' }).check();
+  await expect(
+    planForm.getByText('1 other feature: the website is charged.'),
+  ).toBeVisible();
+  await planForm.getByRole('radio', { name: 'Full website' }).check();
+  await planForm.getByRole('button', { name: /^Save/ }).click();
+  await expect(operator.getByText('Website (full website)')).toBeVisible();
+
+  const context = await browser.newContext({ baseURL });
+  const visitor = await browser.newPage();
+  try {
+    const page = await context.newPage();
+    await send(page, 'POST', 'auth/owner-setup', {
+      code: ownerSetup.code,
+      password,
+    });
+    await signIn(page, owner.email, password);
+    await page.goto(`/dashboard/${organization.id}`);
+    await page
+      .getByRole('navigation', { name: 'Organization navigation' })
+      .getByRole('link', { name: 'Website' })
+      .click();
+
+    // The first visit: every design already shows the clinic.
+    const sample = page.frameLocator('iframe[title="Letterhead design"]');
+    await expect(
+      sample.getByRole('heading', { level: 1, name: organization.name }),
+    ).toBeVisible();
+    await page.getByRole('button', { name: 'Use Letterhead' }).click();
+
+    const status = page.getByRole('region', { name: 'Website status' });
+    const dialog = page.getByRole('dialog');
+    const preview = page.frameLocator('iframe[title="Preview of your draft"]');
+    const saveDraft = async () => {
+      await dialog.getByRole('button', { name: 'Save to draft' }).click();
+      await expect(dialog).toHaveCount(0);
+    };
+    await expect(status).toContainText('Offline');
+    await expect(preview.locator('html')).toHaveAttribute(
+      'data-design',
+      'letterhead',
+    );
+
+    await page.getByRole('button', { name: 'Design and languages' }).click();
+    await dialog.getByRole('checkbox', { name: 'मराठी' }).check();
+    await saveDraft();
+
+    // Text in two languages and a photo.
+    await page.getByRole('button', { name: /^Intro/ }).click();
+    await dialog.getByLabel('Text').fill('The best clinic in Sample City');
+    await dialog.getByRole('button', { name: 'मराठी' }).click();
+    await expect(
+      dialog.getByText('English: The best clinic in Sample City'),
+    ).toBeVisible();
+    await dialog.getByLabel('Text in Marathi').fill('सर्वांसाठी क्लिनिक');
+    const file = dialog.getByLabel('Add a photo');
+    await expect(file).toBeDisabled();
+    await dialog.getByLabel(/^No patient can be recognised/).check();
+    await file.setInputFiles({
+      name: 'room.png',
+      mimeType: 'image/png',
+      buffer: dot,
+    });
+    await dialog
+      .getByLabel('Description of the photo in Marathi')
+      .fill('प्रतीक्षा कक्ष');
+    await saveDraft();
+    await expect(
+      preview.getByText('The best clinic in Sample City'),
+    ).toBeVisible();
+    await page
+      .getByRole('group', { name: 'Language of the preview' })
+      .getByRole('button', { name: 'मराठी' })
+      .click();
+    await expect(preview.getByText('सर्वांसाठी क्लिनिक')).toBeVisible();
+    await expect(
+      preview.getByRole('img', { name: 'प्रतीक्षा कक्ष' }),
+    ).toBeVisible();
+
+    // Forms open in the language of the preview.
+    await page
+      .getByRole('group', { name: 'Language of the preview' })
+      .getByRole('button', { name: 'English' })
+      .click();
+
+    // A page of the clinic's own.
+    await page.getByRole('button', { name: 'Add page' }).click();
+    await dialog.getByLabel('Title').fill('Insurance');
+    await dialog.getByRole('button', { name: 'Add page' }).click();
+    await expect(
+      page.getByText('This page has nothing to show yet'),
+    ).toBeVisible();
+    await page.getByRole('button', { name: /^Text/ }).click();
+    await dialog.getByLabel('Text', { exact: true }).fill('Ask us first.');
+    await saveDraft();
+    await expect(preview.getByText('Ask us first.')).toBeVisible();
+
+    // Nobody sees any of it yet.
+    const site = `http://site-${key}.localhost:3300`;
+    expect((await visitor.goto(site)).status()).toBe(404);
+
+    // The check finds the word and leads to it.
+    const publish = page.getByRole('button', { name: 'Publish', exact: true });
+    await publish.click();
+    const finding = dialog.getByRole('listitem').filter({ hasText: 'best' });
+    await expect(finding).toContainText('Home, Intro');
+    await finding.getByRole('button', { name: /^Open/ }).click();
+    await expect(dialog.getByRole('heading', { name: 'Intro' })).toBeVisible();
+    await dialog.getByRole('button', { name: 'Cancel' }).click();
+    await publish.click();
+    await expect(dialog.getByText('Not medical advice')).toBeVisible();
+    await dialog.getByLabel(/want to publish anyway/).check();
+    await dialog.getByLabel(/^I have read both pages/).check();
+    await dialog.getByRole('button', { name: 'Publish now' }).click();
+    await expect(dialog.getByText('Version 1 is published')).toBeVisible();
+    await dialog.getByRole('button', { name: 'Done' }).click();
+    await expect(status).toContainText('Live');
+    await expect(publish).toBeDisabled();
+
+    expect((await visitor.goto(site)).status()).toBe(200);
+    const main = visitor.getByRole('main');
+    await expect(main).toContainText('The best clinic in Sample City');
+    await visitor.goto(`${site}/mr`);
+    await expect(main).toContainText('सर्वांसाठी क्लिनिक');
+    await visitor.goto(`${site}/insurance`);
+    await expect(main).toContainText('Ask us first.');
+
+    // Changes stay in the draft until the next publish.
+    await page.getByRole('button', { name: 'Home', exact: true }).click();
+    await page.getByRole('button', { name: /^Intro/ }).click();
+    await dialog.getByRole('button', { name: 'English' }).click();
+    await dialog.getByLabel('Text').fill('A clinic in Sample City');
+    await saveDraft();
+    await expect(status).toContainText('Changes not published');
+    await visitor.goto(site);
+    await expect(main).toContainText('The best clinic');
+    await publish.click();
+    await expect(dialog.getByText('Not medical advice')).toHaveCount(0);
+    const sure = dialog.getByLabel(/want to publish anyway/);
+    await expect(
+      sure.or(dialog.getByText('The check found nothing')),
+    ).toBeVisible();
+    if (await sure.count()) await sure.check();
+    await dialog.getByRole('button', { name: 'Publish now' }).click();
+    await dialog.getByRole('button', { name: 'Done' }).click();
+    await visitor.reload();
+    await expect(main).toContainText('A clinic in Sample City');
+
+    // The first version comes back as a draft.
+    await page.getByRole('button', { name: 'History' }).click();
+    await dialog.getByRole('button', { name: /version 1$/ }).click();
+    await dialog.getByRole('button', { name: 'Load into draft' }).click();
+    await expect(status).toContainText('Changes not published');
+    await expect(preview.getByText('The best clinic')).toBeVisible();
+    await visitor.reload();
+    await expect(main).toContainText('A clinic in Sample City');
+
+    // The operator moves the site to another address.
+    await operator.reload();
+    await operator.getByRole('button', { name: 'Change address' }).click();
+    await operator.getByLabel('Address', { exact: true }).fill(`moved-${key}`);
+    await operator
+      .getByRole('dialog')
+      .getByRole('button', { name: 'Change address' })
+      .click();
+    await expect(
+      operator.getByRole('link', { name: `moved-${key}.localhost` }),
+    ).toBeVisible();
+    expect((await visitor.goto(site)).status()).toBe(404);
+    const moved = `http://moved-${key}.localhost:3300`;
+    expect((await visitor.goto(moved)).status()).toBe(200);
+
+    // Paused: the draft can be changed, but not published.
+    const { features, updatedAt } = await send(operator, 'GET', subscription);
+    await send(operator, 'PUT', subscription, {
+      features: features.map(({ feature, websiteTier }) => ({
+        feature,
+        ...(websiteTier && { websiteTier }),
+        pricePaise: 0,
+      })),
+      activeUntil: day(-30),
+      updatedAt,
+    });
+    await page.reload();
+    await expect(status).toContainText('Paused');
+    await expect(publish).toBeDisabled();
+
+    await status.getByRole('button', { name: 'Take offline' }).click();
+    await dialog.getByRole('button', { name: 'Take offline' }).click();
+    await expect(status).toContainText('Offline');
+    expect((await visitor.goto(moved)).status()).toBe(404);
+  } finally {
+    await context.close();
+    await visitor.close();
+  }
+});

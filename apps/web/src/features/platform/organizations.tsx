@@ -36,6 +36,7 @@ import {
 
 import { SetupLink } from '@/features/auth/setup-link';
 import { OrganizationSubscriptionPanel } from './subscriptions';
+import { OrganizationWebsitePanel } from './website';
 
 const endpoint = '/admin/organizations';
 const createLink = (
@@ -252,6 +253,7 @@ export function PlatformOrganizationDetail({ id }: { id: string }) {
         </Card>
       </div>
       <OrganizationSubscriptionPanel organizationId={id} />
+      <OrganizationWebsitePanel organizationId={id} />
       <Card title="Owners">
         <div className="stack">
           {!org.memberships.length && (

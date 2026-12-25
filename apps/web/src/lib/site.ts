@@ -1,4 +1,5 @@
 import type {
+  LiveSite,
   PublicSite,
   PublicSiteDoctor,
   SiteLanguage,
@@ -7,8 +8,6 @@ import type {
   SiteText,
 } from '@qms/types';
 import { homeTierPages, siteAddressOf } from '@qms/validation';
-
-export type LiveSite = Extract<PublicSite, { state: 'LIVE' }>;
 
 /** Where a clinic's address is served from. Null is our own app. */
 export function siteTarget(
@@ -36,9 +35,16 @@ export function siteTarget(
 export const siteHref = (lang: SiteLanguage, path = '') =>
   `/${[lang === 'en' ? '' : lang, path].filter(Boolean).join('/')}`;
 
+/** The site's address in this browser, with the port used in development. */
+export const siteUrl = (host: string) => {
+  const { protocol, port } = window.location;
+  return `${protocol}//${host}${port && `:${port}`}`;
+};
+
 const hasText = (text?: SiteText) => Object.values(text ?? {}).some(Boolean);
 
-function hasContent(section: SiteSection, site: LiveSite) {
+/** Whether a section has anything to show. Visitors never see an empty one. */
+export function hasContent(section: SiteSection, site: LiveSite) {
   switch (section.type) {
     case 'intro':
       return true;
