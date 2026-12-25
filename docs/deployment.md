@@ -94,7 +94,7 @@ Verify the sending domain in Resend and create an API key that can only send. Se
    Remove-Item Env:DIGITALOCEAN_ACCESS_TOKEN
    ```
 
-5. Delete `.do/app.private.yaml` and the token. From now on, change settings in the app's dashboard.
+5. Delete `.do/app.private.yaml` and the token. From now on, change settings in the app's dashboard. `DATABASE_URL` is there twice, on `api` and on `migrate`; always change both.
 6. Watch the first deployment under **Activity**. It builds the container, updates the database, then starts the API. If a setting is missing or wrong, the runtime log names it.
 7. Under **Networking**, add the domain `api.<domain>`, choose **You manage your domain**, and create the CNAME it shows in Cloudflare. Set the record to **DNS only** (grey cloud). Through Cloudflare's proxy the API could mistake Cloudflare for the visitor, and all visitors would share one sign-in limit. DigitalOcean does not support domains with DNSSEC, so it must be off.
 

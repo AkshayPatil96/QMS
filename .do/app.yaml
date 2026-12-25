@@ -17,13 +17,6 @@ ingress:
         path:
           prefix: /
 
-# Shared, so the API and the migrations always use the same database.
-envs:
-  - key: DATABASE_URL
-    type: SECRET
-    scope: RUN_TIME
-    value: CHANGE-ME
-
 services:
   - name: api
     github:
@@ -51,6 +44,11 @@ services:
         value: 2
         window: TEN_MINUTES
     envs:
+      # The migration job below copies this value, so fill it in only here.
+      - key: DATABASE_URL
+        type: SECRET
+        scope: RUN_TIME
+        value: &database CHANGE-ME
       - key: CLIENT_IP_HEADER
         value: do-connecting-ip
       - key: REDIS_URL
@@ -109,3 +107,8 @@ jobs:
     dockerfile_path: Dockerfile
     run_command: /app/packages/database/node_modules/.bin/prisma migrate deploy --config /app/packages/database/prisma.config.ts
     instance_size_slug: apps-s-1vcpu-0.5gb
+    envs:
+      - key: DATABASE_URL
+        type: SECRET
+        scope: RUN_TIME
+        value: *database
