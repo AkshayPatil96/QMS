@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { STATUS_CODES } from 'node:http';
+import { isIP } from 'node:net';
 import {
   type ArgumentsHost,
   Catch,
@@ -8,7 +9,7 @@ import {
   Logger,
 } from '@nestjs/common';
 import type { ApiError } from '@qms/types';
-import type { NextFunction, Response } from 'express';
+import type { NextFunction, Request, Response } from 'express';
 import type { ApiRequest } from './access.js';
 
 const requestLogger = new Logger('HTTP');
@@ -31,6 +32,19 @@ export function correlateRequest(
   });
   next();
 }
+
+/**
+ * Behind a host's proxy every request comes from the proxy, so all visitors would
+ * share one rate limit. This makes request.ip the address the proxy reports.
+ */
+export const visitorAddress =
+  (header: string) =>
+  (request: Request, _response: Response, next: NextFunction) => {
+    const address = request.get(header);
+    if (address && isIP(address))
+      Object.defineProperty(request, 'ip', { value: address });
+    next();
+  };
 
 @Catch()
 export class HttpErrorFilter implements ExceptionFilter {

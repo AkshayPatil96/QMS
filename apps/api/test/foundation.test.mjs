@@ -106,6 +106,38 @@ test('the API serves liveness and OpenAPI with safe errors and restricted CORS',
   });
 });
 
+test('the visitor address comes from the proxy header only when it is valid', async () => {
+  const { visitorAddress } = await import('../dist/common/http.js');
+  const read = (value) => {
+    const request = Object.create(
+      { ip: '10.0.0.1' },
+      { get: { value: (name) => (name === 'do-connecting-ip' ? value : '') } },
+    );
+    let passedOn = 0;
+    visitorAddress('do-connecting-ip')(request, {}, () => passedOn++);
+    assert.equal(passedOn, 1);
+    return request.ip;
+  };
+  assert.equal(read('203.0.113.7'), '203.0.113.7');
+  assert.equal(read('2001:db8::7'), '2001:db8::7');
+  assert.equal(read(undefined), '10.0.0.1');
+  assert.equal(read('203.0.113.7, 198.51.100.1'), '10.0.0.1');
+});
+
+test('startup says which file storage settings are missing', async () => {
+  const { validateEnvironment } = await import('../dist/config/environment.js');
+  assert.throws(
+    () =>
+      validateEnvironment({
+        DATABASE_URL: 'postgresql://127.0.0.1:1/qms_test',
+        REDIS_URL: 'redis://127.0.0.1:1',
+        JWT_ACCESS_SECRET: randomBytes(32).toString('hex'),
+        STORAGE_ENDPOINT: 'https://storage.example.test',
+      }),
+    /^Error: Invalid or missing environment variables: STORAGE_ACCESS_KEY_ID, /,
+  );
+});
+
 test('only a platform superadmin can access the WhatsApp test route', async () => {
   const guard = new TenantAccessGuard(new Reflector(), {
     findActiveTenant: async () => assert.fail('Unexpected tenant lookup'),

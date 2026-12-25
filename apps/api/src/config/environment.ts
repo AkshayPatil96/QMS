@@ -12,6 +12,9 @@ const schema = z.object({
     .enum(['development', 'test', 'production'])
     .default('development'),
   API_PORT: z.coerce.number().int().min(1).max(65535).default(4000),
+  // The header in which the host's proxy puts the visitor's address. Leave it
+  // empty without such a proxy, or visitors could send any address they like.
+  CLIENT_IP_HEADER: optional(z.string().regex(/^[A-Za-z0-9-]+$/)),
   DATABASE_URL: z.url({ protocol: /^postgres(ql)?$/ }),
   REDIS_URL: z.url({ protocol: /^rediss?$/ }),
   RESEND_API_KEY: optional(z.string().trim().min(1)),
@@ -94,6 +97,9 @@ const schema = z.object({
 
 export type Environment = z.infer<typeof schema>;
 
+/** Startup prints only errors that begin with this, since others may hold secrets. */
+export const configurationError = 'Invalid or missing environment variables:';
+
 export const rootEnvFile = resolve(import.meta.dirname, '../../../../.env');
 
 export function validateEnvironment(
@@ -104,7 +110,7 @@ export function validateEnvironment(
     const keys = [
       ...new Set(result.error.issues.map(({ path }) => path[0])),
     ].join(', ');
-    throw new Error(`Invalid or missing environment variables: ${keys}`);
+    throw new Error(`${configurationError} ${keys}`);
   }
   if (
     Object.values(result.data.PUBLIC_TRACKING_KEYS ?? {}).includes(
@@ -112,7 +118,7 @@ export function validateEnvironment(
     )
   )
     throw new Error(
-      'PUBLIC_TRACKING_KEYS must be separate from JWT_ACCESS_SECRET',
+      `${configurationError} PUBLIC_TRACKING_KEYS must be separate from JWT_ACCESS_SECRET`,
     );
   const storage = [
     'STORAGE_ENDPOINT',
@@ -123,7 +129,7 @@ export function validateEnvironment(
   const missing = storage.filter((key) => !result.data[key]);
   if (missing.length && missing.length < storage.length)
     throw new Error(
-      `Set every file storage variable or none: missing ${missing.join(', ')}`,
+      `${configurationError} ${missing.join(', ')} (set every file storage variable or none)`,
     );
   // Browsers send every *.localhost address to this computer.
   if (result.data.NODE_ENV !== 'production')

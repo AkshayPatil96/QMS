@@ -7,8 +7,12 @@ import { DocumentBuilder, SwaggerModule } from '@nestjs/swagger';
 import cookieParser from 'cookie-parser';
 import helmet from 'helmet';
 import { AppModule } from './app.module.js';
-import { correlateRequest, HttpErrorFilter } from './common/http.js';
-import type { Environment } from './config/environment.js';
+import {
+  correlateRequest,
+  HttpErrorFilter,
+  visitorAddress,
+} from './common/http.js';
+import { configurationError, type Environment } from './config/environment.js';
 
 const websiteDraft = /\/organizations\/[^/]+\/website\/draft$/;
 
@@ -21,6 +25,8 @@ export async function createApp() {
 
   app.setGlobalPrefix('api/v1');
   app.use(correlateRequest);
+  const ipHeader = config.get('CLIENT_IP_HEADER', { infer: true });
+  if (ipHeader) app.use(visitorAddress(ipHeader));
   app.use(helmet());
   app.use(cookieParser());
   app.enableCors({
@@ -73,8 +79,7 @@ if (import.meta.main) {
     )
     .catch((error: unknown) => {
       const message =
-        error instanceof Error &&
-        error.message.startsWith('Invalid or missing environment variables:')
+        error instanceof Error && error.message.startsWith(configurationError)
           ? error.message
           : 'API startup failed';
       new Logger('Bootstrap').error(message);
