@@ -10,6 +10,7 @@ import { createPrismaClient } from '@qms/database';
 import { Redis } from 'ioredis';
 import type { Environment } from '../config/environment.js';
 import { STORAGE, Storage } from './storage.js';
+import { VERCEL, Vercel } from './vercel.js';
 
 export const PRISMA = Symbol('prisma');
 export const REDIS = Symbol('redis');
@@ -75,8 +76,17 @@ class InfrastructureShutdown implements OnApplicationShutdown {
           }),
         }),
     },
+    {
+      provide: VERCEL,
+      inject: [ConfigService],
+      useFactory: (config: ConfigService<Environment, true>) =>
+        new Vercel({
+          VERCEL_TOKEN: config.get('VERCEL_TOKEN', { infer: true }),
+          VERCEL_PROJECT_ID: config.get('VERCEL_PROJECT_ID', { infer: true }),
+        }),
+    },
     InfrastructureShutdown,
   ],
-  exports: [PRISMA, REDIS, STORAGE],
+  exports: [PRISMA, REDIS, STORAGE, VERCEL],
 })
 export class InfrastructureModule {}

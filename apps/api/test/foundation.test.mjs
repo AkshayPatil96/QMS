@@ -130,6 +130,28 @@ test('the visitor address comes from the proxy header only when it is valid', as
   assert.equal(read('203.0.113.7, 198.51.100.1'), '10.0.0.1');
 });
 
+test('startup needs both Vercel settings or neither', async () => {
+  const { validateEnvironment } = await import('../dist/config/environment.js');
+  const values = {
+    DATABASE_URL: 'postgresql://qms@127.0.0.1/qms',
+    REDIS_URL: 'redis://127.0.0.1',
+    JWT_ACCESS_SECRET: 'x'.repeat(32),
+  };
+  const both = { VERCEL_TOKEN: 'secret-token', VERCEL_PROJECT_ID: 'prj_1' };
+  assert.equal(
+    validateEnvironment({ ...values, ...both }).VERCEL_PROJECT_ID,
+    'prj_1',
+  );
+  assert.doesNotThrow(() =>
+    validateEnvironment({ ...values, VERCEL_TOKEN: '' }),
+  );
+  for (const key of Object.keys(both))
+    assert.throws(
+      () => validateEnvironment({ ...values, [key]: both[key] }),
+      /^Error: Invalid or missing environment variables: set both VERCEL_TOKEN and VERCEL_PROJECT_ID or neither$/,
+    );
+});
+
 test('startup says which file storage settings are missing', async () => {
   const { validateEnvironment } = await import('../dist/config/environment.js');
   assert.throws(

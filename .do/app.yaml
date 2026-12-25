@@ -57,6 +57,8 @@ services:
         value: https://app.CHANGE-ME
       - key: CORS_ORIGINS
         value: https://app.CHANGE-ME
+      # VERCEL_TOKEN and VERCEL_PROJECT_ID are added in the dashboard once the
+      # web app is on Vercel; see docs/deployment.md.
       - key: SITES_DOMAIN
         value: CHANGE-ME
       - key: JWT_ACCESS_SECRET

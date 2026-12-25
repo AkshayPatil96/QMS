@@ -3,13 +3,19 @@ import { ConfigService } from '@nestjs/config';
 import type { Prisma } from '@qms/database';
 import type {
   LiveSite,
+  MovedSite,
   PublicSite,
   PublicSiteDoctor,
   PublicSiteService,
   RateCard,
   SiteContent,
 } from '@qms/types';
-import { siteAddressOf, siteContentSchema, visibleSite } from '@qms/validation';
+import {
+  siteAddressOf,
+  siteContentSchema,
+  siteDomain,
+  visibleSite,
+} from '@qms/validation';
 import type { Environment } from '../../config/environment.js';
 import {
   type DatabaseClient,
@@ -71,17 +77,20 @@ export class SitesService {
     private readonly config: ConfigService<Environment, true>,
   ) {}
 
-  async site(host: string): Promise<PublicSite> {
-    const address = siteAddressOf(
-      host.toLowerCase(),
-      this.config.get('SITES_DOMAIN', { infer: true }),
-    );
+  async site(host: string): Promise<PublicSite | MovedSite> {
+    const sitesDomain = this.config.get('SITES_DOMAIN', { infer: true });
+    const address = siteAddressOf(host, sitesDomain);
+    const domain = sitesDomain && !address ? siteDomain(host) : null;
     const website =
-      address &&
+      (address || domain) &&
       (await this.prisma.website.findUnique({
-        where: { address, organization: active },
+        where: address
+          ? { address, organization: active }
+          : { domain: domain ?? '', organization: active },
         select: {
           organizationId: true,
+          domain: true,
+          domainActiveAt: true,
           publishedVersion: { select: { content: true } },
           organization: { select: clinicSource },
         },
@@ -91,6 +100,14 @@ export class SitesService {
     const plan = planAt(organization);
     // A trial that ended or a feature that was removed takes the site down.
     if (!plan.features.includes('WEBSITE')) throw this.unavailable();
+    // One address per site, so search engines don't list it twice: www leads
+    // to the clinic's domain, and so does the free address once that works.
+    if (
+      website.domain &&
+      website.domain !== host &&
+      (domain || website.domainActiveAt)
+    )
+      return { state: 'MOVED', domain: website.domain };
     if (plan.state === 'PAUSED')
       return { ...clinicFacts(organization), state: 'PAUSED' };
     return this.live(organizationId, organization, (tier) =>

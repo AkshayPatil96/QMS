@@ -7,11 +7,12 @@ import {
   UnprocessableEntityException,
 } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
-import type { Prisma } from '@qms/database';
+import { Prisma } from '@qms/database';
 import type {
   OrganizationWebsite,
   SiteContent,
   SiteDesign,
+  SiteDomainRecord,
   Website,
   WebsiteVersion,
 } from '@qms/types';
@@ -19,6 +20,7 @@ import {
   freeSiteAddress,
   isSiteAddress,
   siteContentSchema,
+  siteDomain,
 } from '@qms/validation';
 import { starterSite } from '@qms/validation/site-template';
 import { isDeepStrictEqual } from 'node:util';
@@ -29,6 +31,7 @@ import {
   type DatabaseClient,
   PRISMA,
 } from '../../infrastructure/infrastructure.module.js';
+import { VERCEL, type Vercel } from '../../infrastructure/vercel.js';
 import { requireFeature } from '../subscriptions/plan.js';
 import { siteFindings } from './site-checks.js';
 import { sitePhotoIds } from './site-content.js';
@@ -62,6 +65,10 @@ const toVersion = ({ id, number, publishedAt, publishedBy }: Version) =>
     publishedBy,
   }) satisfies WebsiteVersion;
 
+/** Whether both are the same domain or one is part of the other. */
+const overlap = (a: string, b: string) =>
+  a === b || a.endsWith(`.${b}`) || b.endsWith(`.${a}`);
+
 const notNow =
   'Your plan is paused or does not include a website, so this can’t be done now';
 const changedSince =
@@ -74,6 +81,7 @@ export class WebsiteService {
     @Inject(PRISMA) private readonly prisma: DatabaseClient,
     private readonly sites: SitesService,
     private readonly config: ConfigService<Environment, true>,
+    @Inject(VERCEL) private readonly vercel: Vercel,
   ) {}
 
   async get(organizationId: string): Promise<Website | null> {
@@ -316,6 +324,123 @@ export class WebsiteService {
     }
   }
 
+  async connectDomain(
+    actorUserId: string,
+    organizationId: string,
+    input: string,
+  ): Promise<OrganizationWebsite> {
+    const domain = siteDomain(input);
+    if (!domain)
+      throw new BadRequestException(
+        'Enter the clinic’s domain, such as citycare.in',
+      );
+    // Removing one of ours later would take our own app or every site down.
+    const appUrl = this.config.get('APP_WEB_URL', { infer: true });
+    const ours = [
+      'vercel.app',
+      this.config.get('SITES_DOMAIN', { infer: true }),
+      appUrl && new URL(appUrl).hostname,
+    ];
+    if (ours.some((host) => host && overlap(domain, host)))
+      throw new BadRequestException('This domain is ours, not a clinic’s');
+    this.requireNoOther(await this.find(this.prisma, organizationId), domain);
+    const check = await this.vercel.connect(domain);
+    try {
+      return await this.saveDomain(organizationId, domain, check, actorUserId);
+    } catch (error) {
+      if (hasPrismaCode(error, 'P2002'))
+        throw new ConflictException('Another clinic has this domain');
+      throw error;
+    }
+  }
+
+  /** Reads again which DNS records are missing. */
+  async checkDomain(organizationId: string): Promise<OrganizationWebsite> {
+    const { domain } = await this.find(this.prisma, organizationId);
+    if (!domain) throw new NotFoundException('There is no domain to check');
+    return this.saveDomain(
+      organizationId,
+      domain,
+      await this.vercel.connect(domain),
+    );
+  }
+
+  async removeDomain(
+    actorUserId: string,
+    organizationId: string,
+  ): Promise<OrganizationWebsite> {
+    const website = await this.find(this.prisma, organizationId);
+    const { domain } = website;
+    if (!domain) return this.toOperatorView(website);
+    await this.vercel.remove(domain);
+    return this.prisma.$transaction(async (tx) => {
+      const before = await this.lock(tx, organizationId);
+      this.requireNoOther(before, domain);
+      const freed = await tx.website.update({
+        where: { organizationId },
+        data: {
+          domain: null,
+          domainActiveAt: null,
+          domainCheckedAt: null,
+          domainRecords: Prisma.DbNull,
+          updatedAt: before.updatedAt,
+        },
+        ...websiteSource,
+      });
+      await this.audit(
+        tx,
+        actorUserId,
+        organizationId,
+        'website.domain_removed',
+        { domain },
+      );
+      return this.toOperatorView(freed);
+    });
+  }
+
+  private requireNoOther({ domain }: Source, wanted: string) {
+    if (domain && domain !== wanted)
+      throw new ConflictException(
+        `A clinic can have one domain. Remove ${domain} first.`,
+      );
+  }
+
+  /** Saves a check. With an actor, it may also give the clinic the domain. */
+  private saveDomain(
+    organizationId: string,
+    domain: string,
+    { active, records }: Awaited<ReturnType<Vercel['connect']>>,
+    actorUserId?: string,
+  ) {
+    return this.prisma.$transaction(async (tx) => {
+      const before = await this.lock(tx, organizationId);
+      this.requireNoOther(before, domain);
+      if (!before.domain && !actorUserId)
+        throw new ConflictException('The domain was removed in the meantime');
+      const now = new Date();
+      const website = await tx.website.update({
+        where: { organizationId },
+        data: {
+          domain,
+          domainActiveAt: active ? (before.domainActiveAt ?? now) : null,
+          domainCheckedAt: now,
+          domainRecords: records,
+          updatedAt: before.updatedAt,
+        },
+        ...websiteSource,
+      });
+      if (!before.domain && actorUserId)
+        await this.audit(
+          tx,
+          actorUserId,
+          organizationId,
+          'website.domain_connected',
+          { domain },
+        );
+      return this.toOperatorView(website);
+    });
+  }
+
   private read(
     client: Pick<DatabaseClient, 'website'>,
     organizationId: string,
@@ -415,10 +540,20 @@ export class WebsiteService {
     return domain ? `${address}.${domain}` : null;
   }
 
-  private toOperatorView({ address, publishedVersion }: Source) {
+  private toOperatorView(website: Source): OrganizationWebsite {
+    const { address, publishedVersion, domain, domainCheckedAt } = website;
     return {
       address,
       host: this.host(address),
+      domain:
+        domain && domainCheckedAt
+          ? {
+              name: domain,
+              active: !!website.domainActiveAt,
+              checkedAt: domainCheckedAt.toISOString(),
+              records: website.domainRecords as SiteDomainRecord[],
+            }
+          : null,
       published: publishedVersion && toVersion(publishedVersion),
     };
   }

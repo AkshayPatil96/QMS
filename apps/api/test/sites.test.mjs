@@ -5,6 +5,7 @@ import {
   isSiteAddress,
   siteAddressOf,
   siteContentSchema,
+  siteDomain,
   visibleSite,
   websiteOffer,
 } from '@qms/validation';
@@ -68,6 +69,36 @@ test('free addresses are short, plain and not one of ours', () => {
   ])
     assert.equal(siteAddressOf(host, 'example.in'), null, host);
   assert.equal(siteAddressOf('city-care.example.in', undefined), null);
+});
+
+test('a domain is found in what people type and paste', () => {
+  for (const [input, domain] of [
+    ['citycare.in', 'citycare.in'],
+    [' CityCare.co.in ', 'citycare.co.in'],
+    ['www.citycare.in', 'citycare.in'],
+    ['https://www.citycare.in/about?x=1#y', 'citycare.in'],
+    ['http://citycare.in:8080', 'citycare.in'],
+    ['citycare.in.', 'citycare.in'],
+    ['clinic.citycare.in', 'clinic.citycare.in'],
+    ['xn--11b4c3d.xn--h2brj9c', 'xn--11b4c3d.xn--h2brj9c'],
+  ])
+    assert.equal(siteDomain(input), domain, input);
+  for (const input of [
+    '',
+    'citycare',
+    'localhost',
+    'www.in',
+    '192.0.2.1',
+    '[::1]',
+    'city care.in',
+    'info@citycare.in',
+    '-citycare.in',
+    'city..in',
+    'ftp://citycare.in',
+    `${'a'.repeat(64)}.in`,
+    `${'a.'.repeat(130)}in`,
+  ])
+    assert.equal(siteDomain(input), null, input);
 });
 
 test('a clinic gets the free address closest to its name', () => {
