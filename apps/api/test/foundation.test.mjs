@@ -119,7 +119,13 @@ test('the visitor address comes from the proxy header only when it is valid', as
     return request.ip;
   };
   assert.equal(read('203.0.113.7'), '203.0.113.7');
-  assert.equal(read('2001:db8::7'), '2001:db8::7');
+  assert.equal(read('::ffff:203.0.113.7'), '203.0.113.7');
+  assert.equal(read('2001:db8::7'), '2001:db8:0:0::/64');
+  assert.equal(read('2001:DB8:0:0:ffff:1:2:3'), '2001:db8:0:0::/64');
+  assert.equal(read('2001:db8:1:2:3:4:5:6'), '2001:db8:1:2::/64');
+  assert.equal(read('2001:db8:1:3::1'), '2001:db8:1:3::/64');
+  assert.equal(read('fe80::1%eth0'), 'fe80:0:0:0::/64');
+  assert.equal(read('::1'), '0:0:0:0::/64');
   assert.equal(read(undefined), '10.0.0.1');
   assert.equal(read('203.0.113.7, 198.51.100.1'), '10.0.0.1');
 });

@@ -34,15 +34,41 @@ export function correlateRequest(
 }
 
 /**
+ * One IPv6 connection gets a whole /64 network, so counting single addresses would
+ * let a visitor pass every limit by switching between them.
+ */
+function visitorNetwork(address: string) {
+  if (isIP(address) === 4) return address;
+  // The URL parser gives every spelling of an address the same short form.
+  const short = new URL(`http://[${address.split('%')[0]}]`).hostname.slice(
+    1,
+    -1,
+  );
+  const ipv4 = /^::ffff:([0-9a-f]+):([0-9a-f]+)$/.exec(short);
+  if (ipv4)
+    return ipv4
+      .slice(1)
+      .map((group) => parseInt(group, 16))
+      .flatMap((group) => [group >> 8, group & 255])
+      .join('.');
+  const [start = [], end] = short
+    .split('::')
+    .map((part) => (part ? part.split(':') : []));
+  const zeros = end ? 8 - start.length - end.length : 0;
+  const groups = [...start, ...Array<string>(zeros).fill('0'), ...(end ?? [])];
+  return `${groups.slice(0, 4).join(':')}::/64`;
+}
+
+/**
  * Behind a host's proxy every request comes from the proxy, so all visitors would
- * share one rate limit. This makes request.ip the address the proxy reports.
+ * share one rate limit. This makes request.ip the visitor the proxy reports.
  */
 export const visitorAddress =
   (header: string) =>
   (request: Request, _response: Response, next: NextFunction) => {
     const address = request.get(header);
     if (address && isIP(address))
-      Object.defineProperty(request, 'ip', { value: address });
+      Object.defineProperty(request, 'ip', { value: visitorNetwork(address) });
     next();
   };
 
