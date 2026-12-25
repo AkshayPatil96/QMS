@@ -1,7 +1,14 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { starterSite } from '@qms/validation/site-template';
-import { siteHref, sitePages, siteTarget, siteView } from '../src/lib/site.ts';
+import {
+  recordState,
+  siteHost,
+  siteHref,
+  sitePages,
+  siteTarget,
+  siteView,
+} from '../src/lib/site.ts';
 import { siteColors } from '../src/lib/utils.ts';
 
 const week = Array(7).fill([{ open: '09:00', close: '13:00' }]);
@@ -47,6 +54,50 @@ test('only a clinic address opens a clinic site', () => {
   ])
     assert.equal(path(host, '/'), undefined, host);
   assert.equal(siteTarget('city-care.example.in', '/', ''), null);
+});
+
+test('every domain that is not ours is a clinic’s own', () => {
+  const path = (host, sites = 'sites.in', app = 'app.example.in') =>
+    siteTarget(host, '/mr/about', sites, app)?.path;
+  assert.equal(path('CityCare.in'), '/site/citycare.in/mr/about');
+  assert.equal(path('www.citycare.in:443'), '/site/www.citycare.in/mr/about');
+  assert.equal(path('city-care.sites.in'), '/site/city-care.sites.in/mr/about');
+  for (const host of [
+    'app.example.in',
+    'sites.in',
+    'www.sites.in',
+    'a.b.sites.in',
+    'our-project-git-main.vercel.app',
+    'localhost:3000',
+    '192.168.1.20:3000',
+    '[::1]:3000',
+    '',
+  ])
+    assert.equal(path(host), undefined, host);
+  // Off until both our sites domain and our app's address are known.
+  assert.equal(path('citycare.in', ''), undefined);
+  assert.equal(siteTarget('citycare.in', '/', 'sites.in'), null);
+});
+
+test('visitors get the clinic’s domain once it works', () => {
+  const host = 'city-care.sites.in';
+  const domain = { name: 'citycare.in', active: true };
+  assert.equal(siteHost({ host, domain }), 'citycare.in');
+  assert.equal(siteHost({ host, domain: { ...domain, active: false } }), host);
+  assert.equal(siteHost({ host, domain: null }), host);
+});
+
+test('a DNS record says what to do about it', () => {
+  const value = '192.0.2.1';
+  const state = (ok, ...found) => recordState({ ok, value, found });
+  assert.equal(state(true), 'Correct');
+  assert.equal(state(false), 'Not found yet');
+  assert.match(state(false, '192.0.2.9'), /^Leads to 192\.0\.2\.9 now/);
+  assert.match(
+    state(false, value, '2001:db8::1'),
+    /^Also leads to 2001:db8::1/,
+  );
+  assert.match(state(false, value), /^Found, but/);
 });
 
 test('addresses name every language except English', () => {

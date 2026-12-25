@@ -3,15 +3,16 @@
 import type { OrganizationWebsite } from '@qms/types';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
-import { Dialog } from '@/components/dialog';
+import { ConfirmDialog, Dialog } from '@/components/dialog';
 import { RecordForm } from '@/components/record-form';
-import { Card, ErrorState, LoadingState } from '@/components/ui';
+import { Card, ErrorNotice, ErrorState, LoadingState } from '@/components/ui';
+import { DomainBadge, DomainRecords } from '@/features/website/domain';
 import { SiteLink } from '@/features/website/publish';
 import { api } from '@/lib/api';
 import { dateTimeLabel } from '@/lib/presentation';
 import { useToast } from '@/providers/query-provider';
 
-/** A clinic's website as the operator sees it: only its address can change. */
+/** A clinic's website as the operator sees it: only its addresses can change. */
 export function OrganizationWebsitePanel({
   organizationId,
 }: {
@@ -20,7 +21,22 @@ export function OrganizationWebsitePanel({
   const path = `/admin/organizations/${organizationId}/website`;
   const client = useQueryClient();
   const toast = useToast();
-  const [editing, setEditing] = useState(false);
+  const [open, setOpen] = useState<'address' | 'connect' | 'remove'>();
+  const [error, setError] = useState<unknown>();
+  const close = () => setOpen(undefined);
+  /** Sends a change and shows the website it returns. */
+  async function send(
+    method: 'POST' | 'PUT' | 'DELETE',
+    action: string,
+    body?: object,
+  ) {
+    const next = await api<OrganizationWebsite>(`${path}/${action}`, {
+      method,
+      body,
+    });
+    client.setQueryData(['data', path], { website: next });
+    return next;
+  }
   const query = useQuery({
     queryKey: ['data', path],
     queryFn: ({ signal }) =>
@@ -41,41 +57,127 @@ export function OrganizationWebsitePanel({
         </p>
       </Card>
     );
-  const { address, host, published } = website;
+  const { address, host, domain, published } = website;
   return (
     <Card
       title="Website"
       action={
-        <button
-          type="button"
-          className="btn btn-sm"
-          onClick={() => setEditing(true)}
-        >
-          Change address
-        </button>
+        <div className="row">
+          <button
+            type="button"
+            className="btn btn-sm"
+            onClick={() => setOpen('address')}
+          >
+            Change address
+          </button>
+          <button
+            type="button"
+            className="btn btn-sm"
+            onClick={() => setOpen(domain ? 'remove' : 'connect')}
+          >
+            {domain ? 'Remove domain' : 'Connect domain'}
+          </button>
+        </div>
       }
     >
-      <dl className="details detail-grid">
-        <div>
-          <dt>Free address</dt>
-          <dd>
-            {host ? <SiteLink host={host} /> : `${address} (no domain set up)`}
-          </dd>
-        </div>
-        <div>
-          <dt>Published</dt>
-          <dd>
-            {published
-              ? `Version ${published.number}, ${dateTimeLabel(published.publishedAt)}`
-              : 'Offline'}
-          </dd>
-        </div>
-      </dl>
-      {editing && (
+      <div className="stack">
+        <dl className="details detail-grid">
+          <div>
+            <dt>Free address</dt>
+            <dd>
+              {host ? (
+                <SiteLink host={host} />
+              ) : (
+                `${address} (no domain set up)`
+              )}
+            </dd>
+          </div>
+          <div>
+            <dt>Published</dt>
+            <dd>
+              {published
+                ? `Version ${published.number}, ${dateTimeLabel(published.publishedAt)}`
+                : 'Offline'}
+            </dd>
+          </div>
+          <div>
+            <dt>Own domain</dt>
+            <dd className="row">
+              {domain ? (
+                <>
+                  <SiteLink host={domain.name} />
+                  <DomainBadge domain={domain} />
+                </>
+              ) : (
+                'None'
+              )}
+            </dd>
+          </div>
+        </dl>
+        {error != null && <ErrorNotice error={error} />}
+        {domain && (
+          <DomainRecords
+            domain={domain}
+            onCheck={() => send('POST', 'domain/check')}
+          />
+        )}
+      </div>
+      {open === 'connect' && (
+        <Dialog
+          title="Connect the clinic’s domain"
+          description="The clinic buys and renews the domain. After this you get the records that its owner adds there."
+          onClose={close}
+        >
+          <RecordForm
+            groups={[
+              {
+                fields: [
+                  {
+                    name: 'domain',
+                    label: 'Domain',
+                    required: true,
+                    full: true,
+                    hint: 'Such as citycare.in. The www address is connected too.',
+                  },
+                ],
+              },
+            ]}
+            initial={{}}
+            submitLabel="Connect domain"
+            onSave={async (body) => {
+              const next = await send('PUT', 'domain', body);
+              toast(
+                next.domain?.active
+                  ? 'The domain is connected'
+                  : 'Domain added. Its records are still missing.',
+              );
+              close();
+            }}
+            onCancel={close}
+          />
+        </Dialog>
+      )}
+      {open === 'remove' && domain && (
+        <ConfirmDialog
+          title={`Remove ${domain.name}?`}
+          text="The website stops at this domain at once, and the free address works again."
+          confirm="Remove domain"
+          danger
+          onConfirm={() => {
+            setError(undefined);
+            send('DELETE', 'domain').then(
+              () => toast('Domain removed'),
+              setError,
+            );
+          }}
+          onClose={close}
+        />
+      )}
+      {open === 'address' && (
         <Dialog
           title="Change the free address"
           description="Links, printed codes and search results with the old address stop working at once."
-          onClose={() => setEditing(false)}
+          onClose={close}
         >
           <RecordForm
             groups={[
@@ -94,15 +196,11 @@ export function OrganizationWebsitePanel({
             initial={{ address }}
             submitLabel="Change address"
             onSave={async (body) => {
-              const next = await api<OrganizationWebsite>(`${path}/address`, {
-                method: 'PUT',
-                body,
-              });
-              client.setQueryData(['data', path], { website: next });
+              await send('PUT', 'address', body);
               toast('Address changed');
-              setEditing(false);
+              close();
             }}
-            onCancel={() => setEditing(false)}
+            onCancel={close}
           />
         </Dialog>
       )}

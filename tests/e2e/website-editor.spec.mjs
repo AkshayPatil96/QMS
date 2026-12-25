@@ -11,8 +11,12 @@ const dot = Buffer.from(
   'base64',
 );
 
-// One wrong step would otherwise wait for the whole test to time out.
-test.use({ actionTimeout: 15_000 });
+test.use({
+  // One wrong step would otherwise wait for the whole test to time out.
+  actionTimeout: 15_000,
+  // Clinics' own domains lead to this computer.
+  launchOptions: { args: ['--host-resolver-rules=MAP *.test 127.0.0.1'] },
+});
 
 test('a clinic builds, publishes and restores its website', async ({
   page: operator,
@@ -238,6 +242,65 @@ test('a clinic builds, publishes and restores its website', async ({
     expect((await visitor.goto(site)).status()).toBe(404);
     const moved = `http://moved-${key}.localhost:3300`;
     expect((await visitor.goto(moved)).status()).toBe(200);
+
+    // The operator connects the clinic's own domain; the owner adds its records.
+    const domain = `clinic-${key}.test`;
+    await operator.getByRole('button', { name: 'Connect domain' }).click();
+    const connect = operator.getByRole('dialog');
+    await connect.getByLabel('Domain', { exact: true }).fill('clinic');
+    await connect.getByRole('button', { name: 'Connect domain' }).click();
+    await expect(connect.getByText(/such as citycare\.in/)).toBeVisible();
+    await connect
+      .getByLabel('Domain', { exact: true })
+      .fill(`https://www.${domain}/`);
+    await connect.getByRole('button', { name: 'Connect domain' }).click();
+    await expect(connect).toHaveCount(0);
+    await expect(operator.getByText('Waiting for DNS')).toBeVisible();
+
+    await page.reload();
+    await expect(status).toContainText(`moved-${key}.localhost`);
+    await status.getByRole('button', { name: 'Address' }).click();
+    const records = dialog.getByRole('listitem');
+    await expect(records).toHaveCount(2);
+    await expect(records.nth(0)).toContainText('192.0.2.1');
+    await expect(records.nth(1)).toContainText('cname.example.test');
+    await dialog.getByRole('button', { name: 'Check now' }).click();
+    await expect(dialog.getByText('Connected', { exact: true })).toBeVisible();
+    await expect(dialog.getByText('Correct')).toHaveCount(2);
+    await dialog.getByRole('button', { name: 'Close dialog' }).click();
+    await expect(status.getByRole('link', { name: domain })).toBeVisible();
+
+    const own = `http://${domain}:3300`;
+    for (const [from, to] of [
+      [`${moved}/mr/insurance`, `${own}/mr/insurance`],
+      [`http://www.${domain}:3300/`, `${own}/`],
+    ]) {
+      const response = await visitor.goto(from);
+      expect(response.status()).toBe(200);
+      expect(visitor.url()).toBe(to);
+      expect(
+        (await response.request().redirectedFrom().response()).status(),
+      ).toBe(308);
+    }
+    await expect(main).toContainText('A clinic in Sample City');
+    await expect(visitor.locator('link[rel="canonical"]')).toHaveAttribute(
+      'href',
+      `${own}/`,
+    );
+    expect((await visitor.goto(`${own}/dashboard`)).status()).toBe(404);
+
+    await operator.reload();
+    await operator.getByRole('button', { name: 'Remove domain' }).click();
+    await operator
+      .getByRole('dialog')
+      .getByRole('button', { name: 'Remove domain' })
+      .click();
+    await expect(
+      operator.getByRole('button', { name: 'Connect domain' }),
+    ).toBeVisible();
+    expect((await visitor.goto(own)).status()).toBe(404);
+    expect((await visitor.goto(moved)).status()).toBe(200);
+    expect(visitor.url()).toBe(`${moved}/`);
 
     // Paused: the draft can be changed, but not published.
     const { features, updatedAt } = await send(operator, 'GET', subscription);

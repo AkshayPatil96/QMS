@@ -1507,8 +1507,40 @@
   align-items: center;
   overflow-wrap: anywhere;
 }
-.site-status > .btn {
+.site-status > .row {
   margin-inline-start: auto;
+}
+.site-records {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.site-records li {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 8px 14px;
+  align-items: center;
+  padding: 12px 0;
+  border-top: 1px solid var(--border);
+}
+.site-records dl {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 20px;
+  margin: 0;
+}
+.site-records dt {
+  color: var(--muted-foreground);
+  font-size: 12px;
+}
+.site-records dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+.site-records .badge {
+  grid-column: 1 / -1;
+  white-space: normal;
+  overflow-wrap: anywhere;
 }
 .site-switch {
   display: none;
