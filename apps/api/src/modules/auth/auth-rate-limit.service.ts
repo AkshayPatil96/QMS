@@ -32,6 +32,12 @@ export class AuthRateLimitService {
     windowSeconds = 60,
     message = 'Too many requests. Wait a moment and try again.',
   ) {
+    if (!(await this.allows(bucket, key, limit, windowSeconds)))
+      throw new HttpException(message, HttpStatus.TOO_MANY_REQUESTS);
+  }
+
+  /** Counts a request and says whether it is still within the limit. */
+  async allows(bucket: string, key: string, limit: number, windowSeconds = 60) {
     const digest = createHash('sha256').update(key).digest('hex');
     let count: unknown;
     try {
@@ -45,7 +51,6 @@ export class AuthRateLimitService {
       throw new ServiceUnavailableException();
     }
     if (typeof count !== 'number') throw new ServiceUnavailableException();
-    if (count > limit)
-      throw new HttpException(message, HttpStatus.TOO_MANY_REQUESTS);
+    return count <= limit;
   }
 }

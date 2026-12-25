@@ -20,6 +20,12 @@ Organizations, branches, services, providers and branch services keep Marathi an
 
 No status is stored. The API works out whether a plan is active, in grace or paused from `activeUntil`, `graceDays` and `pausedAt` in the organization's time zone, so no job has to run and a changed date applies at once.
 
+## Websites
+
+`Website` holds one organization's free address, its draft and the version visitors see. Without a published version the site is offline. `WebsiteVersion` keeps every published version with its number and publisher, and rows are never changed or deleted. The published version is referenced through `(organization_id, id)`, so a site can only show its own versions.
+
+Drafts and versions are JSON documents checked by `siteContentSchema` in `@qms/validation`. They hold typed text, page order and photo ids. Doctors, fees, hours and contact details are read from their own tables and never copied in. Old versions must stay readable, so a new field in the schema has to be optional and a section type cannot be removed.
+
 ## Tenant constraints
 
 Tenant-linked foreign keys include `organizationId` so PostgreSQL can reject cross-organization links even if a caller supplies a valid ID from another tenant. A provider assignment references the branch-service link itself, so a service must be offered at that branch before a provider can be assigned. Foreign-key checks enforce relationships. Application authorization must still verify active memberships, roles, and record status before reading or changing data.
@@ -44,4 +50,4 @@ Run `pnpm db:migrate` to apply the migration to your local development database 
 
 ## Later models
 
-`Customer` and `Appointment` will support customer details and scheduled reservations. `Notification` will track outbound messages, and `Subscription` will track billing. Each will be added with the feature that uses it.
+`Customer` and `Appointment` will support customer details and scheduled reservations. `Notification` will track outbound messages. Each will be added with the feature that uses it.

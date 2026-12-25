@@ -1,5 +1,7 @@
 import { z } from 'zod';
 
+export * from './site';
+
 export const healthStatusSchema = z.object({ status: z.literal('ok') });
 export const staffEmailMaxLength = 254;
 export const staffPasswordLimits = { minimum: 8, maximum: 128 } as const;
@@ -379,6 +381,7 @@ export const mediaKinds = [
   'LOGO',
   'PROVIDER_PHOTO',
   'REGISTRATION_CERTIFICATE',
+  'SITE_PHOTO',
 ] as const;
 export type MediaKind = (typeof mediaKinds)[number];
 export const mediaLimits: Record<
@@ -392,6 +395,7 @@ export const mediaLimits: Record<
     maxBytes: 10 * megabyte,
     public: false,
   },
+  SITE_PHOTO: { types: imageTypes, maxBytes: 5 * megabyte, public: true },
 };
 export const mediaFileNameMax = 200;
 

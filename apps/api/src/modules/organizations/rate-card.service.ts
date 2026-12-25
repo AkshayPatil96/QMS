@@ -12,6 +12,35 @@ type Texts = Record<string, Record<string, string>>;
 
 const active = { status: 'ACTIVE' } as const;
 
+/** Branch and doctor details that every public page may show. */
+export const publicBranch = {
+  slug: true,
+  name: true,
+  addressLine1: true,
+  addressLine2: true,
+  city: true,
+  state: true,
+  postalCode: true,
+  phone: true,
+  establishmentType: true,
+  registrationNumber: true,
+  registrationAuthority: true,
+  registrationValidUntil: true,
+  mapsUrl: true,
+  weeklyHours: true,
+  translations: true,
+} satisfies Prisma.BranchSelect;
+export const publicDoctor = {
+  id: true,
+  displayName: true,
+  specialization: true,
+  qualifications: true,
+  registrationCouncil: true,
+  registrationNumber: true,
+  translations: true,
+  photo: { select: { storageKey: true } },
+} satisfies Prisma.ServiceProviderSelect;
+
 // Service names, descriptions and the branch fee note translate as one item.
 function mergeTranslations(...sources: Prisma.JsonValue[]) {
   const merged: Texts = {};
@@ -62,21 +91,7 @@ export class RateCardService {
     const branch = await this.prisma.branch.findFirst({
       where: { organizationId, slug: picked, ...active },
       select: {
-        slug: true,
-        name: true,
-        addressLine1: true,
-        addressLine2: true,
-        city: true,
-        state: true,
-        postalCode: true,
-        phone: true,
-        establishmentType: true,
-        registrationNumber: true,
-        registrationAuthority: true,
-        registrationValidUntil: true,
-        mapsUrl: true,
-        weeklyHours: true,
-        translations: true,
+        ...publicBranch,
         updatedAt: true,
         providerHours: {
           select: { providerId: true, weeklyHours: true, updatedAt: true },
@@ -103,19 +118,7 @@ export class RateCardService {
               select: {
                 feePaise: true,
                 updatedAt: true,
-                provider: {
-                  select: {
-                    id: true,
-                    displayName: true,
-                    specialization: true,
-                    qualifications: true,
-                    registrationCouncil: true,
-                    registrationNumber: true,
-                    translations: true,
-                    updatedAt: true,
-                    photo: { select: { storageKey: true } },
-                  },
-                },
+                provider: { select: { ...publicDoctor, updatedAt: true } },
               },
             },
           },

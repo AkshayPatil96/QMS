@@ -1,6 +1,7 @@
 import { createHash } from 'node:crypto';
 import process, { env, stderr, stdout } from 'node:process';
 import { URL } from 'node:url';
+import { starterSite } from '@qms/validation/site-template';
 import { createPrismaClient, hashPassword } from '../dist/index.js';
 
 class SeedConfigurationError extends Error {}
@@ -28,6 +29,51 @@ const examples = [
       hi: { name: 'सिटी केयर क्लिनिक' },
     },
     registrationNumber: 'DEMO-REG-0001',
+    website: {
+      address: 'city-care',
+      tier: 'FULL',
+      design: 'signboard',
+      languages: ['en', 'mr', 'hi'],
+      facilities: [
+        {
+          en: 'Wheelchair access',
+          mr: 'व्हीलचेअरची सोय',
+          hi: 'व्हीलचेयर की सुविधा',
+        },
+        { en: 'Drinking water', mr: 'पिण्याचे पाणी', hi: 'पीने का पानी' },
+        {
+          en: 'Two-wheeler parking',
+          mr: 'दुचाकी पार्किंग',
+          hi: 'दोपहिया पार्किंग',
+        },
+      ],
+      questions: [
+        {
+          question: {
+            en: 'What should I bring?',
+            mr: 'सोबत काय आणावे?',
+            hi: 'साथ में क्या लाएँ?',
+          },
+          answer: {
+            en: 'Your old prescriptions, test reports and the medicines you take now.',
+            mr: 'जुनी औषधचिठ्ठी, तपासणी अहवाल आणि सध्या घेत असलेली औषधे.',
+            hi: 'पुराने पर्चे, जाँच रिपोर्ट और अभी ली जा रही दवाएँ।',
+          },
+        },
+        {
+          question: {
+            en: 'How can I pay?',
+            mr: 'पैसे कसे देता येतील?',
+            hi: 'भुगतान कैसे कर सकते हैं?',
+          },
+          answer: {
+            en: 'Cash or UPI at reception.',
+            mr: 'स्वागत कक्षात रोख किंवा यूपीआयने.',
+            hi: 'रिसेप्शन पर नकद या यूपीआई से।',
+          },
+        },
+      ],
+    },
     weeklyHours: weekOf(morning, evening),
     settings: {
       customerLabel: 'Patient',
@@ -96,6 +142,12 @@ const examples = [
       hi: { name: 'स्माइल केयर डेंटल क्लिनिक' },
     },
     registrationNumber: 'DEMO-REG-0002',
+    website: {
+      address: 'smile-care',
+      tier: 'HOME',
+      design: 'courtyard',
+      languages: ['en', 'mr'],
+    },
     weeklyHours: weekOf({ open: '10:00', close: '18:00' }),
     settings: {
       customerLabel: 'Patient',
@@ -231,6 +283,68 @@ async function addFirstAdmin(tx, email, passwordHash) {
   return 'Created the first superadmin.';
 }
 
+const branchTranslations = {
+  mr: { name: 'मुख्य शाखा', city: 'नमुना शहर' },
+  hi: { name: 'मुख्य शाखा', city: 'नमूना शहर' },
+};
+
+function siteContent({ name, translations, establishmentType, website }) {
+  const inEach = (field, en, source) => ({
+    en,
+    mr: source.mr[field],
+    hi: source.hi[field],
+  });
+  const content = starterSite({
+    design: website.design,
+    languages: website.languages,
+    name: inEach('name', name, translations),
+    city: inEach('city', 'Sample City', branchTranslations),
+    establishmentType,
+  });
+  const page = (id) => content.pages.find((page) => page.id === id);
+  if (website.facilities)
+    page('about').sections.push({
+      id: 'facilities',
+      type: 'list',
+      heading: { en: 'At the clinic', mr: 'क्लिनिकमध्ये', hi: 'क्लिनिक में' },
+      items: website.facilities,
+    });
+  if (website.questions)
+    Object.assign(page('faq'), {
+      hidden: false,
+      sections: [{ id: 's1', type: 'questions', items: website.questions }],
+    });
+  return content;
+}
+
+async function seedWebsite(tx, organizationId, example) {
+  const content = siteContent(example);
+  const id = fixtureId(`${example.slug}:website`);
+  await tx.websiteVersion.upsert({
+    where: { id },
+    create: {
+      id,
+      organizationId,
+      number: 1,
+      content,
+      publishedByUserId: fixtureId(example.owner.email),
+    },
+    update: {},
+  });
+  await tx.website.upsert({
+    where: { organizationId },
+    create: {
+      organizationId,
+      address: example.website.address,
+      draft: content,
+      publishedVersionId: id,
+      legalApprovedAt: new Date(),
+      legalApprovedByUserId: fixtureId(example.owner.email),
+    },
+    update: {},
+  });
+}
+
 async function seedOrganization(tx, example, demoHashes) {
   const { name, slug, businessCategory } = example;
   const organizationId = fixtureId(slug);
@@ -255,7 +369,15 @@ async function seedOrganization(tx, example, demoHashes) {
 
   await tx.subscription.upsert({
     where: { organizationId },
-    create: { organizationId, features: { create: { feature: 'TOKENS' } } },
+    create: {
+      organizationId,
+      features: {
+        create: [
+          { feature: 'TOKENS' },
+          { feature: 'WEBSITE', websiteTier: example.website.tier },
+        ],
+      },
+    },
     update: {},
   });
 
@@ -303,13 +425,11 @@ async function seedOrganization(tx, example, demoHashes) {
       registrationValidUntil: new Date('2028-03-31T00:00:00Z'),
       mapsUrl: 'https://www.google.com/maps/search/?api=1&query=Mumbai+400001',
       weeklyHours: example.weeklyHours,
-      translations: {
-        mr: { name: 'मुख्य शाखा', city: 'नमुना शहर' },
-        hi: { name: 'मुख्य शाखा', city: 'नमूना शहर' },
-      },
+      translations: branchTranslations,
     },
     update: {},
   });
+  await seedWebsite(tx, organizationId, example);
   const providerId = fixtureId(`${slug}:provider`);
   const {
     email,

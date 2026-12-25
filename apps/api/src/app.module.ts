@@ -17,6 +17,7 @@ import { ServicesModule } from './modules/services/services.module.js';
 import { StaffInvitationsModule } from './modules/staff-invitations/staff-invitations.module.js';
 import { SubscriptionsModule } from './modules/subscriptions/subscriptions.module.js';
 import { UsersModule } from './modules/users/users.module.js';
+import { WebsitesModule } from './modules/websites/websites.module.js';
 
 @Module({
   imports: [
@@ -37,6 +38,7 @@ import { UsersModule } from './modules/users/users.module.js';
     ProvidersModule,
     MediaModule,
     QueuesModule,
+    WebsitesModule,
     HealthModule,
   ],
   providers: [

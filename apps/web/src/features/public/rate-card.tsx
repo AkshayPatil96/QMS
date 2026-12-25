@@ -1,6 +1,6 @@
 'use client';
 
-import type { RateCard, Translations } from '@qms/types';
+import type { RateCard } from '@qms/types';
 import { useQuery } from '@tanstack/react-query';
 import { MapPin, Printer } from 'lucide-react';
 import Link from 'next/link';
@@ -8,6 +8,13 @@ import { useRouter } from 'next/navigation';
 import { Fragment } from 'react';
 import { Avatar, ErrorState, LoadingState } from '@/components/ui';
 import { ApiError, publicApi } from '@/lib/api';
+import {
+  clinicWords,
+  dayText,
+  feeText,
+  languageNames,
+  sayIn,
+} from '@/lib/clinic-text';
 import {
   hoursSummary,
   rateCardHref,
@@ -17,85 +24,32 @@ import {
 } from '@/lib/presentation';
 import { CustomerShell } from './public-queue-ui';
 
-const languageNames: Record<RateCardLanguage, string> = {
-  en: 'English',
-  mr: 'मराठी',
-  hi: 'हिंदी',
-};
-
-// ponytail: three fixed languages; move to message files if the dashboard gets translated.
 const words = {
   en: {
+    ...clinicWords.en,
     title: 'Fees and doctors',
-    branch: 'Branch',
-    services: 'Services and fees',
-    doctors: 'Doctors',
-    free: 'Free',
-    ask: 'Ask at reception',
     noServices: 'No fees are published for this branch yet.',
-    registration: 'Registration',
-    number: 'Registration number',
-    authority: 'Issued by',
-    validUntil: 'Valid until',
     updated: 'Updated',
     print: 'Print',
-    book: 'Join the queue',
     unavailable: 'This rate card is unavailable',
-    hours: 'Opening hours',
-    directions: 'Directions',
   },
   mr: {
+    ...clinicWords.mr,
     title: 'शुल्क आणि डॉक्टर',
-    branch: 'शाखा',
-    services: 'सेवा आणि शुल्क',
-    doctors: 'डॉक्टर',
-    free: 'मोफत',
-    ask: 'स्वागत कक्षात विचारा',
     noServices: 'या शाखेचे शुल्क अद्याप प्रसिद्ध केलेले नाही.',
-    registration: 'नोंदणी',
-    number: 'नोंदणी क्रमांक',
-    authority: 'जारीकर्ता',
-    validUntil: 'वैधता',
     updated: 'अद्ययावत',
     print: 'प्रिंट करा',
-    book: 'रांगेत सामील व्हा',
     unavailable: 'हे शुल्कपत्रक उपलब्ध नाही',
-    hours: 'कामकाजाची वेळ',
-    directions: 'नकाशावर पहा',
   },
   hi: {
+    ...clinicWords.hi,
     title: 'शुल्क और डॉक्टर',
-    branch: 'शाखा',
-    services: 'सेवाएँ और शुल्क',
-    doctors: 'डॉक्टर',
-    free: 'निःशुल्क',
-    ask: 'रिसेप्शन पर पूछें',
     noServices: 'इस शाखा का शुल्क अभी प्रकाशित नहीं हुआ है।',
-    registration: 'पंजीकरण',
-    number: 'पंजीकरण संख्या',
-    authority: 'जारीकर्ता',
-    validUntil: 'वैधता',
     updated: 'अद्यतन',
     print: 'प्रिंट करें',
-    book: 'कतार में शामिल हों',
     unavailable: 'यह शुल्क सूची उपलब्ध नहीं है',
-    hours: 'खुलने का समय',
-    directions: 'नक्शे पर देखें',
   },
-} satisfies Record<RateCardLanguage, Record<string, string>>;
-
-const rupees = (paise: number) =>
-  new Intl.NumberFormat('en-IN', {
-    style: 'currency',
-    currency: 'INR',
-    minimumFractionDigits: paise % 100 ? 2 : 0,
-  }).format(paise / 100);
-
-const day = (value: string, lang: RateCardLanguage) =>
-  new Intl.DateTimeFormat(`${lang}-IN`, {
-    dateStyle: 'medium',
-    timeZone: 'UTC',
-  }).format(new Date(value));
+};
 
 // Keeps "8:00 PM" together on narrow phones.
 const keepTimes = (hours: string) => hours.replace(/ (?=[AP]M)/g, '\u00a0');
@@ -121,20 +75,10 @@ export function RateCardView({
         { signal },
       ),
   });
-  // English stays in the record; a missing translation falls back to it.
-  const say = <F extends string>(
-    record: { translations: Translations<F> } & Partial<
-      Record<F, string | null>
-    >,
-    field: F,
-  ) =>
-    (lang !== 'en' && record.translations?.[lang]?.[field]) ||
-    record[field] ||
-    '';
+  const say = sayIn(lang);
   const data = card.data;
   const doctors = new Map(data?.providers.map((doctor) => [doctor.id, doctor]));
-  const fee = (paise: number | null) =>
-    paise === null ? t.ask : paise === 0 ? t.free : rupees(paise);
+  const fee = (paise: number | null) => feeText(paise, lang);
 
   return (
     <div lang={lang}>
@@ -336,7 +280,9 @@ export function RateCardView({
                   {data.branch.registrationValidUntil && (
                     <>
                       <dt>{t.validUntil}</dt>
-                      <dd>{day(data.branch.registrationValidUntil, lang)}</dd>
+                      <dd>
+                        {dayText(data.branch.registrationValidUntil, lang)}
+                      </dd>
                     </>
                   )}
                 </dl>
@@ -344,7 +290,7 @@ export function RateCardView({
             )}
             <p className="muted">
               <small>
-                {t.updated}: {day(data.updatedAt, lang)}
+                {t.updated}: {dayText(data.updatedAt, lang)}
               </small>
             </p>
             <div className="rate-tools no-print">

@@ -26,18 +26,19 @@ The [web sign-in](http://localhost:3000/login) uses the API at `http://localhost
 
 The API and Prisma load the root `.env`. The API validates required URLs, the signing secret and supported settings at startup. Generate the signing secret locally with `node -p "require('node:crypto').randomBytes(32).toString('hex')"`. Use `API_PORT` for the API and set `PORT` in the shell if Next.js needs a different port. Keep `CORS_ORIGINS` in sync with the origins that make browser requests. Include `http://localhost:4000` alongside `http://localhost:3000` if you sign in through browser Swagger served at port 4000.
 
-| Keys                                                                                 | Purpose                                           |
-| ------------------------------------------------------------------------------------ | ------------------------------------------------- |
-| `NODE_ENV`, `API_PORT`, `SWAGGER_ENABLED`                                            | API mode, port and Swagger visibility             |
-| `POSTGRES_DB`, `POSTGRES_USER`, `POSTGRES_PASSWORD`, `POSTGRES_PORT`, `DATABASE_URL` | Local PostgreSQL service and Prisma connection    |
-| `REDIS_PASSWORD`, `REDIS_PORT`, `REDIS_URL`                                          | Local Redis service and API connection            |
-| `JWT_ACCESS_SECRET`, `JWT_ACCESS_TTL_SECONDS`, `REFRESH_SESSION_TTL_SECONDS`         | Access signing secret and session lifetimes       |
-| `AUTH_COOKIE_SAME_SITE`, `AUTH_COOKIE_DOMAIN`, `CORS_ORIGINS`                        | Browser cookie and trusted-origin behavior        |
-| `BOOTSTRAP_ADMIN_EMAIL`, `BOOTSTRAP_ADMIN_PASSWORD`                                  | First administrator through the operator command  |
-| `SEED_ADMIN_EMAIL`, `SEED_ADMIN_PASSWORD`, `SEED_DEMO_PASSWORD`                      | Demo administrator and staff sign-in credentials  |
-| `NEXT_PUBLIC_API_URL`                                                                | Browser-visible API base URL                      |
-| `NEXT_PUBLIC_SUPPORT_CONTACT`                                                        | Contact shown to clinics in payment messages      |
-| `STORAGE_*`                                                                          | File uploads; see [File storage](file-storage.md) |
+| Keys                                                                                 | Purpose                                                            |
+| ------------------------------------------------------------------------------------ | ------------------------------------------------------------------ |
+| `NODE_ENV`, `API_PORT`, `SWAGGER_ENABLED`                                            | API mode, port and Swagger visibility                              |
+| `POSTGRES_DB`, `POSTGRES_USER`, `POSTGRES_PASSWORD`, `POSTGRES_PORT`, `DATABASE_URL` | Local PostgreSQL service and Prisma connection                     |
+| `REDIS_PASSWORD`, `REDIS_PORT`, `REDIS_URL`                                          | Local Redis service and API connection                             |
+| `JWT_ACCESS_SECRET`, `JWT_ACCESS_TTL_SECONDS`, `REFRESH_SESSION_TTL_SECONDS`         | Access signing secret and session lifetimes                        |
+| `AUTH_COOKIE_SAME_SITE`, `AUTH_COOKIE_DOMAIN`, `CORS_ORIGINS`                        | Browser cookie and trusted-origin behavior                         |
+| `BOOTSTRAP_ADMIN_EMAIL`, `BOOTSTRAP_ADMIN_PASSWORD`                                  | First administrator through the operator command                   |
+| `SEED_ADMIN_EMAIL`, `SEED_ADMIN_PASSWORD`, `SEED_DEMO_PASSWORD`                      | Demo administrator and staff sign-in credentials                   |
+| `NEXT_PUBLIC_API_URL`                                                                | Browser-visible API base URL                                       |
+| `NEXT_PUBLIC_SUPPORT_CONTACT`                                                        | Contact shown to clinics in payment messages                       |
+| `SITES_DOMAIN`, `SITES_INDEXED`, `APP_WEB_URL`                                       | Clinic websites; see [the demo sites](#open-a-demo-clinic-website) |
+| `STORAGE_*`                                                                          | File uploads; see [File storage](file-storage.md)                  |
 
 ## Choose a sign-in path
 
@@ -73,3 +74,24 @@ The demo seed creates one queue per sample organization for an offering with an 
 4. As the owner, open **Display Screens**, choose the queue, and create a private display link. Save and open it on the TV. When a session is open, it shows active calls and eligible waiting token labels. Replace or revoke the link to disconnect screens using the previous link.
 
 The tracker and display fetch a fresh snapshot every five seconds while visible and refresh on reconnect. [Public queue API](public-queue-api.md)
+
+## Open a demo clinic website
+
+The demo seed publishes a website for both sample clinics. Browsers send every `*.localhost` address to your computer, so these work with `pnpm dev` and no other setup:
+
+| Address                                                       | Clinic                   | Size         | Design    | Languages               |
+| ------------------------------------------------------------- | ------------------------ | ------------ | --------- | ----------------------- |
+| [city-care.localhost:3000](http://city-care.localhost:3000)   | City Care Clinic         | Full website | Signboard | English, Marathi, Hindi |
+| [smile-care.localhost:3000](http://smile-care.localhost:3000) | Smile Care Dental Clinic | Home page    | Courtyard | English, Marathi        |
+
+Change a fee, a doctor or opening hours in the dashboard and reload the site to see it. "Join the queue" appears once a queue allows public booking.
+
+Start the web app without `--hostname 127.0.0.1`. With it, Next.js loses the clinic's address and every site returns 404.
+
+| Key             | Set it on       | Local default                         | Production                                                                      |
+| --------------- | --------------- | ------------------------------------- | ------------------------------------------------------------------------------- |
+| `SITES_DOMAIN`  | API and web app | `localhost`                           | The domain of the free addresses. Clinic sites are off while it is empty        |
+| `SITES_INDEXED` | Web app         | Off, so search engines skip the sites | `true`, on production only                                                      |
+| `APP_WEB_URL`   | API and web app | `http://localhost` on the same port   | The app's own address. Without it, clinic sites have no "Join the queue" button |
+
+Next.js does not read the root `.env`. Set the web app's values in `apps/web/.env.local` or in the shell.

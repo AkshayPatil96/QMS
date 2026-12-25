@@ -82,13 +82,15 @@ export default defineConfig({
       },
     },
     {
-      command:
-        'pnpm --filter @qms/web exec next dev --hostname 127.0.0.1 --port 3300',
+      // With --hostname 127.0.0.1 Next.js treats a rewrite on a clinic address
+      // as another server and loses the address.
+      command: 'pnpm --filter @qms/web exec next dev --port 3300',
       url: `${web}/login`,
       reuseExistingServer: false,
       env: {
         NODE_ENV: 'development',
         NEXT_PUBLIC_API_URL: api,
+        APP_WEB_URL: web,
         QMS_WEB_E2E: 'true',
       },
     },
