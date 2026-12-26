@@ -8,6 +8,7 @@ import {
   textIn,
 } from '@/lib/clinic-text';
 import { siteHref, sitePages, type SiteView } from '@/lib/site';
+import { SunriseHorizon } from './drawings';
 import {
   Contacts,
   DoctorFacts,
@@ -20,6 +21,24 @@ import {
 } from './sections';
 
 const legalPages = ['terms', 'privacy'];
+
+/** The top of every page except Home. */
+function PageHead({
+  site,
+  children,
+}: {
+  site: PublicSite;
+  children: ReactNode;
+}) {
+  // Paused sites and missing pages have no content to say which design it is.
+  const sunrise = site.state !== 'LIVE' || site.content.design === 'sunrise';
+  return (
+    <div className="page-head">
+      {sunrise && <SunriseHorizon />}
+      {children}
+    </div>
+  );
+}
 
 function SiteShell({
   site,
@@ -124,12 +143,12 @@ function DoctorPage({
   );
   return (
     <>
-      <div className="page-head">
-        <DoctorPhoto doctor={doctor} />
+      <PageHead site={site}>
+        <DoctorPhoto doctor={doctor} site={site} />
         <h1>{sayIn(lang)(doctor, 'displayName')}</h1>
         <DoctorFacts doctor={doctor} lang={lang} />
         <SiteButtons {...props} show={['queue', 'call']} />
-      </div>
+      </PageHead>
       {doctor.hours.length > 0 && (
         <section className="section section-timings">
           <h2>{siteWords[lang].timings}</h2>
@@ -164,9 +183,9 @@ export function SitePageView({
   if (view.kind === 'paused' || site.state === 'PAUSED')
     return (
       <SiteShell site={site} lang={lang}>
-        <div className="page-head">
+        <PageHead site={site}>
           <h1>{sayIn(lang)(site.organization, 'name')}</h1>
-        </div>
+        </PageHead>
         <section className="section section-contact untitled">
           <div className="section-body">
             <Contacts site={site} lang={lang} item="h2" />
@@ -188,13 +207,13 @@ export function SitePageView({
   return (
     <SiteShell site={site} lang={lang} path={page.slug}>
       {!titled && (
-        <div className="page-head">
+        <PageHead site={site}>
           <h1>
             {home
               ? sayIn(lang)(site.organization, 'name')
               : textIn(page.title, lang)}
           </h1>
-        </div>
+        </PageHead>
       )}
       {page.sections.map((section, index) => (
         <Section
@@ -226,7 +245,7 @@ export function MissingPage({
     );
   return (
     <SiteShell site={site} lang={lang}>
-      <div className="page-head">
+      <PageHead site={site}>
         <h1>{t.missing}</h1>
         <p>{t.missingText}</p>
         <p className="buttons">
@@ -234,7 +253,7 @@ export function MissingPage({
             {t.home}
           </a>
         </p>
-      </div>
+      </PageHead>
     </SiteShell>
   );
 }

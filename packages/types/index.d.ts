@@ -640,13 +640,41 @@ export type RateCard = {
 };
 
 export type SiteLanguage = 'en' | 'mr' | 'hi';
-export type SiteDesign = 'signboard' | 'letterhead' | 'courtyard';
+export type SiteDesign = 'sunrise' | 'signboard' | 'letterhead';
+/** Brand is the clinic's own colour. */
+export type SitePalette = 'teal' | 'blue' | 'plum' | 'marigold' | 'brand';
+export type SitePictures =
+  'general' | 'dental' | 'physiotherapy' | 'ayurveda' | 'laboratory';
 /** Plain text. A missing language falls back to English. */
 export type SiteText = Partial<Record<SiteLanguage, string>>;
 export type SitePhoto = {
   /** A SITE_PHOTO file of the same organization. */
   id: string;
   description?: SiteText;
+};
+/** A photo that every clinic can use, by its name in the web app. */
+export type SiteLibraryPhoto = {
+  library:
+    | 'blood-pressure'
+    | 'stethoscope'
+    | 'doctor-typing'
+    | 'vegetables'
+    | 'toothpaste'
+    | 'toothbrush'
+    | 'bamboo-toothbrushes'
+    | 'stairs'
+    | 'stretching'
+    | 'running'
+    | 'mortar-and-herbs'
+    | 'turmeric'
+    | 'spices'
+    | 'ferns'
+    | 'leaves'
+    | 'green-leaves'
+    | 'maple'
+    | 'test-tubes'
+    | 'microscope'
+    | 'old-microscope';
 };
 /** Doctors, fees, hours and contact details are never copied into a section. */
 export type SiteSection = {
@@ -657,14 +685,31 @@ export type SiteSection = {
   | {
       type: 'intro';
       text?: SiteText;
-      photo: SitePhoto | null;
+      photo: SitePhoto | SiteLibraryPhoto | null;
       buttons: ('queue' | 'call' | 'directions')[];
     }
-  | { type: 'text'; text?: SiteText; photo: SitePhoto | null }
+  | {
+      type: 'text';
+      text?: SiteText;
+      photo: SitePhoto | SiteLibraryPhoto | null;
+    }
   | { type: 'list'; items: SiteText[] }
   | { type: 'doctors' | 'services' | 'timings' | 'contact' }
   | { type: 'photos'; photos: SitePhoto[] }
   | { type: 'questions'; items: { question: SiteText; answer: SiteText }[] }
+  | { type: 'steps'; items: { title: SiteText; text: SiteText }[] }
+  | {
+      type: 'reasons';
+      items: {
+        id: string;
+        title: SiteText;
+        text: SiteText;
+        /** Its fee shows while the clinic offers it. */
+        serviceId?: string;
+      }[];
+      /** When to go to a hospital instead. */
+      emergency?: SiteText;
+    }
 );
 export type SitePage = {
   /** Fixed pages use their own name; pages the clinic adds use any other id. */
@@ -678,6 +723,10 @@ export type SitePage = {
 };
 export type SiteContent = {
   design: SiteDesign;
+  /** The design's first palette when missing. */
+  palette?: SitePalette;
+  /** General drawings when missing. */
+  pictures?: SitePictures;
   /** Always includes English. */
   languages: SiteLanguage[];
   pages: SitePage[];

@@ -93,7 +93,7 @@ Start Meta WhatsApp business verification and Razorpay account verification duri
 
 ## Principles
 
-- One codebase, one deployment and one database for every clinic. Never create a branch or fork per customer. A custom website is a folder of its own in the web app. It is a separate project on the public API only when a clinic brings its own developer or wants to own the code.
+- One codebase, one deployment and one database for every clinic. Never create a branch or fork per customer. A custom website is a folder of its own in the web app. It is a separate project on the public API only when a clinic brings its own developer. A clinic that leaves can buy its custom website out for a one-time payment; we then move its folder to a repository of its own and hand it over.
 - A clinic pays for a feature by having it turned on, never by running different code.
 - Prices are monthly. Never charge per patient or per booking: the medical commission's advertising guidelines forbid payment linked to getting individual patients.
 - Clinic facts (fees, doctors, timings, registration) live in their own tables. Website pages reference them and never copy them.

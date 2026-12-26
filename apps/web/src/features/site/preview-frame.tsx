@@ -3,7 +3,7 @@
 import type { LiveSite, SiteLanguage } from '@qms/types';
 import { useEffect, useLayoutEffect, useState, type MouseEvent } from 'react';
 import { siteView } from '@/lib/site';
-import { siteLook } from './look';
+import { siteLook } from '@/lib/site-look';
 import { MissingPage, SitePageView } from './site-page';
 
 /** Where a visitor would be on the site. */
@@ -42,7 +42,7 @@ export function PreviewFrame() {
     return () => window.removeEventListener('message', receive);
   }, []);
 
-  const design = content?.site.content.design;
+  const { design, palette } = content?.site.content ?? {};
   const color = content?.site.organization.brandColor ?? null;
   const lang = content?.lang ?? 'en';
   useLayoutEffect(() => {
@@ -50,9 +50,13 @@ export function PreviewFrame() {
     const root = document.documentElement;
     root.lang = lang;
     root.dataset.design = design;
-    for (const [name, value] of Object.entries(siteLook(design, color)))
+    // Each design has its own colours, so the last one's are taken out.
+    root.removeAttribute('style');
+    for (const [name, value] of Object.entries(
+      siteLook({ design, palette }, color),
+    ))
       root.style.setProperty(name, String(value));
-  }, [design, color, lang]);
+  }, [design, palette, color, lang]);
 
   const address = content && [lang, ...content.path].join('/');
   useEffect(() => {

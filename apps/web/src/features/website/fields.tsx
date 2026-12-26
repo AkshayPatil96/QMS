@@ -1,6 +1,12 @@
 'use client';
 
-import type { SiteLanguage, SitePhoto, SiteText } from '@qms/types';
+import type {
+  SiteLanguage,
+  SiteLibraryPhoto,
+  SitePhoto,
+  SiteText,
+} from '@qms/types';
+import { libraryPhotos } from '@qms/validation';
 import { ArrowDown, ArrowUp, Plus, Trash2 } from 'lucide-react';
 import {
   useEffect,
@@ -16,6 +22,7 @@ import {
   uploadErrorMessage,
   uploadMedia,
 } from '@/components/media-input';
+import { library } from '@/features/site/library';
 import { languageNames } from '@/lib/clinic-text';
 import { moveItem } from './site-draft';
 import { shrinkPhoto } from './shrink-photo';
@@ -266,10 +273,58 @@ export type PhotoStore = {
   setUrls: (change: SetStateAction<PhotoUrls>) => void;
 };
 
-export function PhotoImage({ id, urls }: { id: string; urls: PhotoUrls }) {
+export function PhotoImage({
+  photo,
+  urls,
+}: {
+  photo: SitePhoto | SiteLibraryPhoto;
+  urls: PhotoUrls;
+}) {
   return (
     // eslint-disable-next-line @next/next/no-img-element -- files are served from the storage domain
-    <img className="site-photo" src={urls[id]} alt="" />
+    <img
+      className="site-photo"
+      src={
+        'library' in photo ? library[photo.library].image.src : urls[photo.id]
+      }
+      alt=""
+    />
+  );
+}
+
+/** Photos that are ready to use. Buttons, because one click is the choice. */
+export function PhotoLibrary({
+  chosen,
+  onChoose,
+}: {
+  chosen?: string | undefined;
+  onChoose: (photo: SiteLibraryPhoto) => void;
+}) {
+  return (
+    <details className="site-library">
+      <summary>Choose a ready photo</summary>
+      <p className="field-hint">
+        General pictures, free to use. They don’t show your clinic, so don’t
+        describe them as yours.
+      </p>
+      <div className="site-library-photos">
+        {libraryPhotos.map((name) => (
+          <button
+            key={name}
+            type="button"
+            aria-pressed={chosen === name}
+            onClick={() => onChoose({ library: name })}
+          >
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img
+              src={library[name].image.src}
+              alt={library[name].description.en}
+              loading="lazy"
+            />
+          </button>
+        ))}
+      </div>
+    </details>
   );
 }
 

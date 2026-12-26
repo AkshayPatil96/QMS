@@ -1,7 +1,7 @@
 # Basic designs and custom websites
 
 **Created**: 2026-12-26
-**Status**: draft
+**Status**: approved 2026-12-26
 **Author**: team
 **Epic**: Healthcare pivot ([product-vision.md](../../product-vision.md)), follows
 [Phase 3, clinic websites](2026-12-24-clinic-websites-design.md)
@@ -108,24 +108,24 @@ sitemap, language addresses, Terms and Privacy.
 
 ### Where the code lives
 
-**Recommended: one folder per clinic inside the web app**, at
+**Decided: one folder per clinic inside the web app**, at
 `apps/web/src/custom-sites/<name>/`. This changes our earlier rule that a custom site
 is a separate project outside this repository. The
 [product vision](../../product-vision.md) is updated to match.
 
-|                                        | Folder in the web app (recommended) | Separate project per clinic                        |
-| -------------------------------------- | ----------------------------------- | -------------------------------------------------- |
-| Domain, HTTPS, pausing, languages, SEO | Already there                       | Build once as a starter, then copy to each project |
-| Preview and publish in the dashboard   | Already there, needs small changes  | Needs a new way to show drafts                     |
-| Security updates                       | Once                                | Once per clinic                                    |
-| Releasing a design change              | Goes out with the product           | Goes out alone                                     |
-| Another developer builds it            | Needs access to this repository     | Easy                                               |
-| Clinic takes its code away             | Not possible                        | Possible                                           |
+|                                        | Folder in the web app (chosen)     | Separate project per clinic                        |
+| -------------------------------------- | ---------------------------------- | -------------------------------------------------- |
+| Domain, HTTPS, pausing, languages, SEO | Already there                      | Build once as a starter, then copy to each project |
+| Preview and publish in the dashboard   | Already there, needs small changes | Needs a new way to show drafts                     |
+| Security updates                       | Once                               | Once per clinic                                    |
+| Releasing a design change              | Goes out with the product          | Goes out alone                                     |
+| Another developer builds it            | Needs access to this repository    | Easy                                               |
+| Clinic takes its code away             | After a buyout, see below          | Possible                                           |
 
 The rule was there to avoid a branch per customer. A folder keeps that promise: one
 codebase, one deployment. A separate project still makes sense when a clinic brings
-its own developer or wants to own the code. The public API already gives such a
-project the clinic's facts, and that work would be quoted separately.
+its own developer. The public API already gives such a project the clinic's facts, and
+that work would be quoted separately.
 
 ### From request to live site
 
@@ -158,6 +158,16 @@ or before-and-after photos, we leave them out and tell the clinic why.
 | Goes back to a basic design     | Its pages, text and photos show in the basic design. The custom design can come back |
 | Drops Website                   | The site goes offline. Nothing is deleted                                            |
 | Asks for changes after handover | Text and photos: the clinic does it. Design: quoted as new work                      |
+| Leaves but keeps its website    | It can buy the website out for a one-time payment                                    |
+
+**Buyout.** After the payment we move the clinic's folder to a repository of its own and
+give the clinic access. Nothing is built for this now; the first one is done by hand.
+
+- The clinic gets the design, the code, and its text and photos as they are that day.
+- The dashboard no longer fills the website. Doctors, fees and timings become fixed
+  text, and "Join the queue" is removed. The clinic arranges its own hosting and updates.
+- To keep this possible, a custom site keeps its own images, fonts and styles in its
+  folder, and uses only photos and fonts that we may pass on.
 
 ## Part 3: the two demos
 
@@ -235,7 +245,8 @@ Recommended terms, to be read by a lawyer with the other terms:
 
 - One design, with two rounds of changes. Further rounds are quoted.
 - The clinic owns its name, logo, text, photos and domain. We own the design and code,
-  and the clinic can use them while its Website plan is active.
+  and the clinic can use them while its Website plan is active, or for good after a
+  buyout.
 - The clinic confirms that it may use the photos and logo it sends.
 
 ## Data model
@@ -265,7 +276,8 @@ date, so a design fee would wrongly give the clinic free months.
 
 - `design` accepts the three new names. Old names are read as described in Part 1.
 - New optional fields `palette` and `pictures`. Without them, the design's first
-  palette and the general drawings are used.
+  palette and the general drawings are used. These names, and those of library photos,
+  can never be dropped, because old published versions use them.
 - New section types `steps` and `reasons`. Each reason has an id, a title, a sentence
   and an optional service id.
 - A photo is either an uploaded file, as today, or the name of a library photo.
@@ -363,12 +375,16 @@ and create the two demo clinics on the live system.
 - The number of people waiting on the public site. It could be added later.
 - Contact forms, chat, maps and tracking scripts, for the reasons in the Phase 3 plan.
 
-## Decisions needed
+## Decisions
+
+Decided on 2026-12-26: custom code lives in a folder in the web app, and a clinic that
+leaves can buy its custom website out for a one-time payment.
+
+Still needed:
 
 | Decision                          | Recommendation                                                             | Needed before |
 | --------------------------------- | -------------------------------------------------------------------------- | ------------- |
-| Where custom code lives           | A folder in the web app, which changes the earlier rule                    | PR 3          |
 | How the design fee is paid        | Half before design, half before publishing                                 | PR 5          |
 | Rounds of changes included        | Two                                                                        | PR 5          |
-| Who owns a custom design          | We do. The clinic uses it while its plan is active                         | First project |
+| Price of a buyout                 | The operator decides, and says in the first agreement that it is possible  | First project |
 | Lowest price for a custom website | The operator decides. The dashboard says "agreed with you before we start" | First project |

@@ -20,6 +20,7 @@ import {
   freeSiteAddress,
   isSiteAddress,
   siteContentSchema,
+  siteDesigns,
   siteDomain,
 } from '@qms/validation';
 import { starterSite } from '@qms/validation/site-template';
@@ -164,7 +165,7 @@ export class WebsiteService {
       organizationId,
       website
         ? siteContentSchema.parse(website.draft)
-        : await this.starter(organizationId, 'signboard'),
+        : await this.starter(organizationId, siteDesigns[0]),
     );
   }
 
@@ -576,13 +577,21 @@ export class WebsiteService {
   }
 
   private toView(website: Source): Website {
-    const { draft, updatedAt, legalApprovedAt, publishedVersion } = website;
+    const { updatedAt, legalApprovedAt, publishedVersion } = website;
+    // Read the same way as visitors get it, so an old design's name is never
+    // sent and is not a change either.
+    const draft = siteContentSchema.parse(website.draft);
     return {
       ...this.toOperatorView(website),
-      draft: draft as SiteContent,
+      draft,
       updatedAt: updatedAt.toISOString(),
       legalApproved: !!legalApprovedAt,
-      changed: !isDeepStrictEqual(draft, publishedVersion?.content),
+      changed:
+        !publishedVersion ||
+        !isDeepStrictEqual(
+          draft,
+          siteContentSchema.parse(publishedVersion.content),
+        ),
     };
   }
 

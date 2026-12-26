@@ -35,7 +35,24 @@ export const sectionKinds: Record<
     label: 'Questions',
     hint: 'What patients often ask, with answers.',
   },
+  steps: {
+    label: 'First visit',
+    hint: 'What happens at the clinic, in numbered steps.',
+  },
+  reasons: {
+    label: 'What brings you in?',
+    hint: 'Common problems, each with a service and its fee.',
+  },
 };
+
+/** A row for a new problem, with an id that no other row has. */
+export function newReason(
+  items: { id: string }[],
+): Extract<SiteSection, { type: 'reasons' }>['items'][number] {
+  let next = items.length + 1;
+  while (items.some(({ id }) => id === `r${next}`)) next += 1;
+  return { id: `r${next}`, title: {}, text: {} };
+}
 
 export function newSection(type: SectionType, id: string): SiteSection {
   switch (type) {
@@ -54,6 +71,10 @@ export function newSection(type: SectionType, id: string): SiteSection {
       return { id, type, photos: [] };
     case 'questions':
       return { id, type, items: [{ question: {}, answer: {} }] };
+    case 'steps':
+      return { id, type, items: [{ title: {}, text: {} }] };
+    case 'reasons':
+      return { id, type, items: [newReason([])] };
     default:
       return { id, type };
   }

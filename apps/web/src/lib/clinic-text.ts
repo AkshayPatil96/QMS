@@ -1,5 +1,10 @@
-import type { SiteLanguage, SiteText, Translations } from '@qms/types';
-import { formatFee } from './presentation';
+import type {
+  PublicSiteService,
+  SiteLanguage,
+  SiteText,
+  Translations,
+} from '@qms/types';
+import { formatFee } from './presentation.ts';
 
 export const languageNames: Record<SiteLanguage, string> = {
   en: 'English',
@@ -64,8 +69,9 @@ export const siteWords = {
     contact: 'Contact',
     photos: 'Photos',
     questions: 'Questions',
+    steps: 'Your first visit',
+    reasons: 'What brings you in?',
     call: 'Call',
-    speciality: 'Speciality',
     qualifications: 'Qualifications',
     allDoctors: 'See all doctors',
     missing: 'Page not found',
@@ -86,8 +92,9 @@ export const siteWords = {
     contact: 'संपर्क',
     photos: 'छायाचित्रे',
     questions: 'प्रश्नोत्तरे',
+    steps: 'तुमची पहिली भेट',
+    reasons: 'तुम्हाला काय त्रास आहे?',
     call: 'कॉल करा',
-    speciality: 'विशेषज्ञता',
     qualifications: 'शैक्षणिक पात्रता',
     allDoctors: 'सर्व डॉक्टर पहा',
     missing: 'हे पान सापडले नाही',
@@ -108,8 +115,9 @@ export const siteWords = {
     contact: 'संपर्क',
     photos: 'तस्वीरें',
     questions: 'सवाल-जवाब',
+    steps: 'आपकी पहली विज़िट',
+    reasons: 'आपको क्या परेशानी है?',
     call: 'कॉल करें',
-    speciality: 'विशेषज्ञता',
     qualifications: 'शैक्षणिक योग्यता',
     allDoctors: 'सभी डॉक्टर देखें',
     missing: 'यह पेज नहीं मिला',
@@ -148,6 +156,24 @@ export const feeText = (paise: number | null, lang: SiteLanguage) =>
     : paise === 0
       ? clinicWords[lang].free
       : formatFee(paise);
+
+/** One line for what a service costs at any branch and with any doctor. */
+export function feeRange(
+  { offers }: Pick<PublicSiteService, 'offers'>,
+  lang: SiteLanguage,
+) {
+  const fees = offers
+    .flatMap(({ feePaise, doctors }) => [
+      feePaise,
+      ...doctors.map((doctor) => doctor.feePaise),
+    ])
+    .filter((fee) => fee !== null);
+  if (!fees.length) return feeText(null, lang);
+  const [low, high] = [Math.min(...fees), Math.max(...fees)];
+  return low === high
+    ? feeText(low, lang)
+    : `${feeText(low, lang)}–${feeText(high, lang)}`;
+}
 
 // Fees, phone numbers and times use 0-9, so dates do too.
 export const dayText = (value: string, lang: SiteLanguage) =>

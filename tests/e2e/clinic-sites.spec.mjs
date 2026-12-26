@@ -34,6 +34,11 @@ test('a clinic site shows its pages in every language', async ({ page }) => {
     name: 'City Care Clinic',
   });
 
+  // A common problem names its service, and its fee is the one set now.
+  const fever = page.getByRole('listitem').filter({ hasText: 'Fever' });
+  await expect(fever).toContainText('General Consultation ₹500–₹600');
+  await expect(page.getByText(/call 108/)).toBeVisible();
+
   await menu.getByRole('link', { name: 'Services and fees' }).click();
   await expect(title).toHaveText('Services and fees');
   await expect(

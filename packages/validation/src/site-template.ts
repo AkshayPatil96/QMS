@@ -1,7 +1,12 @@
 // The first version of a clinic's site. Kept out of the main entry because the
 // text below is long and only the server needs it.
 import type { z } from 'zod';
-import type { siteContentSchema, siteDesigns, siteLanguages } from './site';
+import type {
+  siteContentSchema,
+  siteDesigns,
+  siteLanguages,
+  sitePictures,
+} from './site';
 
 type SiteContent = z.input<typeof siteContentSchema>;
 type Page = SiteContent['pages'][number];
@@ -39,7 +44,47 @@ export const withoutDoctors: readonly string[] = [
   'IMAGING_CENTRE',
 ];
 
+/** The drawings that suit each type. The others get the general ones. */
+const pictures: Record<string, (typeof sitePictures)[number]> = {
+  DENTAL_CLINIC: 'dental',
+  PHYSIOTHERAPY: 'physiotherapy',
+  AYUSH: 'ayurveda',
+  DIAGNOSTIC_LAB: 'laboratory',
+};
+
 const contactHeading = t('Contact', 'संपर्क', 'संपर्क');
+
+// True at any clinic, whether or not it uses tokens.
+const firstVisit: NewSection = {
+  type: 'steps',
+  heading: t('Your first visit', 'तुमची पहिली भेट', 'आपकी पहली विज़िट'),
+  items: [
+    {
+      title: t('Bring your papers', 'कागदपत्रे सोबत आणा', 'कागज़ात साथ लाएँ'),
+      text: t(
+        'Old prescriptions, test reports and the medicines you take now.',
+        'जुनी औषधचिठ्ठी, तपासणी अहवाल आणि सध्या घेत असलेली औषधे.',
+        'पुराने पर्चे, जाँच रिपोर्ट और अभी ली जा रही दवाएँ।',
+      ),
+    },
+    {
+      title: t('Tell us at reception', 'स्वागत कक्षात सांगा', 'रिसेप्शन पर बताएँ'),
+      text: t(
+        'Give your name and phone number, and say what you came for.',
+        'तुमचे नाव, फोन नंबर आणि येण्याचे कारण सांगा.',
+        'अपना नाम, फ़ोन नंबर और आने का कारण बताएँ।',
+      ),
+    },
+    {
+      title: t('Ask your questions', 'तुमचे प्रश्न विचारा', 'अपने सवाल पूछें'),
+      text: t(
+        'Ask anything about your visit and what it costs.',
+        'तुमच्या भेटीबद्दल आणि खर्चाबद्दल काहीही विचारा.',
+        'अपनी विज़िट और उसके खर्च के बारे में कुछ भी पूछें।',
+      ),
+    },
+  ],
+};
 
 type Clause = [heading: AllLanguages, text: AllLanguages];
 
@@ -196,6 +241,7 @@ export function starterSite(clinic: {
     }));
   return {
     design: clinic.design,
+    pictures: pictures[type] ?? 'general',
     languages: clinic.languages,
     pages: [
       page(
@@ -211,6 +257,7 @@ export function starterSite(clinic: {
           },
           { type: 'doctors', heading: people },
           { type: 'services' },
+          firstVisit,
           { type: 'timings', heading: timings },
           { type: 'contact', heading: contactHeading },
         ],

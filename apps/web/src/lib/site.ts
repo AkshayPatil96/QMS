@@ -4,7 +4,9 @@ import type {
   PublicSiteDoctor,
   SiteDomainRecord,
   SiteLanguage,
+  SiteLibraryPhoto,
   SitePage,
+  SitePhoto,
   SiteSection,
   SiteText,
   Website,
@@ -78,13 +80,15 @@ const hasText = (text?: SiteText) => Object.values(text ?? {}).some(Boolean);
 
 /** Whether a section has anything to show. Visitors never see an empty one. */
 export function hasContent(section: SiteSection, site: LiveSite) {
+  // An uploaded file can be gone. Library photos are part of the web app.
+  const hasPhoto = (photo: SitePhoto | SiteLibraryPhoto) =>
+    'library' in photo || !!site.photos[photo.id];
   switch (section.type) {
     case 'intro':
       return true;
     case 'text':
       return (
-        hasText(section.text) ||
-        !!(section.photo && site.photos[section.photo.id])
+        hasText(section.text) || !!(section.photo && hasPhoto(section.photo))
       );
     case 'list':
       return section.items.some(hasText);
@@ -102,6 +106,9 @@ export function hasContent(section: SiteSection, site: LiveSite) {
       return section.items.some(
         ({ question, answer }) => hasText(question) && hasText(answer),
       );
+    case 'steps':
+    case 'reasons':
+      return section.items.some(({ title }) => hasText(title));
   }
 }
 
