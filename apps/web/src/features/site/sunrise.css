@@ -2,17 +2,11 @@
    Sections are full-width bands. Two of the same colour share their space. */
 
 [data-design='sunrise'] {
-  --width: 76rem;
-  --gap: clamp(3.5rem, 7.5vw, 6.5rem);
   --corner: 1.375rem;
   --card: 2.5rem;
-  --body: var(--font-mukta);
   --display: var(--font-baloo);
   --bold: 800;
   --tight: 0.98;
-  --edge: max(clamp(1.25rem, 4vw, 3rem), (100% - var(--width)) / 2);
-  --quiet: color-mix(in srgb, var(--text) 82%, #fff);
-  --line: var(--hill);
 }
 
 /* Joined letters must not be moved closer, and tall marks need more room. */
@@ -24,53 +18,14 @@
   --tight: 1.25;
 }
 
-[data-design='sunrise'] body {
-  font-size: 1.1875rem;
-  line-height: 1.5;
-}
-
 [data-design='sunrise'] .head,
 [data-design='sunrise'] .page-head,
 [data-design='sunrise'] .intro {
   background: var(--sky);
 }
 
-[data-design='sunrise'] .head-inner {
-  width: 100%;
-  padding: 1.125rem var(--edge) 0.5rem;
-}
-
 [data-design='sunrise'] .name {
-  font-size: 1.625rem;
   letter-spacing: -0.01em;
-}
-
-[data-design='sunrise'] .head nav a {
-  font-weight: 600;
-}
-
-[data-design='sunrise'] .head nav a[aria-current] {
-  font-weight: 600;
-}
-
-[data-design='sunrise'] .button {
-  min-height: 3.5rem;
-  padding: 0.875rem 1.875rem 0.75rem;
-  border: 0;
-  background: var(--paper);
-  color: var(--text);
-  font-size: 1.25rem;
-}
-
-[data-design='sunrise'] :is(.button.main, .section-contact .button) {
-  background: var(--ink);
-  color: #fff;
-}
-
-[data-design='sunrise'] .menu-small summary {
-  padding: 0.375rem 1.25rem 0.25rem;
-  border-width: 2px;
-  font-weight: 600;
 }
 
 /* Pictures */
@@ -82,8 +37,6 @@
 }
 
 [data-design='sunrise'] .drawing {
-  display: block;
-  width: 100%;
   height: 16.875rem;
 }
 
@@ -108,7 +61,6 @@
 
 [data-design='sunrise'] .intro-inner {
   position: relative;
-  width: 100%;
   padding: clamp(2.25rem, 5vw, 4.5rem) var(--edge) var(--gap);
 }
 
@@ -142,16 +94,8 @@
   font-size: clamp(2.375rem, 4.6vw, 4rem);
 }
 
-[data-design='sunrise'] .lead {
-  max-width: 27rem;
-  font-size: 1.4375rem;
-  line-height: 1.4;
-}
-
 [data-design='sunrise'] .board {
-  gap: 1rem 4.5rem;
-  padding: 2.5rem var(--edge) var(--gap);
-  border-radius: 0;
+  padding-block-start: 2.5rem;
   background: var(--ground);
 }
 
@@ -169,16 +113,11 @@
   line-height: 1.05;
 }
 
-[data-design='sunrise'] .board-hours .slots {
-  flex-direction: column;
-}
-
 /* A name and its hours make one white bar. */
 [data-design='sunrise'] .board .facts {
+  grid-template-columns: minmax(35%, 1fr) auto;
   align-content: end;
   gap: 0.875rem 0;
-  padding: 0;
-  border: 0;
 }
 
 [data-design='sunrise'] .board :is(dt, dd) {
@@ -235,7 +174,6 @@
 [data-design='sunrise'] .page-head {
   position: relative;
   overflow: hidden;
-  width: 100%;
   padding: clamp(2.25rem, 5vw, 4rem) var(--edge) clamp(7rem, 16vw, 12.5rem);
 }
 
@@ -292,18 +230,8 @@
 
 /* Sections */
 
-[data-design='sunrise'] :is(.section, .page-end) {
-  width: 100%;
-  padding: var(--gap) var(--edge);
-}
-
-[data-design='sunrise'] .section {
-  gap: clamp(1.75rem, 3vw, 2.75rem);
-}
-
-[data-design='sunrise'] .section > h2 {
+[data-design='sunrise'] .section:not(.section-text) > h2 {
   font-size: clamp(2.5rem, 5.2vw, 4.25rem);
-  line-height: var(--tight);
 }
 
 [data-design='sunrise'] .page-head + .section {
@@ -354,10 +282,9 @@
 [data-design='sunrise'] .doctors > li {
   --shade: var(--sun);
 
-  flex-direction: column;
+  gap: 1.25rem;
   overflow: hidden;
   padding: 1.625rem 0 0;
-  border: 0;
   border-radius: var(--card);
   background: var(--sun-soft);
 }
@@ -373,8 +300,6 @@
 }
 
 [data-design='sunrise'] .doctor {
-  align-content: start;
-  gap: 1.125rem;
   padding: 0 clamp(1.5rem, 3vw, 2.5rem) 2.5rem;
 }
 
@@ -382,38 +307,6 @@
   margin-block-end: -1rem;
   font-size: clamp(1.875rem, 3.2vw, 2.625rem);
   line-height: 1.1;
-}
-
-[data-design='sunrise'] .doctors :is(h2, h3) a {
-  color: var(--text);
-  text-decoration-color: color-mix(in srgb, currentcolor 35%, transparent);
-  text-decoration-thickness: 2px;
-}
-
-[data-design='sunrise'] .speciality {
-  font-size: 1.4375rem;
-  line-height: 1.3;
-}
-
-[data-design='sunrise'] :is(.doctor, .page-head) > .facts {
-  grid-template-columns: minmax(0, 1fr);
-  gap: 0;
-}
-
-[data-design='sunrise'] :is(.doctor, .page-head) > .facts dt {
-  font-size: 1rem;
-}
-
-[data-design='sunrise'] :is(.doctor, .page-head) > .facts dd:not(:last-child) {
-  margin-block-end: 0.5rem;
-}
-
-[data-design='sunrise'] .hours .facts {
-  grid-template-columns: minmax(5rem, max-content) minmax(0, 1fr);
-}
-
-[data-design='sunrise'] .hours dd {
-  font-weight: 600;
 }
 
 @media (min-width: 60rem) {
@@ -459,13 +352,7 @@
 /* Services: a price list to read from across the room */
 
 [data-design='sunrise'] .services > li {
-  gap: 0.25rem;
   padding: 1.375rem 0 1.125rem;
-  border-block-start: 4px solid var(--sun);
-}
-
-[data-design='sunrise'] .services > li:first-child {
-  padding-block-start: 1.375rem;
   border-block-start: 4px solid var(--sun);
 }
 
@@ -491,29 +378,10 @@
   font-size: clamp(1.5rem, 2.4vw, 2rem);
 }
 
-/* A doctor's own fee follows the name. */
-[data-design='sunrise'] .offer .facts {
-  grid-template-columns: minmax(0, max-content) auto;
-  justify-content: start;
-}
-
-[data-design='sunrise'] .services > li:has(.offer + .offer) .facts {
-  grid-template-columns: minmax(0, 20rem) auto;
-}
-
 /* The first visit: suns on a dotted path */
 
 [data-design='sunrise'] .steps {
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 12.5rem), 1fr));
-  gap: 2.5rem 2rem;
   overflow-x: clip;
-}
-
-[data-design='sunrise'] .steps > li {
-  display: grid;
-  align-content: start;
-  gap: 0.375rem;
-  padding: 0;
 }
 
 [data-design='sunrise'] .steps > li::before {
@@ -526,10 +394,7 @@
   margin-block-end: 0.75rem;
   border-radius: 50%;
   background: var(--sun);
-  color: var(--text);
-  font-family: var(--display), sans-serif;
   font-size: 3rem;
-  line-height: 1;
   padding-block-start: 0.5rem;
 }
 
@@ -539,10 +404,6 @@
   inset-block-start: 2.75rem;
   inset-inline: 6.25rem -1.25rem;
   border-block-start: 4px dotted var(--roof);
-}
-
-[data-design='sunrise'] .steps p {
-  max-width: 26rem;
 }
 
 @media (max-width: 47.99rem) {
@@ -603,10 +464,8 @@
 
 [data-design='sunrise'] .emergency {
   padding: 1.25rem 2rem 1.125rem;
-  border: 0;
   border-radius: 2rem;
   background: var(--roof-soft);
-  font-size: 1.25rem;
 }
 
 /* Timings, contact and the clinic's own words */
@@ -619,37 +478,12 @@
   background: var(--ground);
 }
 
-[data-design='sunrise'] .section-timings .facts {
-  grid-template-columns: minmax(5rem, max-content) minmax(0, 1fr);
-  gap: 0.5rem 2rem;
-  font-size: 1.25rem;
-}
-
-@media (max-width: 30rem) {
-  [data-design='sunrise'] .section-timings .facts {
-    column-gap: 1rem;
-    font-size: inherit;
-  }
-}
-
-[data-design='sunrise'] .section-timings dt {
-  color: inherit;
-}
-
-[data-design='sunrise'] .section-timings dd {
-  font-weight: 600;
-}
-
 [data-design='sunrise'] address > p:first-child {
   max-width: 40rem;
   font-family: var(--display), sans-serif;
   font-size: clamp(1.75rem, 3.4vw, 2.75rem);
   font-weight: 700;
   line-height: 1.15;
-}
-
-[data-design='sunrise'] address a {
-  font-size: 1.375rem;
 }
 
 [data-design='sunrise'] .section-contact .branch {
@@ -673,22 +507,11 @@
   line-height: inherit;
 }
 
-[data-design='sunrise'] .prose {
-  font-size: 1.25rem;
-}
-
-[data-design='sunrise'] .section-text > h2 {
-  font-size: clamp(1.75rem, 3.2vw, 2.5rem);
-  line-height: 1.15;
-}
-
 [data-design='sunrise'] .section-text:has(+ .section-text) {
   padding-block-end: 2.5rem;
 }
 
 [data-design='sunrise'] .section-text .photo {
-  max-width: none;
-  aspect-ratio: 4 / 3;
   border-radius: var(--card);
 }
 
@@ -696,9 +519,6 @@
   display: flex;
   flex-wrap: wrap;
   gap: 0.875rem;
-  max-width: none;
-  padding: 0;
-  list-style: none;
 }
 
 [data-design='sunrise'] .points li {
@@ -710,42 +530,18 @@
 }
 
 [data-design='sunrise'] .question {
-  max-width: 56rem;
   margin-block-end: 0.875rem;
   padding: 0.75rem clamp(1.25rem, 3vw, 2rem);
-  border: 0;
   border-radius: 1.875rem;
   background: var(--sky);
 }
 
-[data-design='sunrise'] .question summary {
-  font-size: 1.5rem;
-  line-height: 1.2;
-}
-
 [data-design='sunrise'] .photos .photo {
-  height: 100%;
   border-radius: 1.875rem;
 }
 
 [data-design='sunrise'] .foot {
-  margin: 0;
   background: var(--ground);
-}
-
-[data-design='sunrise'] .foot-inner {
-  width: 100%;
-  padding-inline: var(--edge);
-}
-
-[data-design='sunrise'] .foot a {
-  text-decoration: underline;
-}
-
-@media (min-width: 48rem) {
-  [data-design='sunrise'] .photos > li:first-child:not(:only-child) {
-    grid-area: span 2 / span 2;
-  }
 }
 
 @media (min-width: 60rem) {
@@ -774,35 +570,5 @@
     .branch:only-child
     > .facts {
     background: var(--sky);
-  }
-
-  /* The heading and the words stand together beside their photo. */
-  [data-design='sunrise'] .section-text:has(.photo) {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 1.25rem 4rem;
-  }
-
-  [data-design='sunrise'] .section-text:has(.photo) .section-body {
-    display: contents;
-  }
-
-  [data-design='sunrise'] .section-text:has(.photo) > h2 {
-    align-self: end;
-  }
-
-  [data-design='sunrise'] .section-text .photo {
-    grid-area: 1 / 2 / span 2;
-  }
-
-  [data-design='sunrise'] .untitled.section-text:has(.photo) .words {
-    grid-row: 1 / span 2;
-    align-content: center;
-  }
-}
-
-@media print {
-  .scene,
-  .drawing {
-    display: none;
   }
 }

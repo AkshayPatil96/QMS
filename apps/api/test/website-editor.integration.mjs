@@ -239,7 +239,7 @@ test('a clinic edits, publishes and restores its own website only', async (t) =>
     const { draft: content, updatedAt } = await read();
     const requests = [
       ['GET', ''],
-      ['POST', '', { design: 'signboard' }],
+      ['POST', '', { design: 'pulse' }],
       ['PUT', '/draft', { content, updatedAt }],
       ['GET', '/preview'],
       ['GET', '/checks'],
@@ -507,7 +507,7 @@ test('a clinic edits, publishes and restores its own website only', async (t) =>
       asRival,
       'POST',
       at(other),
-      { design: 'signboard' },
+      { design: 'pulse' },
       201,
     );
     await refused(

@@ -442,3 +442,47 @@ export function SunriseHorizon() {
     </svg>
   );
 }
+
+/** The line that runs through Pulse, with two heartbeats. */
+export function PulseLine({
+  flat,
+}: {
+  /** Fits any height, for the end of a page title. */
+  flat?: boolean;
+}) {
+  return (
+    <svg
+      className="trace"
+      viewBox="0 0 1360 300"
+      preserveAspectRatio={flat ? 'none' : 'xMidYMid slice'}
+      aria-hidden="true"
+    >
+      <path
+        d="M0 170H250l22-34 24 34h40l18 26 34-176 40 262 28-112h60l34-46 36 46H740l22-34 24 34h40l18 26 34-176 40 262 28-112h60l34-46 36 46H1360"
+        fill="none"
+        stroke={warm}
+        strokeWidth="11"
+        strokeLinejoin="round"
+        {...(flat ? { vectorEffect: 'non-scaling-stroke' } : { pathLength: 1 })}
+      />
+    </svg>
+  );
+}
+
+/** Rings of petals behind the fees in Arch. */
+export function Mandala() {
+  return (
+    <svg className="mandala" viewBox="0 0 600 600" aria-hidden="true">
+      <g fill="none" stroke="currentcolor" strokeWidth="1.6">
+        {Array.from({ length: 16 }, (_, index) => (
+          <g key={index} transform={`rotate(${index * 22.5} 300 300)`}>
+            <ellipse cx="300" cy="150" rx="34" ry="120" />
+            <ellipse cx="300" cy="206" rx="20" ry="64" />
+          </g>
+        ))}
+        <circle cx="300" cy="300" r="272" />
+        <circle cx="300" cy="300" r="284" />
+      </g>
+    </svg>
+  );
+}

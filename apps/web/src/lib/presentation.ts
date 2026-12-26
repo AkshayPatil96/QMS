@@ -278,7 +278,7 @@ export function tokenAnnouncement(label: string, counter: string | null) {
   return `Token ${spoken}. Please go to ${counter ?? 'reception'}.`;
 }
 
-const weekdayShort = {
+export const weekdayShort = {
   en: ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'],
   mr: ['रवि', 'सोम', 'मंगळ', 'बुध', 'गुरु', 'शुक्र', 'शनि'],
   hi: ['रवि', 'सोम', 'मंगल', 'बुध', 'गुरु', 'शुक्र', 'शनि'],
@@ -318,7 +318,11 @@ export function hoursSummary(
   lang: RateCardLanguage = 'en',
 ) {
   const names = weekdayShort[lang];
-  const rows: { days: string; hours: string }[] = [];
+  const rows: {
+    days: string;
+    hours: string;
+    slots: { open: string; close: string }[];
+  }[] = [];
   let first = mondayFirst[0]!;
   let last = first;
   const hours = (day: number) => slotsLabel(weeklyHours[day] ?? [], lang);
@@ -330,6 +334,7 @@ export function hoursSummary(
     rows.push({
       days: first === last ? names[first]! : `${names[first]}–${names[last]}`,
       hours: hours(last),
+      slots: weeklyHours[last] ?? [],
     });
     if (day !== undefined) first = last = day;
   }

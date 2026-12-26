@@ -5,6 +5,8 @@ import { loadSite } from '@/features/site/load-site';
 import { siteLook } from '@/lib/site-look';
 import '@/features/site/site.css';
 import '@/features/site/sunrise.css';
+import '@/features/site/pulse.css';
+import '@/features/site/arch.css';
 
 export default async function SiteLayout({
   children,

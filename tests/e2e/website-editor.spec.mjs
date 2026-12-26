@@ -114,11 +114,11 @@ test('a clinic builds, publishes and restores its website', async ({
       .click();
 
     // The first visit: every design already shows the clinic.
-    const sample = page.frameLocator('iframe[title="Letterhead design"]');
+    const sample = page.frameLocator('iframe[title="Arch design"]');
     await expect(
       sample.getByRole('heading', { level: 1, name: organization.name }),
     ).toBeVisible();
-    await page.getByRole('button', { name: 'Use Letterhead' }).click();
+    await page.getByRole('button', { name: 'Use Arch' }).click();
 
     const status = page.getByRole('region', { name: 'Website status' });
     const dialog = page.getByRole('dialog');
@@ -130,16 +130,17 @@ test('a clinic builds, publishes and restores its website', async ({
     await expect(status).toContainText('Offline');
     await expect(preview.locator('html')).toHaveAttribute(
       'data-design',
-      'letterhead',
+      'arch',
     );
 
-    // Another design keeps the text, and only it has colours to choose.
+    // Another design keeps the text and has its own colours to choose.
     await page.getByRole('button', { name: 'Design and languages' }).click();
     await dialog.getByRole('checkbox', { name: 'मराठी' }).check();
-    const plum = dialog.getByRole('radio', { name: 'Plum' });
-    await expect(plum).toHaveCount(0);
+    const green = dialog.getByRole('radio', { name: 'Green' });
+    await expect(green).toBeChecked();
     await dialog.getByRole('radio', { name: /^Sunrise/ }).check();
-    await plum.check();
+    await expect(green).toHaveCount(0);
+    await dialog.getByRole('radio', { name: 'Plum' }).check();
     await saveDraft();
     await expect(preview.locator('html')).toHaveAttribute(
       'data-design',

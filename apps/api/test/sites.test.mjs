@@ -23,7 +23,7 @@ import { PublicSitesController } from '../dist/modules/websites/public-sites.con
 const photoId = '7b1c1c86-53b8-4a7e-9d0c-0f6a3c1d2e4f';
 const site = (change = () => {}) => {
   const content = starterSite({
-    design: 'letterhead',
+    design: 'arch',
     languages: ['en', 'mr'],
     name: { en: 'Test Clinic', mr: 'चाचणी क्लिनिक' },
     city: { en: 'Pune' },
@@ -284,13 +284,19 @@ test('reads a saved example of every section', () => {
   assert.deepEqual(sitePhotoIds(read), [photoId]);
 });
 
-test('Courtyard became Sunrise and its sites still open', () => {
-  const old = site((content) => {
-    content.design = 'courtyard';
-    delete content.pictures;
-  });
-  assert.deepEqual(problems(old), []);
-  assert.equal(siteContentSchema.parse(old).design, 'sunrise');
+test('a site with an earlier design opens in the new one', () => {
+  for (const [earlier, design] of [
+    ['courtyard', 'sunrise'],
+    ['signboard', 'pulse'],
+    ['letterhead', 'arch'],
+  ]) {
+    const old = site((content) => {
+      content.design = earlier;
+      delete content.pictures;
+    });
+    assert.deepEqual(problems(old), []);
+    assert.equal(siteContentSchema.parse(old).design, design);
+  }
 });
 
 test('refuses content a site cannot show', () => {

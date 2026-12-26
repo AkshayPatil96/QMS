@@ -20,7 +20,7 @@ import {
 
 const start = siteContentSchema.parse(
   starterSite({
-    design: 'signboard',
+    design: 'pulse',
     languages: ['en'],
     name: { en: 'City Care' },
     city: { en: 'Pune' },

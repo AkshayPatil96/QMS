@@ -9,7 +9,7 @@ import {
   siteTarget,
   siteView,
 } from '../src/lib/site.ts';
-import { designPalettes, siteColors, siteLook } from '../src/lib/site-look.ts';
+import { designPalettes, siteLook } from '../src/lib/site-look.ts';
 import { feeRange } from '../src/lib/clinic-text.ts';
 
 const week = Array(7).fill([{ open: '09:00', close: '13:00' }]);
@@ -19,7 +19,7 @@ const live = (change = {}) => ({
   organization: { name: 'Test Clinic' },
   branches: [{ slug: 'main', weeklyHours: week }],
   content: starterSite({
-    design: 'signboard',
+    design: 'pulse',
     languages: ['en', 'mr'],
     name: { en: 'Test Clinic' },
     city: { en: 'Pune' },
@@ -207,25 +207,14 @@ const brandColors = [
   '#000000',
 ];
 
-test('any brand colour stays readable', () => {
-  for (const color of [...brandColors, null, 'red']) {
-    const colors = siteColors(color, '#0a4da2');
-    assert.ok(contrast(colors['--ink'], '#ffffff') >= 4.5, `${color} text`);
-    assert.ok(
-      contrast(colors['--brand'], colors['--on-brand']) >= 4.5,
-      `${color} board`,
-    );
-  }
-});
-
-test('words stay readable on every colour of Sunrise', () => {
-  const looks = [
-    ...Object.keys(designPalettes.sunrise).map((palette) => [palette, null]),
-    ...brandColors.map((color) => ['brand', color]),
-  ];
-  for (const [palette, color] of looks) {
-    const look = siteLook({ design: 'sunrise', palette }, color);
-    // Small labels are a lighter shade of the text (--quiet in sunrise.css).
+test('words stay readable on every colour of a design', () => {
+  const looks = Object.entries(designPalettes).flatMap(([design, palettes]) => [
+    ...Object.keys(palettes).map((palette) => [design, palette, null]),
+    ...brandColors.map((color) => [design, 'brand', color]),
+  ]);
+  for (const [design, palette, color] of looks) {
+    const look = siteLook({ design, palette }, color);
+    // Small labels are a lighter shade of the text (--quiet in site.css).
     const quiet = `#${[1, 3, 5]
       .map((start) => parseInt(look['--text'].slice(start, start + 2), 16))
       .map((channel) => Math.round(channel * 0.82 + 255 * 0.18))
@@ -235,21 +224,31 @@ test('words stay readable on every colour of Sunrise', () => {
       for (const ground of grounds)
         assert.ok(
           contrast(text, look[ground] ?? '#ffffff') >= 4.5,
-          `${name} on ${ground}, ${palette} ${color}`,
+          `${name} on ${ground}, ${design} ${palette} ${color}`,
         );
     };
     const soft = ['--sun-soft', '--roof-soft'];
     readable(look['--text'], 'text', 'white', '--sky', '--ground', ...soft);
-    readable(look['--text'], 'step number', '--sun');
+    if (design === 'sunrise') readable(look['--text'], 'step number', '--sun');
+    if (design === 'arch') readable(look['--text'], 'timings', '--hill');
     readable(quiet, 'label', 'white', '--sky', '--ground', ...soft);
     readable(look['--ink'], 'link', 'white', '--sky', '--ground');
   }
 });
 
-test('a clinic without a brand colour gets the first palette', () => {
-  const look = (palette, color = null) =>
-    siteLook({ design: 'sunrise', palette }, color);
-  assert.deepEqual(look('brand'), look('teal'));
-  assert.deepEqual(look(undefined, '#e11d48'), look('teal'));
-  assert.notDeepEqual(look('brand', '#e11d48'), look('teal'));
+test('a palette the design does not have becomes its first one', () => {
+  for (const [design, first, missing] of [
+    ['sunrise', 'teal', 'indigo'],
+    ['pulse', 'indigo', 'green'],
+    ['arch', 'green', 'teal'],
+  ]) {
+    const look = (palette, color = null) =>
+      siteLook({ design, palette }, color);
+    assert.deepEqual(look(missing), look(first));
+    // A clinic without a brand colour, or with one that is not a colour
+    assert.deepEqual(look('brand'), look(first));
+    assert.deepEqual(look('brand', 'red'), look(first));
+    assert.deepEqual(look(undefined, '#e11d48'), look(first));
+    assert.notDeepEqual(look('brand', '#e11d48'), look(first));
+  }
 });

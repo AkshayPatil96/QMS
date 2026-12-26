@@ -145,7 +145,7 @@ Owners and administrators edit the website as a draft. Visitors see the last pub
 | Request under `/organizations/:organizationId/website` | Purpose                                                                                  |
 | ------------------------------------------------------ | ---------------------------------------------------------------------------------------- |
 | `GET`                                                  | `{ website }`: the draft, address and published version. `null` before the first draft   |
-| `POST`                                                 | Create the first draft. Body `{ design }`: `sunrise`, `signboard` or `letterhead`        |
+| `POST`                                                 | Create the first draft. Body `{ design }`: `sunrise`, `pulse` or `arch`                  |
 | `PUT /draft`                                           | Save the whole draft. Body `{ content, updatedAt }`, at most 500 KB                      |
 | `GET /preview`                                         | The draft in the shape visitors get, or a new site when there is no draft                |
 | `GET /checks`                                          | Things to look at before publishing, each with the page and section it is on             |

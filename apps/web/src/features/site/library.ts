@@ -1,4 +1,4 @@
-import type { SiteLibraryPhoto, SiteText } from '@qms/types';
+import type { SiteLibraryPhoto, SitePictures, SiteText } from '@qms/types';
 import type { StaticImageData } from 'next/image';
 import bambooToothbrushes from './photos/bamboo-toothbrushes.webp';
 import bloodPressure from './photos/blood-pressure.webp';
@@ -30,6 +30,36 @@ const photo = (
   image,
   description: { en, mr, hi },
 });
+
+/**
+ * What Pulse and Arch show at the top of Home until the clinic chooses a photo,
+ * and what Arch has behind the address.
+ */
+export const usualPhotos: Record<
+  SitePictures,
+  Record<'intro' | 'contact', SiteLibraryPhoto>
+> = {
+  general: {
+    intro: { library: 'stethoscope' },
+    contact: { library: 'maple' },
+  },
+  dental: {
+    intro: { library: 'toothbrush' },
+    contact: { library: 'maple' },
+  },
+  physiotherapy: {
+    intro: { library: 'stretching' },
+    contact: { library: 'stairs' },
+  },
+  ayurveda: {
+    intro: { library: 'mortar-and-herbs' },
+    contact: { library: 'spices' },
+  },
+  laboratory: {
+    intro: { library: 'test-tubes' },
+    contact: { library: 'microscope' },
+  },
+};
 
 /** The ready photos, with what they show. Sources are in photos/CREDITS.md. */
 export const library: Record<

@@ -97,14 +97,18 @@ test('opening hours read Monday first with matching days grouped', () => {
   assert.deepEqual(
     hoursSummary([[], split, split, split, split, split, morning]),
     [
-      { days: 'Mon–Fri', hours: '9:00 AM–1:00 PM, 5:00 PM–8:30 PM' },
-      { days: 'Sat', hours: '9:00 AM–1:00 PM' },
-      { days: 'Sun', hours: 'Closed' },
+      {
+        days: 'Mon–Fri',
+        hours: '9:00 AM–1:00 PM, 5:00 PM–8:30 PM',
+        slots: split,
+      },
+      { days: 'Sat', hours: '9:00 AM–1:00 PM', slots: morning },
+      { days: 'Sun', hours: 'Closed', slots: [] },
     ],
   );
   assert.deepEqual(hoursSummary([[], morning, morning, [], [], [], []], 'mr'), [
-    { days: 'सोम–मंगळ', hours: '9:00 AM–1:00 PM' },
-    { days: 'बुध–रवि', hours: 'बंद' },
+    { days: 'सोम–मंगळ', hours: '9:00 AM–1:00 PM', slots: morning },
+    { days: 'बुध–रवि', hours: 'बंद', slots: [] },
   ]);
 });
 

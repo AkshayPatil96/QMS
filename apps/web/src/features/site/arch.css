@@ -1,0 +1,814 @@
+/* Arch: calm and centred, with pictures in the pointed arches of old Indian
+   doorways. Buttons and cards have two leaf corners. */
+
+[data-design='arch'] {
+  --width: 73.75rem;
+  --display: var(--font-rozha);
+  /* The display letters have one weight. */
+  --bold: 400;
+  --tight: 1;
+  --gap: clamp(4rem, 8vw, 7rem);
+  --leaf: 0.25rem 1.75rem;
+  /* The low arch that ends the title of an inner page */
+  --rise: clamp(4rem, 9vw, 8rem);
+  --paper: var(--sky);
+  --shade: var(--ground);
+  /* The mask stretches to any size, so one shape makes every arch. */
+  --shape: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100' preserveAspectRatio='none'%3E%3Cpath d='M0 100V40C0 20 36 22 50 0 64 22 100 20 100 40v60z'/%3E%3C/svg%3E");
+  --arch: var(--shape) 0 0 / 100% 100%;
+
+  &:is(:lang(mr), :lang(hi)) {
+    --tight: 1.3;
+  }
+
+  body {
+    font-size: 1.25rem;
+    line-height: 1.55;
+  }
+
+  h1,
+  .section > h2,
+  .board h2 {
+    text-align: center;
+  }
+
+  .button {
+    padding: 0.9375rem 2rem 0.8125rem;
+    border-radius: var(--leaf);
+    box-shadow: inset 0 0 0 2px var(--ink);
+    background: transparent;
+    font-size: 1.3125rem;
+  }
+
+  :is(.button.main, .section-contact .button) {
+    background: var(--ink);
+    color: #fff;
+  }
+
+  .menu-small summary {
+    border-radius: 0.25rem 1.125rem;
+  }
+
+  /* Header: the name in the middle, the menu below it */
+
+  .head-inner {
+    justify-content: center;
+    padding-block: 1.75rem 0.5rem;
+  }
+
+  .name {
+    flex: 1 1 100%;
+    justify-content: center;
+    margin: 0;
+    color: var(--ink);
+    font-size: 2.125rem;
+    line-height: 1.1;
+    text-align: center;
+  }
+
+  .head nav a {
+    font-weight: 400;
+  }
+
+  .head nav a[aria-current] {
+    color: var(--text);
+  }
+
+  .languages {
+    flex: none;
+  }
+
+  .menu-small[open] {
+    order: 2;
+  }
+
+  /* The title just below says the same name. */
+  body:has(h1[data-name]) .name:not(:has(img)) {
+    display: none;
+  }
+
+  /* Leaves in the page's own colour, almost gone behind the words */
+
+  :is(body:not(:has(.page-head)), .page-head)::before {
+    content: '';
+    position: absolute;
+    inset: var(--above, 0) 0 0;
+    z-index: -1;
+    background: url('./photos/leaves.webp') 50% 0 / cover var(--tree);
+    background-blend-mode: luminosity;
+    opacity: 0.14;
+    pointer-events: none;
+  }
+
+  body:not(:has(.page-head))::before {
+    max-height: 75rem;
+    mask: linear-gradient(#000 60%, transparent);
+  }
+
+  /* On an inner page they start behind the header and end with the title. */
+  .page-head {
+    --above: -16rem;
+  }
+
+  /* The last band fills a short page. */
+  main {
+    display: flex;
+    flex-direction: column;
+
+    > :last-child {
+      flex: 1 0 auto;
+      align-content: start;
+    }
+  }
+
+  /* Home: words, then a photo in a framed arch that stands on the next band */
+
+  .intro {
+    position: relative;
+  }
+
+  .intro-inner {
+    display: grid;
+    gap: clamp(2.5rem, 5vw, 3.75rem);
+    padding: clamp(2rem, 4vw, 3.5rem) var(--edge) 0;
+  }
+
+  .intro-copy {
+    justify-items: center;
+    text-align: center;
+  }
+
+  .intro :is(h1, h2) {
+    max-width: 61rem;
+    font-size: clamp(3.125rem, 8vw, 7rem);
+
+    &[data-long] {
+      font-size: clamp(2.5rem, 5.6vw, 5rem);
+    }
+  }
+
+  &:is(:lang(mr), :lang(hi)) .intro h1 {
+    font-size: clamp(2.75rem, 6.4vw, 5.5rem);
+
+    &[data-long] {
+      font-size: clamp(2.25rem, 4.8vw, 4.25rem);
+    }
+  }
+
+  .lead {
+    max-width: 31rem;
+  }
+
+  .buttons {
+    justify-content: center;
+  }
+
+  .picture {
+    width: min(42rem, 100%);
+    margin-inline: auto;
+    padding: 1.625rem 1.625rem 0;
+    background: var(--sun);
+    mask: var(--arch);
+  }
+
+  .picture .photo {
+    aspect-ratio: 0.98;
+    mask: var(--arch);
+  }
+
+  /* Today */
+
+  .board {
+    justify-items: center;
+    gap: 1.5rem;
+    background: var(--ground);
+    text-align: center;
+  }
+
+  .board h2 {
+    font-size: clamp(1.75rem, 3vw, 2.5rem);
+    line-height: 1.15;
+  }
+
+  .board h3 {
+    font-size: 1.75rem;
+  }
+
+  .board-hours {
+    font-family: var(--display), serif;
+    font-size: clamp(2.375rem, 6vw, 5rem);
+    line-height: 1.1;
+  }
+
+  .board-branch {
+    justify-items: center;
+    gap: 1.25rem;
+  }
+
+  .board-branch:not(:only-of-type) .board-hours {
+    font-size: clamp(1.75rem, 3vw, 2.5rem);
+  }
+
+  .board .facts {
+    grid-template-columns: auto auto;
+    gap: 0.5rem 2rem;
+  }
+
+  .board dt {
+    text-align: end;
+  }
+
+  .board dd {
+    font-weight: 600;
+    text-align: start;
+  }
+
+  @media (min-width: 48rem) {
+    .board:has(.board-branch + .board-branch) {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 3rem;
+
+      > h2 {
+        grid-column: 1 / -1;
+      }
+    }
+  }
+
+  /* Inner pages: the title over a wide, low arch */
+
+  .page-head {
+    position: relative;
+    grid-template-columns: minmax(0, 1fr);
+    justify-items: center;
+    padding: clamp(2rem, 4vw, 3.5rem) var(--edge) 0;
+    text-align: center;
+
+    &::after {
+      content: '';
+      order: 2;
+      width: 100cqw;
+      height: var(--rise);
+      background: var(--ground);
+      mask: var(--arch);
+    }
+  }
+
+  .page-head h1 {
+    max-width: 61rem;
+    font-size: clamp(3rem, 7vw, 6rem);
+  }
+
+  .page-head > .drawing {
+    padding: 6.5rem 2rem 0;
+  }
+
+  .page-head > :is(.drawing, .face) {
+    position: relative;
+    z-index: 1;
+    order: 1;
+    width: min(24rem, 100%);
+    height: auto;
+    aspect-ratio: 0.82;
+    /* It stands on the band below. */
+    margin-block: 1rem calc(-1.25rem - var(--rise));
+  }
+
+  /* An arch for a person: a drawing stands in it, a photo fills it. */
+  :is(.drawing, .face) {
+    mask: var(--arch);
+  }
+
+  .drawing {
+    padding: 26% 8% 0;
+    background: var(--hill);
+  }
+
+  /* Sections */
+
+  .section {
+    position: relative;
+  }
+
+  .section:not(.section-text) > h2 {
+    font-size: clamp(2.375rem, 4.8vw, 4rem);
+  }
+
+  .section-body :is(h2, h3) {
+    font-size: 1.75rem;
+    line-height: 1.15;
+  }
+
+  :is(.page-head + .section, .page-head ~ .section-text) {
+    background: var(--ground);
+  }
+
+  .page-head:not(:has(.drawing, .face)) + .section:not(.section-contact) {
+    padding-block-start: clamp(1.5rem, 3vw, 2.5rem);
+  }
+
+  .section-services {
+    overflow: hidden;
+    background: var(--sun-soft);
+  }
+
+  :is(.section-steps, .section-reasons, .section-questions) {
+    background: var(--ground);
+  }
+
+  .page-end {
+    padding-block: 2.5rem;
+    text-align: center;
+  }
+
+  /* Doctors */
+
+  .doctors {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 3.5rem clamp(2rem, 5vw, 5rem);
+
+    > li {
+      flex: 0 1 21rem;
+      gap: 1.5rem;
+      text-align: center;
+    }
+
+    :is(.drawing, .face) {
+      width: 100%;
+      height: auto;
+      aspect-ratio: 0.82;
+    }
+
+    > li:nth-child(3n + 2) .drawing {
+      background: var(--sun-soft);
+    }
+
+    > li:nth-child(3n) .drawing {
+      background: var(--roof-soft);
+    }
+
+    :is(h2, h3) {
+      margin-block-end: -1rem;
+      font-size: clamp(2.125rem, 3.4vw, 2.75rem);
+      line-height: 1.05;
+    }
+
+    .hours .facts {
+      justify-content: center;
+      grid-template-columns: auto auto;
+    }
+
+    .hours dt {
+      text-align: end;
+      white-space: nowrap;
+    }
+
+    .hours dd {
+      text-align: start;
+    }
+  }
+
+  .speciality {
+    color: var(--ink);
+  }
+
+  .facts dd {
+    font-weight: 600;
+  }
+
+  .doctors:has(> :nth-child(5)) {
+    gap: 3rem 2rem;
+
+    > li {
+      flex-basis: 15.5rem;
+    }
+
+    /* Rows of three leave nobody alone in the last row. */
+    &:has(> :last-child:is(:nth-child(5), :nth-child(6), :nth-child(9))) {
+      width: min(56rem, 100%);
+      margin-inline: auto;
+    }
+
+    :is(h2, h3) {
+      font-size: 1.875rem;
+    }
+  }
+
+  @media (min-width: 60rem) {
+    /* One doctor has room for the words beside the arch. */
+    .doctors > li:only-child {
+      flex: 1 1 100%;
+      flex-direction: row-reverse;
+      align-items: center;
+      gap: 5.5rem;
+      text-align: start;
+
+      :is(.drawing, .face) {
+        width: 26rem;
+      }
+
+      .drawing {
+        padding: 7rem 2rem 0;
+      }
+
+      :is(h2, h3) {
+        font-size: clamp(3.125rem, 6vw, 5rem);
+        line-height: 1;
+      }
+
+      .hours .facts {
+        justify-content: start;
+      }
+
+      .hours dt {
+        text-align: start;
+      }
+    }
+  }
+
+  /* Services: a list of fees in front of a mandala */
+
+  .mandala {
+    position: absolute;
+    inset-block-start: 50%;
+    inset-inline-start: 50%;
+    width: 67.5rem;
+    height: 67.5rem;
+    color: color-mix(in srgb, var(--sun) 62%, #fff);
+    transform: translate(-50%, -50%);
+  }
+
+  .section-services > :not(.mandala) {
+    position: relative;
+  }
+
+  .services {
+    width: min(52rem, 100%);
+    margin-inline: auto;
+    gap: 2rem;
+  }
+
+  .service-name {
+    align-items: last baseline;
+    gap: 0 clamp(0.5rem, 2vw, 1rem);
+
+    /* Dots lead from the name to the fee, once the name has the room it needs. */
+    &:has(.fee, .ask)::before {
+      content: '';
+      flex: 1 1 0.5rem;
+      order: 1;
+      border-block-end: 3px dotted var(--tree);
+    }
+
+    > :first-child {
+      flex: 999 1 min-content;
+      max-width: max-content;
+    }
+
+    :is(h2, h3, .fee) {
+      font-size: clamp(1.75rem, 3.4vw, 2.625rem);
+      line-height: 1.1;
+    }
+
+    :is(.fee, .ask) {
+      order: 2;
+    }
+  }
+
+  .fee {
+    font-family: var(--display), serif;
+    font-weight: 400;
+  }
+
+  .services > li:only-child {
+    justify-items: center;
+    text-align: center;
+
+    .service-name {
+      flex-direction: column;
+      align-items: center;
+      gap: 0.75rem;
+
+      &:has(.fee, .ask)::before {
+        display: none;
+      }
+
+      :is(h2, h3) {
+        font-size: clamp(2.25rem, 4.6vw, 3.875rem);
+      }
+
+      .fee {
+        font-size: clamp(6rem, 17vw, 14rem);
+        line-height: 1;
+      }
+    }
+  }
+
+  .offer dt {
+    color: inherit;
+  }
+
+  /* The first visit */
+
+  .steps > li {
+    justify-items: center;
+    text-align: center;
+  }
+
+  .steps > li::before {
+    display: grid;
+    place-items: end center;
+    width: 6.5rem;
+    height: 8rem;
+    margin-block-end: 0.75rem;
+    padding-block-end: 0.75rem;
+    background: var(--sky);
+    mask: var(--arch);
+    color: var(--ink);
+    font-size: 3.75rem;
+  }
+
+  /* What brings you in */
+
+  .reasons {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 1.25rem;
+  }
+
+  .reasons > li {
+    flex: 0 1 23.5rem;
+    display: grid;
+    grid-template-rows: auto 1fr auto;
+    gap: 0.375rem;
+    padding: 2rem 2.25rem 1.5rem;
+    border-radius: 0.375rem 2.5rem;
+    background: var(--sky);
+  }
+
+  .reason-service {
+    grid-row: 3;
+    margin-block-start: 0.75rem;
+    padding-block-start: 0.875rem;
+    border-block-start: 3px dotted var(--tree);
+
+    .fee {
+      font-size: 1.625rem;
+    }
+  }
+
+  .emergency {
+    padding: 1.375rem 2rem 1.25rem;
+    border-radius: 0.375rem 2.5rem;
+    background: var(--sun-soft);
+    text-align: center;
+  }
+
+  /* Timings: seven arches */
+
+  .section-timings .branches {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 3.5rem;
+  }
+
+  .section-timings :is(.branch, .hours) {
+    gap: 1.25rem;
+  }
+
+  .section-timings :is(h2, h3, .hours-branch) {
+    text-align: center;
+  }
+
+  .week {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: clamp(0.5rem, 1.4vw, 1.125rem);
+
+    > div {
+      flex: 0 1 9.25rem;
+      display: flex;
+      flex-direction: column;
+      justify-content: flex-end;
+      min-height: 15rem;
+      padding: 5rem 0.25rem 1rem;
+      background: var(--hill);
+      mask: var(--arch);
+      text-align: center;
+    }
+
+    > .shut {
+      background: color-mix(in srgb, var(--hill) 45%, var(--sky));
+      color: var(--quiet);
+    }
+
+    dt {
+      margin-block-end: auto;
+      font-family: var(--display), serif;
+      font-size: 1.75rem;
+      line-height: 1.2;
+    }
+
+    dd {
+      font-size: 1.125rem;
+      line-height: 1.25;
+    }
+
+    .slot + .slot {
+      margin-block-start: 0.5rem;
+    }
+
+    .slot,
+    .slot > span {
+      display: block;
+      white-space: nowrap;
+    }
+  }
+
+  .page-head + .section-timings .week > .shut {
+    background: color-mix(in srgb, var(--hill) 45%, var(--ground));
+  }
+
+  @media (max-width: 47.99rem) {
+    .week > div {
+      flex: 0 0 calc((100% - 1.5rem) / 4);
+      min-height: 10rem;
+      padding: 3.25rem 0 0.75rem;
+    }
+
+    .week dt {
+      font-size: 1.375rem;
+    }
+
+    .week dd {
+      font-size: 0.9375rem;
+    }
+  }
+
+  /* Contact: a card with a leaf corner in front of a photo */
+
+  .section-contact {
+    padding-block: clamp(9rem, 17vw, 15rem) 0;
+    background: var(--hill);
+
+    > :not(.backdrop) {
+      position: relative;
+      width: min(54rem, 100%);
+      margin-inline: auto;
+      padding-inline: clamp(1.25rem, 4vw, 3rem);
+      background: #fff;
+    }
+
+    > h2 {
+      padding-block: clamp(2.5rem, 5vw, 4rem) 0;
+      border-radius: 0.375rem 5.5rem 0 0;
+      color: var(--ink);
+    }
+
+    > .section-body {
+      padding-block: 1.5rem clamp(2.5rem, 5vw, 3.75rem);
+    }
+
+    &.untitled > .section-body {
+      padding-block-start: clamp(2.5rem, 5vw, 4rem);
+      border-radius: 0.375rem 5.5rem 0 0;
+    }
+
+    &:not(.untitled) {
+      gap: 0;
+    }
+
+    .branch:only-child,
+    .branch:only-child address {
+      justify-items: center;
+      text-align: center;
+    }
+
+    .branch:only-child address > p:first-child {
+      max-width: 34rem;
+      font-size: 1.625rem;
+      line-height: 1.35;
+    }
+
+    .branch:only-child .facts dt {
+      text-align: end;
+    }
+
+    .branch:only-child .facts dd {
+      text-align: start;
+    }
+
+    .branch .buttons {
+      justify-content: start;
+    }
+  }
+
+  /* On its own page the photo makes the low arch below the title. */
+  .page-head + .section-contact {
+    margin-block-start: calc(-1 * var(--rise));
+    background: none;
+
+    .backdrop {
+      mask:
+        var(--shape) 0 0 / 100% var(--rise) no-repeat,
+        linear-gradient(#000 0 0) 0 calc(var(--rise) - 1px) / 100% 100%
+          no-repeat;
+    }
+  }
+
+  .page-head:has(+ .section-contact)::after {
+    background: none;
+  }
+
+  .backdrop {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+  }
+
+  /* The clinic's own words */
+
+  .prose {
+    margin-inline: auto;
+    font-size: 1.3125rem;
+  }
+
+  .section-text > h2 {
+    line-height: 1.1;
+  }
+
+  .section-text + .section-text {
+    padding-block-start: 0;
+  }
+
+  .section-text .photo {
+    width: min(26rem, 100%);
+    margin-inline: auto;
+    aspect-ratio: 0.82;
+    mask: var(--arch);
+  }
+
+  .section-text .words {
+    width: min(42rem, 100%);
+    margin-inline: auto;
+
+    .prose {
+      margin-inline: 0;
+    }
+  }
+
+  @media (min-width: 60rem) {
+    .section-text:has(.photo) > h2 {
+      text-align: start;
+    }
+  }
+
+  .points {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 0.875rem;
+
+    li {
+      padding: 0.875rem 1.75rem 0.75rem;
+      border-radius: var(--leaf);
+      background: var(--hill);
+      font-weight: 600;
+    }
+  }
+
+  .question {
+    width: min(52rem, 100%);
+    margin-inline: auto;
+    border-block-end: 3px dotted var(--tree);
+
+    summary {
+      padding-block: 1.125rem 0.875rem;
+      font-size: 1.625rem;
+    }
+
+    .prose {
+      max-width: none;
+    }
+  }
+
+  .photos .photo {
+    border-radius: 0.375rem 2.5rem;
+  }
+
+  .foot {
+    background: var(--ground);
+  }
+
+  .section-contact + .foot {
+    position: relative;
+  }
+
+  .foot-inner {
+    justify-content: center;
+  }
+}

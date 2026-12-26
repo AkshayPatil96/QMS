@@ -84,7 +84,7 @@ The demo seed publishes a website for both sample clinics. Browsers send every `
 | Address                                                       | Clinic                   | Size         | Design  | Languages               |
 | ------------------------------------------------------------- | ------------------------ | ------------ | ------- | ----------------------- |
 | [city-care.localhost:3000](http://city-care.localhost:3000)   | City Care Clinic         | Full website | Sunrise | English, Marathi, Hindi |
-| [smile-care.localhost:3000](http://smile-care.localhost:3000) | Smile Care Dental Clinic | Home page    | Sunrise | English, Marathi        |
+| [smile-care.localhost:3000](http://smile-care.localhost:3000) | Smile Care Dental Clinic | Home page    | Pulse   | English, Marathi        |
 
 Change a fee, a doctor or opening hours in the dashboard and reload the site to see it. "Join the queue" appears once a queue allows public booking. To change the text, photos or design, sign in as the clinic's owner, open **Website** and publish.
 
