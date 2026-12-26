@@ -640,9 +640,10 @@ export type RateCard = {
 };
 
 export type SiteLanguage = 'en' | 'mr' | 'hi';
-export type SiteDesign = 'sunrise' | 'signboard' | 'letterhead';
-/** Brand is the clinic's own colour. */
-export type SitePalette = 'teal' | 'blue' | 'plum' | 'marigold' | 'brand';
+export type SiteDesign = 'sunrise' | 'pulse' | 'arch';
+/** Each design has four of these. Brand is the clinic's own colour. */
+export type SitePalette =
+  'teal' | 'blue' | 'plum' | 'marigold' | 'indigo' | 'green' | 'brand';
 export type SitePictures =
   'general' | 'dental' | 'physiotherapy' | 'ayurveda' | 'laboratory';
 /** Plain text. A missing language falls back to English. */

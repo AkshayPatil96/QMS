@@ -1,0 +1,910 @@
+/* Pulse: very large type on square blocks of colour, and one heartbeat line
+   that runs through the page. Nothing here is rounded. */
+
+[data-design='pulse'] {
+  --width: 80rem;
+  --body: var(--font-biryani);
+  --bold: 900;
+  --tight: 1.08;
+  --edge: max(clamp(1.25rem, 3vw, 2.5rem), (100cqw - var(--width)) / 2);
+  --gap: clamp(4rem, 8.5vw, 7.5rem);
+  /* Drawings stand on their own block, so their disc is only a glow. */
+  --shade: color-mix(in srgb, #fff 55%, transparent);
+
+  /* Joined letters must not be moved closer, and tall marks need more room. */
+  &:lang(en) :is(h1, h2, h3, .board-hours, .fee) {
+    letter-spacing: -0.035em;
+  }
+
+  &:is(:lang(mr), :lang(hi)) {
+    --tight: 1.35;
+  }
+
+  /* Biryani has no joined letters for Marathi: it breaks words like श्री. */
+  &:lang(mr) {
+    --body: var(--font-mukta);
+  }
+
+  body {
+    font-size: 1.0625rem;
+    line-height: 1.7;
+  }
+
+  .head,
+  .intro,
+  .page-head {
+    background: var(--sky);
+  }
+
+  .head-inner {
+    padding-block: 1.25rem 0.5rem;
+  }
+
+  .name {
+    font-size: 1.3125rem;
+  }
+
+  .head nav a {
+    font-weight: 700;
+  }
+
+  /* The phone's own Devanagari letters sit lower than Biryani does. */
+  &:lang(en) .languages a:not([lang='en']) {
+    padding-block-end: 0.25rem;
+  }
+
+  .menu-small summary {
+    padding: 0.625rem 1.25rem 0.25rem;
+    font-weight: 700;
+  }
+
+  .button {
+    padding: 1.1875rem 2rem 0.875rem;
+    box-shadow: inset 0 0 0 2px var(--ink);
+    background: transparent;
+    color: var(--ink);
+    font-size: 1.125rem;
+    font-weight: 700;
+  }
+
+  :is(.button.main, .section-contact .button) {
+    background: var(--ink);
+    color: #fff;
+    font-weight: 900;
+  }
+
+  .trace {
+    display: block;
+    width: 100%;
+  }
+
+  /* Home: the title, the line below it, then two blocks side by side */
+
+  .intro-inner {
+    display: grid;
+  }
+
+  .intro-copy {
+    display: contents;
+  }
+
+  .intro h1,
+  .intro h2 {
+    padding: clamp(1.75rem, 4.5vw, 3.75rem) var(--edge) 0;
+    font-size: clamp(2.875rem, 9.2vw, 8.25rem);
+    line-height: var(--tight);
+
+    &[data-long] {
+      font-size: clamp(2.375rem, 6.4vw, 5.75rem);
+    }
+  }
+
+  &:is(:lang(mr), :lang(hi)) .intro h1 {
+    font-size: clamp(2.5rem, 7vw, 6.25rem);
+
+    &[data-long] {
+      font-size: clamp(2.125rem, 5.2vw, 4.5rem);
+    }
+  }
+
+  .intro .trace {
+    height: clamp(9rem, 21vw, 19rem);
+  }
+
+  .intro h2 {
+    padding-block-end: 2rem;
+    font-size: clamp(2.25rem, 5vw, 4.375rem);
+  }
+
+  .intro-words {
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    gap: 2.5rem;
+    padding: clamp(2.25rem, 4vw, 3.5rem) var(--edge);
+    background: var(--ground);
+
+    &:empty {
+      display: none;
+    }
+  }
+
+  .lead {
+    font-size: clamp(1.25rem, 1.8vw, 1.5rem);
+    line-height: 1.55;
+  }
+
+  .picture .photo {
+    height: 100%;
+    max-height: 32rem;
+    aspect-ratio: 4 / 3;
+  }
+
+  @media (min-width: 56rem) {
+    .intro-inner {
+      grid-template-columns: minmax(0, 1fr) minmax(0, 1.5fr);
+    }
+
+    :is(.intro h1, .intro h2, .intro .trace, .intro-words:empty + .picture) {
+      grid-column: 1 / -1;
+    }
+
+    .intro-words {
+      min-height: 27rem;
+      padding-inline-end: 2rem;
+
+      &:last-child:not(:has(+ *)) {
+        grid-column: 1;
+      }
+    }
+
+    .intro-inner:not(:has(.picture)) .intro-words {
+      grid-column: 1 / -1;
+      min-height: 0;
+    }
+
+    .picture {
+      position: relative;
+    }
+
+    .picture .photo {
+      position: absolute;
+      inset: 0;
+      max-height: none;
+      aspect-ratio: auto;
+    }
+  }
+
+  /* A day from midnight to midnight. The open hours are filled in. */
+
+  .day {
+    position: relative;
+    display: block;
+    height: 0.75rem;
+    margin-block: 0.25rem;
+    background:
+      linear-gradient(var(--paper) 0 0) 25% 0 / 2px 100% no-repeat,
+      linear-gradient(var(--paper) 0 0) 50% 0 / 2px 100% no-repeat,
+      linear-gradient(var(--paper) 0 0) 75% 0 / 2px 100% no-repeat,
+      var(--hill);
+
+    > span {
+      position: absolute;
+      inset-block: 0;
+      background: var(--sun);
+    }
+  }
+
+  .day-scale {
+    position: relative;
+    height: 1.75rem;
+    color: var(--quiet);
+    font-size: 0.9375rem;
+
+    > span {
+      position: absolute;
+      transform: translateX(-50%);
+    }
+  }
+
+  /* Today */
+
+  .board {
+    gap: 2rem;
+  }
+
+  .board h2 {
+    font-size: clamp(1.5rem, 2.6vw, 2.25rem);
+  }
+
+  .board-branch {
+    gap: 1.25rem;
+  }
+
+  .board-branch + .board-branch {
+    padding-block-start: 1.5rem;
+  }
+
+  .board h3 {
+    font-size: 1.375rem;
+  }
+
+  .board-hours {
+    font-size: clamp(2.125rem, 6vw, 5rem);
+    font-weight: 900;
+    line-height: 1.2;
+
+    .day {
+      height: clamp(3.5rem, 7vw, 6rem);
+      margin-block: 0.75rem 0;
+    }
+  }
+
+  .board-branch:not(:only-of-type) .board-hours {
+    font-size: clamp(1.75rem, 3.4vw, 2.75rem);
+
+    .day {
+      height: 2.5rem;
+    }
+  }
+
+  /* On a phone the bars of the doctors keep the full width. */
+  .board .facts {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0;
+  }
+
+  .board dt {
+    font-size: 1.1875rem;
+    font-weight: 700;
+  }
+
+  .board dd {
+    margin-block-end: 1rem;
+    text-align: start;
+  }
+
+  .slots {
+    font-weight: 700;
+  }
+
+  .board dd .slots {
+    flex-direction: row;
+  }
+
+  .board-hours .slots {
+    font-weight: 900;
+  }
+
+  @media (min-width: 48rem) {
+    .board-hours .slots {
+      flex-flow: row wrap;
+      column-gap: 2.5rem;
+    }
+  }
+
+  /* Inner pages open with the same large type, and the line ends the title. */
+
+  .page-head {
+    gap: 1rem;
+    padding: clamp(1.75rem, 4.5vw, 3.75rem) var(--edge) 0;
+  }
+
+  .page-head h1 {
+    font-size: clamp(2.625rem, 7.4vw, 6.625rem);
+  }
+
+  .page-head > .trace {
+    grid-column: 1 / -1;
+    width: 100cqw;
+    height: clamp(5rem, 11vw, 9.5rem);
+    margin-inline: calc(-1 * var(--edge));
+    background: linear-gradient(var(--sky) 57%, var(--paper) 57%);
+
+    path {
+      stroke-width: 6px;
+    }
+  }
+
+  .page-head > :is(.drawing, .face) {
+    justify-self: stretch;
+    width: 100%;
+    height: 15rem;
+    padding-block: 1rem;
+    background: var(--roof-soft);
+  }
+
+  .page-head > .face {
+    height: auto;
+    max-width: 24rem;
+    aspect-ratio: 1;
+    padding: 0;
+  }
+
+  @media (min-width: 60rem) {
+    .page-head:has(.drawing, .face) {
+      grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr);
+      column-gap: 3rem;
+    }
+
+    .page-head > :is(.drawing, .face) {
+      grid-area: 1 / 2 / span 5;
+      height: 26rem;
+      max-width: none;
+      aspect-ratio: auto;
+    }
+  }
+
+  /* Sections */
+
+  .section {
+    gap: clamp(2rem, 4vw, 3.5rem);
+  }
+
+  .section:not(.section-text) > h2 {
+    font-size: clamp(2.25rem, 5.2vw, 4.625rem);
+  }
+
+  .section-body :is(h2, h3) {
+    font-size: 1.5rem;
+    line-height: 1.25;
+  }
+
+  :is(.section-steps, .section-contact) {
+    background: var(--sky);
+  }
+
+  .section-reasons {
+    background: var(--ground);
+  }
+
+  .page-head + :is(.section-steps, .section-contact, .section-reasons) {
+    background: none;
+  }
+
+  .page-head + .section {
+    padding-block-start: 1rem;
+  }
+
+  .page-end {
+    padding-block-start: 0;
+  }
+
+  /* Doctors: each one takes the full width, a picture beside the name */
+
+  .section-doctors {
+    padding-inline: 0;
+    padding-block-end: 0;
+
+    > h2 {
+      padding-inline: var(--edge);
+    }
+  }
+
+  .doctors > li {
+    --block: var(--sun-soft);
+    --back: var(--roof-soft);
+
+    background: var(--block);
+  }
+
+  .doctors > li:nth-child(even) {
+    --block: var(--ground);
+    --back: var(--sun-soft);
+  }
+
+  .doctors :is(.drawing, .face) {
+    height: 16rem;
+    padding-block: 1.25rem;
+    background: var(--back);
+  }
+
+  .doctors .face {
+    width: 100%;
+    height: 22rem;
+    padding: 0;
+    object-position: 50% 20%;
+  }
+
+  .doctor {
+    align-content: center;
+    padding: clamp(2.25rem, 5vw, 5rem) var(--edge);
+  }
+
+  .doctors :is(h2, h3) {
+    font-size: clamp(2.25rem, 4.8vw, 4.25rem);
+    line-height: 1.12;
+
+    & + .speciality {
+      margin-block-start: -0.75rem;
+    }
+  }
+
+  .speciality {
+    font-size: 1.3125rem;
+    font-weight: 700;
+  }
+
+  .facts dd {
+    font-weight: 700;
+  }
+
+  @media (min-width: 60rem) {
+    .doctors > li {
+      flex-direction: row;
+    }
+
+    .doctors > li:nth-child(even) {
+      flex-direction: row-reverse;
+    }
+
+    .doctors :is(.drawing, .face) {
+      width: 50%;
+      height: auto;
+      min-height: 28rem;
+      max-height: 40rem;
+      padding-block: 3.5rem;
+    }
+
+    .doctors .face {
+      padding: 0;
+    }
+
+    .doctors > li:nth-child(odd) .doctor {
+      padding-inline-start: clamp(2.5rem, 4vw, 4rem);
+    }
+
+    .doctors > li:nth-child(even) .doctor {
+      padding-inline-end: clamp(2.5rem, 4vw, 4rem);
+    }
+  }
+
+  /* A big team gets a wall of smaller blocks, with no gap in its last row. */
+  .doctors:has(> :nth-child(5)) {
+    display: flex;
+    flex-wrap: wrap;
+
+    > li {
+      flex: 1 1 max(min(100%, 20rem), 24%);
+      flex-direction: column;
+    }
+
+    /* Rows of three leave nobody alone in the last row. */
+    &:has(> :last-child:is(:nth-child(5), :nth-child(6), :nth-child(9))) > li {
+      flex-basis: max(min(100%, 20rem), 32%);
+    }
+
+    :is(.drawing, .face) {
+      width: 100%;
+      height: 12rem;
+      min-height: 0;
+      padding-block: 1rem;
+    }
+
+    .face {
+      padding: 0;
+    }
+
+    > li .doctor {
+      align-content: start;
+      padding: 1.75rem clamp(1.25rem, 2vw, 2rem) 2.25rem;
+    }
+
+    :is(h2, h3) {
+      font-size: 1.75rem;
+    }
+  }
+
+  /* Services: a block for each, with the fee as large as the title */
+
+  .services {
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 28rem), 1fr));
+    gap: clamp(0.75rem, 1.8vw, 1.5rem);
+
+    > li {
+      display: flex;
+      flex-direction: column;
+      min-height: clamp(20rem, 34vw, 29rem);
+      padding: clamp(1.75rem, 3vw, 2.5rem);
+      background: var(--roof-soft);
+    }
+
+    /* The picture gives way to a long word in the name. */
+    > li:has(.drawing) {
+      display: grid;
+      grid-template:
+        'name picture' auto
+        'more picture' 1fr
+        'fee fee' auto / minmax(min-content, 1fr) minmax(0, 46%);
+    }
+
+    > li:nth-child(3n + 2) {
+      background: var(--ground);
+    }
+
+    > li:nth-child(3n) {
+      background: var(--sun-soft);
+    }
+
+    > li:only-child {
+      min-height: 0;
+    }
+
+    .service-name {
+      display: contents;
+
+      :is(h2, h3) {
+        grid-area: name;
+        flex: none;
+        font-size: clamp(1.75rem, 3.2vw, 2.75rem);
+        line-height: 1.2;
+      }
+    }
+
+    > li > p,
+    .offer {
+      grid-column: 1;
+      align-self: start;
+    }
+
+    .fee,
+    .ask {
+      grid-area: fee;
+      order: 1;
+      align-self: end;
+      width: 100%;
+      margin-block-start: auto;
+      contain: inline-size;
+    }
+
+    .fee {
+      margin-block-end: -0.12em;
+      font-size: clamp(3.5rem, 7.4vw, 6.5rem);
+      font-weight: 900;
+      line-height: 1.1;
+    }
+
+    .ask {
+      font-size: 1.5rem;
+      font-weight: 900;
+    }
+
+    .drawing {
+      grid-area: picture;
+      align-self: start;
+      width: calc(100% + 1.25rem);
+      margin-block-start: -0.75rem;
+    }
+
+    /* The line crosses its whole block, on the paper of an ECG. */
+    > li:has(.trace) {
+      display: grid;
+      grid-template:
+        'name' auto
+        'more' auto
+        'picture' 1fr
+        'fee' auto / minmax(0, 1fr);
+      background:
+        linear-gradient(var(--hill) 0 0) 0 0 / 100% 2px,
+        repeating-linear-gradient(
+          90deg,
+          var(--hill) 0 1px,
+          transparent 1px 2rem
+        ),
+        repeating-linear-gradient(var(--hill) 0 1px, transparent 1px 2rem),
+        var(--ground);
+    }
+
+    .trace {
+      grid-area: picture;
+      align-self: center;
+      width: calc(100% + 2 * clamp(1.75rem, 3vw, 2.5rem));
+      height: 9rem;
+      margin-inline: calc(-1 * clamp(1.75rem, 3vw, 2.5rem));
+
+      path {
+        stroke: var(--door);
+      }
+    }
+  }
+
+  .services:has(> :nth-child(5)) {
+    grid-template-columns: repeat(auto-fill, minmax(min(100%, 19rem), 1fr));
+
+    > li {
+      min-height: 0;
+      padding: 1.5rem 1.75rem 1.25rem;
+    }
+
+    > li:has(.fee) {
+      min-height: 13rem;
+    }
+
+    :is(h2, h3) {
+      font-size: 1.375rem;
+    }
+
+    .fee {
+      font-size: clamp(2.25rem, 3.4vw, 3rem);
+    }
+
+    .ask {
+      font-size: 1.1875rem;
+    }
+  }
+
+  .offer dt {
+    color: inherit;
+  }
+
+  /* The first visit: a heartbeat for each step */
+
+  .steps {
+    gap: 2.5rem 0;
+
+    > li {
+      padding-inline-end: 2rem;
+    }
+
+    > li::before {
+      font-size: clamp(3.5rem, 6vw, 5.5rem);
+      line-height: 1.1;
+    }
+
+    > li::after {
+      --beat: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 120 60'%3E%3Cpath d='M0 38h18l8 10L42 5l18 52 13-19h47' fill='none' stroke='%23000' stroke-width='5' stroke-linejoin='round'/%3E%3C/svg%3E");
+
+      content: '';
+      order: -1;
+      height: 3.75rem;
+      margin-inline-end: -2rem;
+      background: var(--sun);
+      mask:
+        var(--beat) 0 0 / 7.5rem 3.75rem no-repeat,
+        linear-gradient(#000 0 0) 7.4rem 2.21875rem / 100% 5px no-repeat;
+    }
+
+    > li:last-child {
+      padding-inline-end: 0;
+
+      &::after {
+        margin-inline-end: 0;
+      }
+    }
+  }
+
+  /* What brings you in: a plain list, read from left to right */
+
+  .reasons > li {
+    display: grid;
+    gap: 0.25rem 3rem;
+    padding-block: 1.625rem 1.125rem;
+    border-block-start: 4px solid var(--text);
+
+    :is(h2, h3) {
+      font-size: clamp(1.5rem, 2.6vw, 2.125rem);
+    }
+  }
+
+  .reason-service {
+    margin-block-start: 0.5rem;
+
+    .fee {
+      font-size: 1.75rem;
+      font-weight: 900;
+      line-height: 1.2;
+    }
+  }
+
+  @media (min-width: 60rem) {
+    .reasons > li {
+      grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) minmax(0, 1fr);
+      align-items: baseline;
+    }
+
+    .reasons .reason-service {
+      grid-column: 3;
+      margin: 0;
+    }
+  }
+
+  .emergency {
+    padding: 1.75rem 2rem 1.375rem;
+    background: var(--roof-soft);
+    font-weight: 700;
+  }
+
+  .section-reasons .emergency {
+    background: var(--paper);
+  }
+
+  /* Timings and contact */
+
+  .section-timings {
+    .branches {
+      grid-template-columns: repeat(auto-fit, minmax(min(100%, 34rem), 1fr));
+      gap: 3rem;
+    }
+
+    .facts {
+      grid-template-columns: minmax(6rem, max-content) minmax(0, 1fr);
+      gap: 1.25rem clamp(1rem, 3vw, 3rem);
+    }
+
+    .day {
+      height: 1.75rem;
+    }
+
+    dt {
+      font-weight: 700;
+    }
+
+    /* The scale stands under the bars, not under the days. */
+    .day-scale {
+      margin-inline-start: calc(6rem + clamp(1rem, 3vw, 3rem));
+      font-size: clamp(0.8125rem, 3.4vw, 0.9375rem);
+    }
+  }
+
+  address > p:first-child {
+    max-width: 24em;
+    font-size: 1.1875rem;
+  }
+
+  .section-contact .branch:only-child {
+    gap: 1.5rem;
+
+    address > p:first-child {
+      max-width: 20em;
+      font-size: clamp(2rem, 4.6vw, 4rem);
+      font-weight: 900;
+      line-height: 1.2;
+    }
+  }
+
+  &:lang(en) .section-contact .branch:only-child address > p:first-child {
+    letter-spacing: -0.035em;
+  }
+
+  .section-contact .branch:not(:only-child) {
+    padding: 2rem 2rem 1.75rem;
+    background: var(--paper);
+  }
+
+  .page-head + .section-contact .branch:not(:only-child) {
+    background: var(--ground);
+  }
+
+  /* The clinic's own words */
+
+  .prose {
+    font-size: 1.1875rem;
+  }
+
+  .section-text > h2 {
+    font-size: clamp(1.75rem, 3vw, 2.625rem);
+    line-height: 1.2;
+  }
+
+  .section-text + .section-text {
+    padding-block-start: 0;
+  }
+
+  @media (min-width: 60rem) {
+    .section-text:not(:has(.photo), .untitled) {
+      grid-template-columns: minmax(0, 1fr) minmax(0, 1.6fr);
+    }
+
+    /* The photo fills its half of the page to the edge. */
+    .section-text:has(.photo) {
+      grid-template-rows: 1fr 1fr;
+      gap: 1.25rem 0;
+      min-height: 34rem;
+      padding: 0;
+      background: var(--ground);
+
+      > h2 {
+        padding: 4rem 3rem 0 var(--edge);
+      }
+
+      .words {
+        padding: 0 3rem 4rem var(--edge);
+      }
+
+      .photo {
+        height: 100%;
+        min-height: 34rem;
+        aspect-ratio: auto;
+      }
+    }
+
+    .section-text + .section-text:has(.photo) {
+      margin-block-start: var(--gap);
+    }
+
+    .untitled.section-text:has(.photo) .words {
+      padding-block-start: 4rem;
+    }
+  }
+
+  .points {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 15rem), 1fr));
+    gap: clamp(0.5rem, 1vw, 1rem);
+
+    li {
+      padding: 2.25rem 1.5rem 1.25rem;
+      background: var(--ground);
+      font-size: 1.25rem;
+      font-weight: 700;
+      line-height: 1.3;
+    }
+
+    li:nth-child(3n + 2) {
+      background: var(--sun-soft);
+    }
+
+    li:nth-child(3n) {
+      background: var(--roof-soft);
+    }
+  }
+
+  .question {
+    max-width: none;
+    border-block-start: 4px solid var(--text);
+
+    summary {
+      display: flex;
+      justify-content: space-between;
+      gap: 1.5rem;
+      padding-block: 1.375rem 0.875rem;
+      line-height: 1.35;
+
+      &::-webkit-details-marker {
+        display: none;
+      }
+
+      &::after {
+        content: '+';
+        flex: none;
+        color: var(--ink);
+        font-size: 2rem;
+        line-height: 1;
+      }
+    }
+
+    &[open] summary::after {
+      content: '–';
+    }
+
+    .prose {
+      padding-block-end: 1.75rem;
+    }
+  }
+
+  .photos {
+    gap: 0.5rem;
+  }
+
+  .foot {
+    background: var(--ground);
+  }
+
+  .section-contact + .foot,
+  .section-steps + .foot {
+    background: var(--ground);
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  [data-design='pulse'] .intro .trace path {
+    stroke-dasharray: 1;
+    animation: trace 2.4s linear;
+  }
+
+  @keyframes trace {
+    from {
+      stroke-dashoffset: 1;
+    }
+  }
+}

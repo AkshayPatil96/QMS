@@ -3,6 +3,7 @@ import type {
   PublicSite,
   PublicSiteDoctor,
   PublicSiteService,
+  SiteDesign,
   SiteLanguage,
   SiteLibraryPhoto,
   SitePhoto,
@@ -19,10 +20,16 @@ import {
   siteWords,
   textIn,
 } from '@/lib/clinic-text';
-import { hoursSummary, slotsLabel } from '@/lib/presentation';
+import {
+  clockLabel,
+  hoursSummary,
+  mondayFirst,
+  slotsLabel,
+  weekdayShort,
+} from '@/lib/presentation';
 import { siteHref, sitePages } from '@/lib/site';
-import { Drawing, SunriseScene } from './drawings';
-import { library } from './library';
+import { Drawing, Mandala, PulseLine, SunriseScene } from './drawings';
+import { library, usualPhotos } from './library';
 
 /** What every part of a site needs: the data, the language and the booking page. */
 export type SiteProps<S extends PublicSite = LiveSite> = {
@@ -33,6 +40,7 @@ export type SiteProps<S extends PublicSite = LiveSite> = {
 
 type Branch = PublicSite['branches'][number];
 type Facts = [name: string, value: ReactNode][];
+type DaySlots = WeeklyHours[number];
 
 const telephone = (phone: string) => `tel:${phone.replace(/[^+\d]/g, '')}`;
 
@@ -73,14 +81,94 @@ const Slots = ({ hours }: { hours: string }) => (
   </span>
 );
 
+/** Where a time falls in the day, as a share of its 24 hours. */
+function partOfDay(time: string) {
+  const [hours = 0, minutes = 0] = time.split(':').map(Number);
+  return ((hours + minutes / 60) / 24) * 100;
+}
+
+/** The day from midnight to midnight, with the open hours filled in. */
+const DayBar = ({ slots }: { slots: DaySlots }) => (
+  <span className="day" aria-hidden="true">
+    {slots.map(({ open, close }) => (
+      <span
+        key={open}
+        style={{
+          insetInlineStart: `${partOfDay(open)}%`,
+          width: `${partOfDay(close) - partOfDay(open)}%`,
+        }}
+      />
+    ))}
+  </span>
+);
+
+const DayScale = () => (
+  <p className="day-scale" aria-hidden="true">
+    {['06:00', '12:00', '18:00'].map((time) => (
+      <span key={time} style={{ insetInlineStart: `${partOfDay(time)}%` }}>
+        {clockLabel(time).replace(':00', '')}
+      </span>
+    ))}
+  </p>
+);
+
+/** A week's timings. Pulse draws each day as a bar and Arch as an arch. */
+function WeekTimings({
+  weeklyHours,
+  site,
+  lang,
+  onlyOpen,
+}: Omit<SiteProps, 'booking'> & {
+  weeklyHours: WeeklyHours;
+  /** Leaves out the days off. */
+  onlyOpen?: boolean;
+}) {
+  const { design } = site.content;
+  if (design === 'arch')
+    return (
+      <dl className="week">
+        {mondayFirst.map((day) => {
+          const slots = weeklyHours[day] ?? [];
+          return (
+            <div key={day} className={slots.length ? undefined : 'shut'}>
+              <dt>{weekdayShort[lang][day]}</dt>
+              <dd>
+                {slots.map(({ open, close }) => (
+                  <span key={open} className="slot">
+                    <span>{clockLabel(open)}–</span>{' '}
+                    <span>{clockLabel(close)}</span>
+                  </span>
+                ))}
+                {!slots.length && slotsLabel([], lang)}
+              </dd>
+            </div>
+          );
+        })}
+      </dl>
+    );
+  return (
+    <>
+      <FactList facts={hoursFacts(weeklyHours, lang, onlyOpen, design)} />
+      {design === 'pulse' && <DayScale />}
+    </>
+  );
+}
+
 const hoursFacts = (
   weeklyHours: WeeklyHours,
   lang: SiteLanguage,
   onlyOpen?: boolean,
+  design?: SiteDesign,
 ): Facts =>
   hoursSummary(weeklyHours, lang)
-    .filter(({ hours }) => !onlyOpen || hours !== slotsLabel([], lang))
-    .map(({ days, hours }) => [days, <Slots key={days} hours={hours} />]);
+    .filter(({ slots }) => !onlyOpen || slots.length)
+    .map(({ days, hours, slots }) => [
+      days,
+      <Fragment key={days}>
+        <Slots hours={hours} />
+        {design === 'pulse' && <DayBar slots={slots} />}
+      </Fragment>,
+    ]);
 
 /** Where a photo is and what it shows. Null when an uploaded file is gone. */
 function photoOf(
@@ -99,22 +187,17 @@ function photoOf(
 /** Photos come from the storage domain, which next/image does not list. */
 function Photo({
   photo,
-  site,
-  lang,
   lazy,
 }: {
-  photo: SitePhoto | SiteLibraryPhoto;
-  site: LiveSite;
-  lang: SiteLanguage;
+  photo: ReturnType<typeof photoOf>;
   lazy?: boolean;
 }) {
-  const shown = photoOf(photo, site, lang);
-  return shown ? (
+  return photo ? (
     // eslint-disable-next-line @next/next/no-img-element
     <img
       className="photo"
-      src={shown.url}
-      alt={shown.alt}
+      src={photo.url}
+      alt={photo.alt}
       loading={lazy ? 'lazy' : undefined}
     />
   ) : null;
@@ -157,6 +240,7 @@ export function SiteButtons({
 function TodayBoard({ site, lang }: SiteProps) {
   const say = sayIn(lang);
   const { timezone } = site.organization;
+  const bars = site.content.design === 'pulse';
   const now = new Date();
   const weekday = (locale: string, length: 'long' | 'short') =>
     new Intl.DateTimeFormat(locale, {
@@ -186,14 +270,19 @@ function TodayBoard({ site, lang }: SiteProps) {
           {branch.weeklyHours && (
             <p className="board-hours">
               <Slots hours={slotsLabel(branch.weeklyHours[day] ?? [], lang)} />
+              {bars && <DayBar slots={branch.weeklyHours[day] ?? []} />}
             </p>
           )}
           <FactList
             facts={doctors.map(({ doctor, slots }) => [
               say(doctor, 'displayName'),
-              <Slots key={doctor.id} hours={slotsLabel(slots, lang)} />,
+              <Fragment key={doctor.id}>
+                <Slots hours={slotsLabel(slots, lang)} />
+                {bars && <DayBar slots={slots} />}
+              </Fragment>,
             ])}
           />
+          {bars && <DayScale />}
         </div>
       ))}
     </aside>
@@ -204,20 +293,35 @@ export function DoctorHours({
   doctor,
   site,
   lang,
-}: SiteProps & { doctor: PublicSiteDoctor }) {
+  large,
+}: SiteProps & {
+  doctor: PublicSiteDoctor;
+  /** The timings of the doctor's own page, not a line on a card. */
+  large?: boolean;
+}) {
   const say = sayIn(lang);
   const rows = site.branches.flatMap((branch) => {
     const at = doctor.hours.find((hours) => hours.branch === branch.slug);
-    // The days listed are when the doctor sits, so days off are left out.
-    const facts = at ? hoursFacts(at.weeklyHours, lang, true) : [];
-    return facts.length ? [{ branch, facts }] : [];
+    return at?.weeklyHours.some((slots) => slots.length)
+      ? [{ branch, weeklyHours: at.weeklyHours }]
+      : [];
   });
-  return rows.map(({ branch, facts }) => (
+  // The days listed are when the doctor sits, so days off are left out.
+  return rows.map(({ branch, weeklyHours }) => (
     <div key={branch.slug} className="hours">
       {site.branches.length > 1 && (
         <p className="hours-branch">{say(branch, 'name')}</p>
       )}
-      <FactList facts={facts} />
+      {large ? (
+        <WeekTimings
+          weeklyHours={weeklyHours}
+          site={site}
+          lang={lang}
+          onlyOpen
+        />
+      ) : (
+        <FactList facts={hoursFacts(weeklyHours, lang, true)} />
+      )}
     </div>
   ));
 }
@@ -250,7 +354,7 @@ export function DoctorFacts({
   );
 }
 
-/** The doctor's photo, or a drawing in designs that have them. */
+/** The doctor's photo, or a drawing. */
 export function DoctorPhoto({
   doctor,
   site,
@@ -270,7 +374,6 @@ export function DoctorPhoto({
         height={96}
       />
     );
-  if (site.content.design !== 'sunrise') return null;
   return (
     <Drawing
       pictures={site.content.pictures}
@@ -304,10 +407,19 @@ export function Services({
       ),
     }))
     .filter(({ offers }) => offers.length);
+  const { design, pictures } = site.content;
+  // A short list has room for pictures in Pulse.
+  const drawn = design === 'pulse' && services.length < 5;
   return (
     <ul className="services">
-      {services.map((service) => (
+      {services.map((service, index) => (
         <li key={service.id}>
+          {drawn &&
+            (/\becg\b/i.test(service.name) ? (
+              <PulseLine />
+            ) : (
+              <Drawing pictures={pictures} index={index} />
+            ))}
           <div className="service-name">
             <Item>{say(service, 'name')}</Item>
             {!several && service.offers[0] && (
@@ -486,10 +598,15 @@ export function Section({
     const Title = title ? 'h1' : 'h2';
     const text = textIn(section.text, lang);
     const name = say(site.organization, 'name');
-    const { design, pictures } = site.content;
-    // Sunrise opens with a scene, and today's hours stand on its hill.
+    const { design, pictures = 'general' } = site.content;
+    const own = section.photo && photoOf(section.photo, site, lang);
+    // Sunrise opens with a scene, and the other designs always with a photo.
     const scene = design === 'sunrise' && title;
-    const photo = section.photo && photoOf(section.photo, site, lang);
+    const photo =
+      own ??
+      (title && !scene
+        ? photoOf(usualPhotos[pictures].intro, site, lang)
+        : null);
     return (
       <>
         <section className="intro">
@@ -505,16 +622,20 @@ export function Section({
               >
                 {written || name}
               </Title>
-              {text && <p className="lead">{text}</p>}
-              <SiteButtons {...props} show={section.buttons} />
+              {title && design === 'pulse' && <PulseLine />}
+              <div className="intro-words">
+                {text && <p className="lead">{text}</p>}
+                <SiteButtons {...props} show={section.buttons} />
+              </div>
             </div>
-            {title && !scene && <TodayBoard {...props} />}
-            {section.photo && !scene && (
-              <Photo photo={section.photo} site={site} lang={lang} />
+            {photo && !scene && (
+              <div className="picture">
+                <Photo photo={photo} />
+              </div>
             )}
           </div>
         </section>
-        {scene && <TodayBoard {...props} />}
+        {title && <TodayBoard {...props} />}
       </>
     );
   }
@@ -534,17 +655,28 @@ export function Section({
   const heading = written || (first ? '' : usual);
   const Item = heading ? 'h3' : 'h2';
   const doctorsPage = sitePages(site).some(({ id }) => id === 'doctors');
+  const { design, pictures = 'general' } = site.content;
 
   return (
     <section
       className={`section section-${section.type}${heading ? '' : ' untitled'}`}
     >
+      {design === 'arch' && section.type === 'services' && <Mandala />}
+      {design === 'arch' && section.type === 'contact' && (
+        // eslint-disable-next-line @next/next/no-img-element
+        <img
+          className="backdrop"
+          src={library[usualPhotos[pictures].contact.library].image.src}
+          alt=""
+          loading="lazy"
+        />
+      )}
       {heading && <h2>{heading}</h2>}
       <div className="section-body">
         {section.type === 'text' && (
           <>
             {section.photo && (
-              <Photo photo={section.photo} site={site} lang={lang} lazy />
+              <Photo photo={photoOf(section.photo, site, lang)} lazy />
             )}
             <div className="words">
               <Paragraphs text={textIn(section.text, lang)} />
@@ -593,7 +725,11 @@ export function Section({
                     {site.branches.length > 1 && (
                       <Item>{say(branch, 'name')}</Item>
                     )}
-                    <FactList facts={hoursFacts(branch.weeklyHours, lang)} />
+                    <WeekTimings
+                      weeklyHours={branch.weeklyHours}
+                      site={site}
+                      lang={lang}
+                    />
                   </div>
                 ),
             )}
@@ -608,7 +744,7 @@ export function Section({
               (photo) =>
                 site.photos[photo.id] && (
                   <li key={photo.id}>
-                    <Photo photo={photo} site={site} lang={lang} lazy />
+                    <Photo photo={photoOf(photo, site, lang)} lazy />
                   </li>
                 ),
             )}

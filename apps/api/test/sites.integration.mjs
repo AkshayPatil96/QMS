@@ -174,7 +174,7 @@ test('a clinic site shows published text with current facts', async (t) => {
   const room = await file(organizationId, 'SITE_PHOTO', 'room');
   const stolen = await file(other.id, 'SITE_PHOTO', 'stolen');
   const content = starterSite({
-    design: 'signboard',
+    design: 'pulse',
     languages: ['en', 'mr'],
     name: { en: 'Site Clinic' },
     city: { en: 'Pune' },

@@ -8,7 +8,7 @@ import {
   textIn,
 } from '@/lib/clinic-text';
 import { siteHref, sitePages, type SiteView } from '@/lib/site';
-import { SunriseHorizon } from './drawings';
+import { PulseLine, SunriseHorizon } from './drawings';
 import {
   Contacts,
   DoctorFacts,
@@ -31,11 +31,12 @@ function PageHead({
   children: ReactNode;
 }) {
   // Paused sites and missing pages have no content to say which design it is.
-  const sunrise = site.state !== 'LIVE' || site.content.design === 'sunrise';
+  const design = site.state === 'LIVE' ? site.content.design : 'sunrise';
   return (
     <div className="page-head">
-      {sunrise && <SunriseHorizon />}
+      {design === 'sunrise' && <SunriseHorizon />}
       {children}
+      {design === 'pulse' && <PulseLine flat />}
     </div>
   );
 }
@@ -153,7 +154,7 @@ function DoctorPage({
         <section className="section section-timings">
           <h2>{siteWords[lang].timings}</h2>
           <div className="section-body">
-            <DoctorHours {...props} doctor={doctor} />
+            <DoctorHours {...props} doctor={doctor} large />
           </div>
         </section>
       )}

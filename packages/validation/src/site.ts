@@ -1,13 +1,16 @@
 import { z } from 'zod';
 
 export const siteLanguages = ['en', 'mr', 'hi'] as const;
-export const siteDesigns = ['sunrise', 'signboard', 'letterhead'] as const;
-/** Colours a design can have. Brand is the clinic's own colour. */
+export const siteDesigns = ['sunrise', 'pulse', 'arch'] as const;
+
+/** Colours, of which each design has four. Brand is the clinic's own colour. */
 export const sitePalettes = [
   'teal',
   'blue',
   'plum',
   'marigold',
+  'indigo',
+  'green',
   'brand',
 ] as const;
 /** Sets of drawings, by the kind of clinic they suit. */
@@ -275,8 +278,12 @@ const sitePageSchema = z
 export const siteContentSchema = z
   .strictObject({
     design: z
-      .enum([...siteDesigns, 'courtyard'])
-      .transform((name) => (name === 'courtyard' ? 'sunrise' : name)),
+      .enum([...siteDesigns, 'courtyard', 'signboard', 'letterhead'])
+      .transform((name) => {
+        if (name === 'courtyard') return 'sunrise';
+        if (name === 'signboard') return 'pulse';
+        return name === 'letterhead' ? 'arch' : name;
+      }),
     palette: z.enum(sitePalettes).optional(),
     pictures: z.enum(sitePictures).optional(),
     languages: z
