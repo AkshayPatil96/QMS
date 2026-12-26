@@ -52,7 +52,7 @@ The platform operator turns features on for each clinic and sets its prices. Bil
 - Doctor pages show facts only: qualifications, registration, timings, services and fees. There are no testimonials, reviews, before-and-after photos or offers, because the National Medical Commission's [advertising guidelines](https://nmc.org.in/whats-new/download/1874) of 6 October 2026 restrict them. [Websites spec](superpowers/specs/2026-12-24-clinic-websites-design.md)
 - Terms and Privacy start from template text that the clinic reviews and approves.
 - **The clinic buys, owns and renews its own domain.** We give it the DNS records to add (CNAME or A), or add them ourselves if the clinic gives us access. We never pay for or register domains, and never change a clinic's email records.
-- A fully custom site is a separate project that reads the clinic's doctors, fees and booking links from the public API. It has a one-time build fee and monthly maintenance, and its code stays out of this repository.
+- Every clinic with Website chooses from three basic designs. A custom website is a paid extra, designed for one clinic from its own ideas and filled from the same dashboard. It has a one-time design fee on top of the monthly price. [Basic and custom websites](superpowers/specs/2026-12-26-basic-and-custom-websites-design.md)
 
 ### One line for tokens and appointments
 
@@ -93,7 +93,7 @@ Start Meta WhatsApp business verification and Razorpay account verification duri
 
 ## Principles
 
-- One codebase, one deployment and one database for every clinic. Never create a branch or fork per customer. Custom websites are separate projects that use the public API.
+- One codebase, one deployment and one database for every clinic. Never create a branch or fork per customer. A custom website is a folder of its own in the web app. It is a separate project on the public API only when a clinic brings its own developer or wants to own the code.
 - A clinic pays for a feature by having it turned on, never by running different code.
 - Prices are monthly. Never charge per patient or per booking: the medical commission's advertising guidelines forbid payment linked to getting individual patients.
 - Clinic facts (fees, doctors, timings, registration) live in their own tables. Website pages reference them and never copy them.
