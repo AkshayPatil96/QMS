@@ -4,6 +4,7 @@ import type {
   PublicSiteDoctor,
   PublicSiteService,
   SiteLanguage,
+  SiteLibraryPhoto,
   SitePhoto,
   SiteSection,
   WeeklyHours,
@@ -12,6 +13,7 @@ import { Fragment, type ReactNode } from 'react';
 import {
   clinicWords,
   dayText,
+  feeRange,
   feeText,
   sayIn,
   siteWords,
@@ -19,6 +21,8 @@ import {
 } from '@/lib/clinic-text';
 import { hoursSummary, slotsLabel } from '@/lib/presentation';
 import { siteHref, sitePages } from '@/lib/site';
+import { Drawing, SunriseScene } from './drawings';
+import { library } from './library';
 
 /** What every part of a site needs: the data, the language and the booking page. */
 export type SiteProps<S extends PublicSite = LiveSite> = {
@@ -78,6 +82,20 @@ const hoursFacts = (
     .filter(({ hours }) => !onlyOpen || hours !== slotsLabel([], lang))
     .map(({ days, hours }) => [days, <Slots key={days} hours={hours} />]);
 
+/** Where a photo is and what it shows. Null when an uploaded file is gone. */
+function photoOf(
+  photo: SitePhoto | SiteLibraryPhoto,
+  site: LiveSite,
+  lang: SiteLanguage,
+) {
+  if ('library' in photo) {
+    const { image, description } = library[photo.library];
+    return { url: image.src, alt: description[lang] };
+  }
+  const url = site.photos[photo.id];
+  return url ? { url, alt: textIn(photo.description, lang) } : null;
+}
+
 /** Photos come from the storage domain, which next/image does not list. */
 function Photo({
   photo,
@@ -85,18 +103,18 @@ function Photo({
   lang,
   lazy,
 }: {
-  photo: SitePhoto;
+  photo: SitePhoto | SiteLibraryPhoto;
   site: LiveSite;
   lang: SiteLanguage;
   lazy?: boolean;
 }) {
-  const url = site.photos[photo.id];
-  return url ? (
+  const shown = photoOf(photo, site, lang);
+  return shown ? (
     // eslint-disable-next-line @next/next/no-img-element
     <img
       className="photo"
-      src={url}
-      alt={textIn(photo.description, lang)}
+      src={shown.url}
+      alt={shown.alt}
       loading={lazy ? 'lazy' : undefined}
     />
   ) : null;
@@ -212,29 +230,54 @@ export function DoctorFacts({
   lang: SiteLanguage;
 }) {
   const say = sayIn(lang);
+  const speciality = say(doctor, 'specialization');
   return (
-    <FactList
-      facts={[
-        [siteWords[lang].speciality, say(doctor, 'specialization')],
-        [siteWords[lang].qualifications, say(doctor, 'qualifications')],
-        [
-          clinicWords[lang].number,
-          doctor.registrationNumber &&
-            [doctor.registrationCouncil, doctor.registrationNumber]
-              .filter(Boolean)
-              .join(' '),
-        ],
-      ]}
-    />
+    <>
+      {speciality && <p className="speciality">{speciality}</p>}
+      <FactList
+        facts={[
+          [siteWords[lang].qualifications, say(doctor, 'qualifications')],
+          [
+            clinicWords[lang].number,
+            doctor.registrationNumber &&
+              [doctor.registrationCouncil, doctor.registrationNumber]
+                .filter(Boolean)
+                .join(' '),
+          ],
+        ]}
+      />
+    </>
   );
 }
 
-export function DoctorPhoto({ doctor }: { doctor: PublicSiteDoctor }) {
-  return doctor.photoUrl ? (
-    // The name is next to the photo, so screen readers skip it.
-    // eslint-disable-next-line @next/next/no-img-element
-    <img className="face" src={doctor.photoUrl} alt="" width={96} height={96} />
-  ) : null;
+/** The doctor's photo, or a drawing in designs that have them. */
+export function DoctorPhoto({
+  doctor,
+  site,
+}: {
+  doctor: PublicSiteDoctor;
+  site: LiveSite;
+}) {
+  // The name is next to the photo, so screen readers skip it.
+  if (doctor.photoUrl)
+    return (
+      // eslint-disable-next-line @next/next/no-img-element
+      <img
+        className="face"
+        src={doctor.photoUrl}
+        alt=""
+        width={96}
+        height={96}
+      />
+    );
+  if (site.content.design !== 'sunrise') return null;
+  return (
+    <Drawing
+      pictures={site.content.pictures}
+      index={site.doctors.indexOf(doctor)}
+      child={/child|pa?ediatr/i.test(doctor.specialization ?? '')}
+    />
+  );
 }
 
 export function Services({
@@ -249,12 +292,10 @@ export function Services({
   const doctors = new Map(site.doctors.map((item) => [item.id, item]));
   type Offer = PublicSiteService['offers'][number];
   // On a doctor's own page the fee shown is that doctor's.
-  const fee = (offer: Offer) =>
-    feeText(
-      offer.doctors.find(({ id }) => id === doctor?.id)?.feePaise ??
-        offer.feePaise,
-      lang,
-    );
+  const amount = (offer: Offer) =>
+    offer.doctors.find(({ id }) => id === doctor?.id)?.feePaise ??
+    offer.feePaise;
+  const fee = (offer: Offer) => feeText(amount(offer), lang);
   const services = site.services
     .map((service) => ({
       ...service,
@@ -270,7 +311,9 @@ export function Services({
           <div className="service-name">
             <Item>{say(service, 'name')}</Item>
             {!several && service.offers[0] && (
-              <p className="fee">{fee(service.offers[0])}</p>
+              <p className={amount(service.offers[0]) === null ? 'ask' : 'fee'}>
+                {fee(service.offers[0])}
+              </p>
             )}
           </div>
           {service.description && <p>{say(service, 'description')}</p>}
@@ -368,6 +411,49 @@ export function Contacts({
   );
 }
 
+type Reasons = Extract<SiteSection, { type: 'reasons' }>;
+
+/** Common problems, each with the service for it and what that costs now. */
+function ReasonList({
+  section,
+  site,
+  lang,
+  item: Item,
+}: Omit<SiteProps, 'booking'> & { section: Reasons; item: 'h2' | 'h3' }) {
+  const say = sayIn(lang);
+  const page = sitePages(site).find(({ id }) => id === 'services');
+  const emergency = textIn(section.emergency, lang);
+  return (
+    <>
+      <ul className="reasons">
+        {section.items.map(({ id, title, text, serviceId }) => {
+          const service = site.services.find((item) => item.id === serviceId);
+          const name = service && say(service, 'name');
+          return (
+            textIn(title, lang) && (
+              <li key={id}>
+                <Item>{textIn(title, lang)}</Item>
+                {textIn(text, lang) && <p>{textIn(text, lang)}</p>}
+                {service && (
+                  <p className="reason-service">
+                    {page ? (
+                      <a href={siteHref(lang, page.slug)}>{name}</a>
+                    ) : (
+                      name
+                    )}{' '}
+                    <span className="fee">{feeRange(service, lang)}</span>
+                  </p>
+                )}
+              </li>
+            )
+          );
+        })}
+      </ul>
+      {emergency && <p className="emergency">{emergency}</p>}
+    </>
+  );
+}
+
 export function Paragraphs({ text }: { text: string }) {
   return text
     .split(/\n{2,}/)
@@ -400,23 +486,36 @@ export function Section({
     const Title = title ? 'h1' : 'h2';
     const text = textIn(section.text, lang);
     const name = say(site.organization, 'name');
+    const { design, pictures } = site.content;
+    // Sunrise opens with a scene, and today's hours stand on its hill.
+    const scene = design === 'sunrise' && title;
+    const photo = section.photo && photoOf(section.photo, site, lang);
     return (
-      <section className="intro">
-        <div className="intro-inner">
-          <div className="intro-copy">
-            {/* The header need not repeat a name this large (see site.css). */}
-            <Title data-name={!written || written === name || undefined}>
-              {written || name}
-            </Title>
-            {text && <p className="lead">{text}</p>}
-            <SiteButtons {...props} show={section.buttons} />
-          </div>
-          {title && <TodayBoard {...props} />}
-          {section.photo && (
-            <Photo photo={section.photo} site={site} lang={lang} />
+      <>
+        <section className="intro">
+          {scene && (
+            <SunriseScene pictures={pictures} photo={photo ?? undefined} />
           )}
-        </div>
-      </section>
+          <div className="intro-inner">
+            <div className="intro-copy">
+              {/* The header need not repeat a name this large (see site.css). */}
+              <Title
+                data-name={!written || written === name || undefined}
+                data-long={(written || name).length > 26 || undefined}
+              >
+                {written || name}
+              </Title>
+              {text && <p className="lead">{text}</p>}
+              <SiteButtons {...props} show={section.buttons} />
+            </div>
+            {title && !scene && <TodayBoard {...props} />}
+            {section.photo && !scene && (
+              <Photo photo={section.photo} site={site} lang={lang} />
+            )}
+          </div>
+        </section>
+        {scene && <TodayBoard {...props} />}
+      </>
     );
   }
 
@@ -429,6 +528,8 @@ export function Section({
     contact: t.contact,
     photos: t.photos,
     questions: t.questions,
+    steps: t.steps,
+    reasons: t.reasons,
   }[section.type];
   const heading = written || (first ? '' : usual);
   const Item = heading ? 'h3' : 'h2';
@@ -445,7 +546,9 @@ export function Section({
             {section.photo && (
               <Photo photo={section.photo} site={site} lang={lang} lazy />
             )}
-            <Paragraphs text={textIn(section.text, lang)} />
+            <div className="words">
+              <Paragraphs text={textIn(section.text, lang)} />
+            </div>
           </>
         )}
         {section.type === 'list' && (
@@ -462,7 +565,7 @@ export function Section({
           <ul className="doctors">
             {site.doctors.map((doctor) => (
               <li key={doctor.id}>
-                <DoctorPhoto doctor={doctor} />
+                <DoctorPhoto doctor={doctor} site={site} />
                 <div className="doctor">
                   <Item>
                     {doctorsPage ? (
@@ -510,6 +613,21 @@ export function Section({
                 ),
             )}
           </ul>
+        )}
+        {section.type === 'steps' && (
+          <ol className="steps">
+            {section.items
+              .filter(({ title }) => textIn(title, lang))
+              .map(({ title, text }, index) => (
+                <li key={index}>
+                  <Item>{textIn(title, lang)}</Item>
+                  {textIn(text, lang) && <p>{textIn(text, lang)}</p>}
+                </li>
+              ))}
+          </ol>
+        )}
+        {section.type === 'reasons' && (
+          <ReasonList section={section} site={site} lang={lang} item={Item} />
         )}
         {section.type === 'questions' &&
           section.items.map(({ question, answer }, index) => (

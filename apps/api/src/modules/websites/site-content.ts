@@ -1,9 +1,10 @@
 import type { SiteContent, SitePhoto, SiteSection } from '@qms/types';
 
+/** The clinic's own photos. Library photos have no file or description here. */
 export const sectionPhotos = (section: SiteSection): SitePhoto[] =>
   section.type === 'photos'
     ? section.photos
-    : 'photo' in section && section.photo
+    : 'photo' in section && section.photo && 'id' in section.photo
       ? [section.photo]
       : [];
 

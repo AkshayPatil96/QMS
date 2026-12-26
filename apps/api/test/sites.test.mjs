@@ -198,6 +198,39 @@ test('lists what to look at before publishing', () => {
   assert.ok(
     !found({ tier: 'HOME' }).some((line) => line.includes('| about |')),
   );
+  // The newer sections are read too. Library photos bring their own words.
+  const all = (text) => ({ en: text, mr: text });
+  const newer = site((_, { home }) => {
+    home.sections = [
+      {
+        id: 'steps',
+        type: 'steps',
+        items: [{ title: all('Visit'), text: all('Painless') }],
+      },
+      {
+        id: 'reasons',
+        type: 'reasons',
+        items: [{ id: 'r1', title: all('Fever'), text: { en: 'Rest' } }],
+        emergency: all('Our best advice'),
+      },
+      {
+        id: 'text',
+        type: 'text',
+        text: all('Text'),
+        photo: { library: 'leaves' },
+      },
+    ];
+  });
+  assert.deepEqual(
+    found({ content: newer, tier: 'HOME' }).filter((line) =>
+      line.includes('| home |'),
+    ),
+    [
+      'WORDS | home | steps | “painless” reads as a promise about the result',
+      'WORDS | home | reasons | “best” reads as a claim about being better than others',
+      'TRANSLATION | home | reasons | 1 text has no Marathi. Visitors see the English instead',
+    ],
+  );
   const lab = { branches: [{ establishmentType: 'DIAGNOSTIC_LAB' }] };
   assert.ok(!found(lab).some((line) => line.startsWith('REGISTRATION')));
 });
@@ -208,6 +241,7 @@ test('the starter site is valid and uses only what is known', () => {
     content.pages.filter(({ hidden }) => hidden).map(({ id }) => id),
     ['gallery', 'faq'],
   );
+  assert.equal(content.pictures, 'dental');
   assert.deepEqual(content.pages[0].sections[0].heading, {
     en: 'Test Clinic',
     mr: 'चाचणी क्लिनिक',
@@ -230,11 +264,33 @@ test('reads a saved example of every section', () => {
     { type: 'contact', hidden: true },
     { type: 'photos', heading, photos: [photo] },
     { type: 'questions', items: [{ question: heading, answer: heading }] },
+    { type: 'text', text: { en: 'Text' }, photo: { library: 'leaves' } },
+    { type: 'steps', heading, items: [{ title: heading, text: heading }] },
+    {
+      type: 'reasons',
+      items: [
+        { id: 'r1', title: heading, text: {}, serviceId: photoId },
+        { id: 'r2', title: heading, text: heading },
+      ],
+      emergency: { en: 'Call 108' },
+    },
   ].map((section, index) => ({ id: `s${index}`, ...section }));
-  const saved = site((_, { home }) => Object.assign(home, { sections }));
+  const saved = site((content, { home }) => {
+    content.palette = 'plum';
+    Object.assign(home, { sections });
+  });
   const read = siteContentSchema.parse(saved);
   assert.deepEqual(JSON.parse(JSON.stringify(read.pages[0])), saved.pages[0]);
   assert.deepEqual(sitePhotoIds(read), [photoId]);
+});
+
+test('Courtyard became Sunrise and its sites still open', () => {
+  const old = site((content) => {
+    content.design = 'courtyard';
+    delete content.pictures;
+  });
+  assert.deepEqual(problems(old), []);
+  assert.equal(siteContentSchema.parse(old).design, 'sunrise');
 });
 
 test('refuses content a site cannot show', () => {
@@ -242,6 +298,12 @@ test('refuses content a site cannot show', () => {
     site((_, { about }) => {
       about.sections[0].text = value;
     });
+  const section = (type, items) =>
+    site((_, { home }) => {
+      home.sections = [{ id: 's1', type, items }];
+    });
+  const reason = (id) => ({ id, title: {}, text: {} });
+  assert.deepEqual(problems(section('reasons', [reason('r')])), []);
   assert.deepEqual(problems(text({ en: 'x'.repeat(5000) })), []);
   assert.deepEqual(problems(text({ en: ' ' })), []);
   for (const [name, content] of Object.entries({
@@ -253,6 +315,22 @@ test('refuses content a site cannot show', () => {
     'unknown section': site((_, { home }) => {
       home.sections[0].type = 'reviews';
     }),
+    'unknown palette': site((content) => {
+      content.palette = 'neon';
+    }),
+    'unknown library photo': site((_, { home }) => {
+      home.sections[0].photo = { library: '../secret' };
+    }),
+    // The gallery is for the clinic's own rooms.
+    'library photo in the gallery': site((_, { gallery }) => {
+      gallery.sections[0].photos = [{ library: 'leaves' }];
+    }),
+    'nine steps': section('steps', Array(9).fill({ title: {}, text: {} })),
+    'thirteen reasons': section(
+      'reasons',
+      Array.from({ length: 13 }, (_, index) => reason(`r${index}`)),
+    ),
+    'two reasons with one id': section('reasons', [reason('r'), reason('r')]),
     'page without a title': site((_, { about }) => {
       about.title = { mr: 'फक्त मराठी' };
     }),

@@ -212,11 +212,11 @@ test('a clinic edits, publishes and restores its own website only', async (t) =>
       'POST',
       at(unsold),
       {
-        design: 'courtyard',
+        design: 'sunrise',
       },
     );
 
-    const design = { design: 'courtyard' };
+    const design = { design: 'sunrise' };
     const created = await Promise.all([
       send(asOwner, 'POST', at(clinic), design),
       send(asManager, 'POST', at(clinic), design),
@@ -225,7 +225,7 @@ test('a clinic edits, publishes and restores its own website only', async (t) =>
     const site = await read();
     assert.equal(site.address, slug);
     assert.equal(site.host, `${slug}.sites.example.test`);
-    assert.equal(site.draft.design, 'courtyard');
+    assert.equal(site.draft.design, 'sunrise');
     assert.equal(site.draft.pages[0].sections[0].text.mr, 'पुणे येथील क्लिनिक');
     assert.deepEqual(
       [site.published, site.legalApproved, site.changed],
@@ -439,6 +439,33 @@ test('a clinic edits, publishes and restores its own website only', async (t) =>
     );
     assert.equal(live.published.number, 2);
     assert.ok(JSON.stringify((await visit()).body).includes('Second text'));
+  });
+
+  await t.test('a site saved with an old design name still opens', async () => {
+    const { draft, updatedAt } = await read();
+    const old = { ...draft, design: 'courtyard' };
+    const site = await prisma.website.findUniqueOrThrow({
+      where: { organizationId: clinic },
+    });
+    const saveOld = (content, published) =>
+      prisma.$transaction([
+        prisma.website.update({
+          where: { organizationId: clinic },
+          data: { draft: content, updatedAt },
+        }),
+        prisma.websiteVersion.update({
+          where: { id: site.publishedVersionId },
+          data: { content: published },
+        }),
+      ]);
+    // The new name alone is not a change that waits to be published.
+    await saveOld(draft, old);
+    const now = await read();
+    assert.deepEqual([now.draft.design, now.changed], ['sunrise', false]);
+    assert.equal((await visit()).body.content.design, 'sunrise');
+    await saveOld(old, old);
+    assert.equal((await read()).draft.design, 'sunrise');
+    await saveOld(draft, draft);
   });
 
   await t.test('restoring changes only the draft', async () => {

@@ -39,7 +39,7 @@ test('a clinic builds, publishes and restores its website', async ({
     send(page, 'POST', 'auth/login', { email, password: secret });
 
   await signIn(operator, env.SEED_ADMIN_EMAIL.trim(), env.SEED_ADMIN_PASSWORD);
-  const { organization, owner, ownerSetup } = await send(
+  const { organization, branch, owner, ownerSetup } = await send(
     operator,
     'POST',
     'admin/organizations',
@@ -88,6 +88,25 @@ test('a clinic builds, publishes and restores its website', async ({
       password,
     });
     await signIn(page, owner.email, password);
+    const tenant = `organizations/${organization.id}`;
+    for (const [name, feePaise] of [
+      ['Check-up', 40000],
+      ['Physiotherapy session', null],
+    ]) {
+      const { id } = await send(page, 'POST', `${tenant}/services`, {
+        name,
+        defaultDurationMinutes: 15,
+      });
+      await send(
+        page,
+        'PUT',
+        `${tenant}/branches/${branch.id}/services/${id}`,
+        {
+          status: 'ACTIVE',
+          feePaise,
+        },
+      );
+    }
     await page.goto(`/dashboard/${organization.id}`);
     await page
       .getByRole('navigation', { name: 'Organization navigation' })
@@ -114,9 +133,22 @@ test('a clinic builds, publishes and restores its website', async ({
       'letterhead',
     );
 
+    // Another design keeps the text, and only it has colours to choose.
     await page.getByRole('button', { name: 'Design and languages' }).click();
     await dialog.getByRole('checkbox', { name: 'मराठी' }).check();
+    const plum = dialog.getByRole('radio', { name: 'Plum' });
+    await expect(plum).toHaveCount(0);
+    await dialog.getByRole('radio', { name: /^Sunrise/ }).check();
+    await plum.check();
     await saveDraft();
+    await expect(preview.locator('html')).toHaveAttribute(
+      'data-design',
+      'sunrise',
+    );
+    await expect(preview.locator('html')).toHaveAttribute('style', /#74437e/);
+    await expect(
+      preview.getByRole('heading', { level: 1, name: organization.name }),
+    ).toBeVisible();
 
     // Text in two languages and a photo.
     await page.getByRole('button', { name: /^Intro/ }).click();
@@ -156,7 +188,18 @@ test('a clinic builds, publishes and restores its website', async ({
       .getByRole('button', { name: 'English' })
       .click();
 
-    // A page of the clinic's own.
+    // A problem shows the fee of its service.
+    await page.getByRole('button', { name: 'Add section' }).click();
+    await dialog.getByRole('button', { name: /^What brings you in/ }).click();
+    await dialog.getByLabel('Problem 1', { exact: true }).fill('Fever');
+    await dialog
+      .getByLabel('Service for problem 1')
+      .selectOption({ label: 'Check-up, ₹400' });
+    await saveDraft();
+    const reason = preview.getByRole('listitem').filter({ hasText: 'Fever' });
+    await expect(reason).toContainText('Check-up ₹400');
+
+    // A page of the clinic's own, with a ready photo.
     await page.getByRole('button', { name: 'Add page' }).click();
     await dialog.getByLabel('Title').fill('Insurance');
     await dialog.getByRole('button', { name: 'Add page' }).click();
@@ -165,6 +208,10 @@ test('a clinic builds, publishes and restores its website', async ({
     ).toBeVisible();
     await page.getByRole('button', { name: /^Text/ }).click();
     await dialog.getByLabel('Text', { exact: true }).fill('Ask us first.');
+    await dialog.getByText('Choose a ready photo').click();
+    await dialog
+      .getByRole('button', { name: 'Stethoscope on a paper form' })
+      .click();
     await saveDraft();
     await expect(preview.getByText('Ask us first.')).toBeVisible();
 
@@ -197,6 +244,25 @@ test('a clinic builds, publishes and restores its website', async ({
     await expect(main).toContainText('सर्वांसाठी क्लिनिक');
     await visitor.goto(`${site}/insurance`);
     await expect(main).toContainText('Ask us first.');
+    const photo = main.getByRole('img', { name: 'Stethoscope on a paper' });
+    await photo.scrollIntoViewIfNeeded();
+    await expect
+      .poll(() => photo.evaluate((image) => image.naturalWidth))
+      .toBeGreaterThan(0);
+
+    // Nothing is wider than the smallest phone.
+    await visitor.setViewportSize({ width: 320, height: 640 });
+    for (const path of ['', '/mr', '/services']) {
+      await visitor.goto(site + path);
+      expect(
+        await visitor.evaluate(
+          () => document.documentElement.scrollWidth - window.innerWidth,
+        ),
+        path,
+      ).toBe(0);
+    }
+    await expect(main).toContainText('Ask at reception');
+    await visitor.setViewportSize({ width: 1280, height: 720 });
 
     // Changes stay in the draft until the next publish.
     await page.getByRole('button', { name: 'Home', exact: true }).click();

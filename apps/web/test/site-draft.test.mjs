@@ -7,6 +7,7 @@ import {
   isAddedPage,
   moveItem,
   moveSection,
+  newReason,
   newSection,
   pageSlug,
   removePage,
@@ -38,6 +39,15 @@ test('every new section can be saved as it is', () => {
     content = saveSection(content, 'about', newSection(type, `new-${type}`));
   valid(content);
   assert.ok(sections(content, 'about').includes('photos new-photos'));
+});
+
+test('every reason gets an id that no other has', () => {
+  let items = [];
+  for (let count = 0; count < 3; count += 1)
+    items = [...items, newReason(items)];
+  items = [items[0], items[2]];
+  items.push(newReason(items));
+  assert.equal(new Set(items.map(({ id }) => id)).size, 3);
 });
 
 test('saving a section replaces it and leaves the others alone', () => {

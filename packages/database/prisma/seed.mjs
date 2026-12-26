@@ -32,8 +32,53 @@ const examples = [
     website: {
       address: 'city-care',
       tier: 'FULL',
-      design: 'signboard',
+      design: 'sunrise',
       languages: ['en', 'mr', 'hi'],
+      reasons: [
+        {
+          title: {
+            en: 'Fever, cold or cough',
+            mr: 'ताप, सर्दी किंवा खोकला',
+            hi: 'बुखार, सर्दी या खाँसी',
+          },
+          text: {
+            en: 'The doctor examines you and tells you which tests you need, if any.',
+            mr: 'डॉक्टर तुम्हाला तपासतात आणि गरज असल्यास कोणत्या चाचण्या कराव्यात ते सांगतात.',
+            hi: 'डॉक्टर आपकी जाँच करते हैं और ज़रूरत हो तो बताते हैं कि कौन से टेस्ट कराने हैं।',
+          },
+          service: 'General Consultation',
+        },
+        {
+          title: {
+            en: 'Blood pressure or sugar',
+            mr: 'रक्तदाब किंवा साखर',
+            hi: 'ब्लड प्रेशर या शुगर',
+          },
+          text: {
+            en: 'Bring your last readings. We go through them and your medicines with you.',
+            mr: 'मागील नोंदी सोबत आणा. आम्ही त्या आणि तुमची औषधे तुमच्यासोबत पाहतो.',
+            hi: 'पिछली रीडिंग साथ लाएँ। हम उन्हें और आपकी दवाएँ आपके साथ देखते हैं।',
+          },
+          service: 'Follow-up Consultation',
+        },
+        {
+          title: {
+            en: 'Not sure whom to see',
+            mr: 'कोणाला भेटावे हे माहीत नाही',
+            hi: 'पता नहीं किससे मिलें',
+          },
+          text: {
+            en: 'Ask at reception or call us, and we tell you where to start.',
+            mr: 'स्वागत कक्षात विचारा किंवा फोन करा. सुरुवात कुठून करायची ते आम्ही सांगू.',
+            hi: 'रिसेप्शन पर पूछें या फ़ोन करें। शुरुआत कहाँ से करें, हम बताएँगे।',
+          },
+        },
+      ],
+      emergency: {
+        en: 'Chest pain, trouble breathing or heavy bleeding? Go to a hospital or call 108.',
+        mr: 'छातीत दुखणे, श्वास घेण्यास त्रास किंवा जास्त रक्तस्राव? रुग्णालयात जा किंवा 108 वर फोन करा.',
+        hi: 'सीने में दर्द, साँस लेने में तकलीफ़ या ज़्यादा ख़ून बहना? अस्पताल जाएँ या 108 पर फ़ोन करें।',
+      },
       facilities: [
         {
           en: 'Wheelchair access',
@@ -145,7 +190,7 @@ const examples = [
     website: {
       address: 'smile-care',
       tier: 'HOME',
-      design: 'courtyard',
+      design: 'sunrise',
       languages: ['en', 'mr'],
     },
     weeklyHours: weekOf({ open: '10:00', close: '18:00' }),
@@ -288,7 +333,7 @@ const branchTranslations = {
   hi: { name: 'मुख्य शाखा', city: 'नमूना शहर' },
 };
 
-function siteContent({ name, translations, establishmentType, website }) {
+function siteContent({ name, slug, translations, establishmentType, website }) {
   const inEach = (field, en, source) => ({
     en,
     mr: source.mr[field],
@@ -302,6 +347,23 @@ function siteContent({ name, translations, establishmentType, website }) {
     establishmentType,
   });
   const page = (id) => content.pages.find((page) => page.id === id);
+  if (website.reasons)
+    // Below the fees and above the first visit.
+    page('home').sections.splice(3, 0, {
+      id: 'reasons',
+      type: 'reasons',
+      heading: {
+        en: 'What brings you in?',
+        mr: 'तुम्हाला काय त्रास आहे?',
+        hi: 'आपको क्या परेशानी है?',
+      },
+      items: website.reasons.map(({ service, ...reason }, index) => ({
+        id: `r${index + 1}`,
+        ...reason,
+        ...(service && { serviceId: fixtureId(`${slug}:${service}`) }),
+      })),
+      emergency: website.emergency,
+    });
   if (website.facilities)
     page('about').sections.push({
       id: 'facilities',

@@ -9,7 +9,8 @@ import {
   siteTarget,
   siteView,
 } from '../src/lib/site.ts';
-import { siteColors } from '../src/lib/utils.ts';
+import { designPalettes, siteColors, siteLook } from '../src/lib/site-look.ts';
+import { feeRange } from '../src/lib/clinic-text.ts';
 
 const week = Array(7).fill([{ open: '09:00', close: '13:00' }]);
 const live = (change = {}) => ({
@@ -121,8 +122,42 @@ test('pages with nothing to show leave the menu', () => {
   assert.deepEqual(ids(bare), ['home', 'about', 'contact', 'terms', 'privacy']);
   assert.deepEqual(
     sitePages(bare)[0].sections.map(({ type }) => type),
-    ['intro', 'contact'],
+    ['intro', 'steps', 'contact'],
   );
+});
+
+test('an unfinished section stays off the page', () => {
+  const shown = (section, photos = {}) => {
+    const site = live({ photos });
+    site.content.pages[0].sections = [section];
+    return sitePages(site)[0].sections.length === 1;
+  };
+  const photo = '7b1c1c86-53b8-4a7e-9d0c-0f6a3c1d2e4f';
+  assert.ok(!shown({ type: 'text', photo: { id: photo } }));
+  assert.ok(shown({ type: 'text', photo: { id: photo } }, { [photo]: 'url' }));
+  assert.ok(shown({ type: 'text', photo: { library: 'leaves' } }));
+  for (const type of ['steps', 'reasons']) {
+    assert.ok(!shown({ type, items: [{ title: {}, text: { en: 'Text' } }] }));
+    assert.ok(shown({ type, items: [{ title: { en: 'Fever' }, text: {} }] }));
+  }
+});
+
+test('a service shows one fee or the lowest and highest', () => {
+  const range = (...offers) =>
+    feeRange(
+      {
+        offers: offers.map(([feePaise, ...doctors]) => ({
+          feePaise,
+          doctors: doctors.map((fee) => ({ feePaise: fee })),
+        })),
+      },
+      'en',
+    );
+  assert.equal(range([50000, null]), '₹500');
+  assert.equal(range([50000, 60000], [45000]), '₹450–₹600');
+  assert.equal(range([null, 60000]), '₹600');
+  assert.equal(range([null, null]), 'Ask at reception');
+  assert.equal(range(), 'Ask at reception');
 });
 
 test('every address shows a page, moves or is missing', () => {
@@ -149,30 +184,31 @@ test('every address shows a page, moves or is missing', () => {
   assert.equal(view('', 'mr', paused).to, '/');
 });
 
+const light = (color) => {
+  const [r, g, b] = [1, 3, 5].map((start) => {
+    const channel = parseInt(color.slice(start, start + 2), 16) / 255;
+    return channel <= 0.04045
+      ? channel / 12.92
+      : ((channel + 0.055) / 1.055) ** 2.4;
+  });
+  return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+};
+const contrast = (a, b) => {
+  const [dark, bright] = [light(a), light(b)].sort((x, y) => x - y);
+  return (bright + 0.05) / (dark + 0.05);
+};
+const brandColors = [
+  '#ffffff',
+  '#ffff00',
+  '#00ffcc',
+  '#777777',
+  '#4f46e5',
+  '#e11d48',
+  '#000000',
+];
+
 test('any brand colour stays readable', () => {
-  const light = (color) => {
-    const [r, g, b] = [1, 3, 5].map((start) => {
-      const channel = parseInt(color.slice(start, start + 2), 16) / 255;
-      return channel <= 0.04045
-        ? channel / 12.92
-        : ((channel + 0.055) / 1.055) ** 2.4;
-    });
-    return 0.2126 * r + 0.7152 * g + 0.0722 * b;
-  };
-  const contrast = (a, b) => {
-    const [dark, bright] = [light(a), light(b)].sort((x, y) => x - y);
-    return (bright + 0.05) / (dark + 0.05);
-  };
-  for (const color of [
-    '#ffffff',
-    '#ffff00',
-    '#00ffcc',
-    '#777777',
-    '#4f46e5',
-    '#000000',
-    null,
-    'red',
-  ]) {
+  for (const color of [...brandColors, null, 'red']) {
     const colors = siteColors(color, '#0a4da2');
     assert.ok(contrast(colors['--ink'], '#ffffff') >= 4.5, `${color} text`);
     assert.ok(
@@ -180,4 +216,40 @@ test('any brand colour stays readable', () => {
       `${color} board`,
     );
   }
+});
+
+test('words stay readable on every colour of Sunrise', () => {
+  const looks = [
+    ...Object.keys(designPalettes.sunrise).map((palette) => [palette, null]),
+    ...brandColors.map((color) => ['brand', color]),
+  ];
+  for (const [palette, color] of looks) {
+    const look = siteLook({ design: 'sunrise', palette }, color);
+    // Small labels are a lighter shade of the text (--quiet in sunrise.css).
+    const quiet = `#${[1, 3, 5]
+      .map((start) => parseInt(look['--text'].slice(start, start + 2), 16))
+      .map((channel) => Math.round(channel * 0.82 + 255 * 0.18))
+      .map((channel) => channel.toString(16).padStart(2, '0'))
+      .join('')}`;
+    const readable = (text, name, ...grounds) => {
+      for (const ground of grounds)
+        assert.ok(
+          contrast(text, look[ground] ?? '#ffffff') >= 4.5,
+          `${name} on ${ground}, ${palette} ${color}`,
+        );
+    };
+    const soft = ['--sun-soft', '--roof-soft'];
+    readable(look['--text'], 'text', 'white', '--sky', '--ground', ...soft);
+    readable(look['--text'], 'step number', '--sun');
+    readable(quiet, 'label', 'white', '--sky', '--ground', ...soft);
+    readable(look['--ink'], 'link', 'white', '--sky', '--ground');
+  }
+});
+
+test('a clinic without a brand colour gets the first palette', () => {
+  const look = (palette, color = null) =>
+    siteLook({ design: 'sunrise', palette }, color);
+  assert.deepEqual(look('brand'), look('teal'));
+  assert.deepEqual(look(undefined, '#e11d48'), look('teal'));
+  assert.notDeepEqual(look('brand', '#e11d48'), look('teal'));
 });

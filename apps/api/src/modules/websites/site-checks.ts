@@ -167,6 +167,10 @@ const sectionTexts = (section: SiteSection) =>
     ...(section.type === 'questions'
       ? section.items.flatMap(({ question, answer }) => [question, answer])
       : []),
+    ...(section.type === 'steps' || section.type === 'reasons'
+      ? section.items.flatMap(({ title, text }) => [title, text])
+      : []),
+    section.type === 'reasons' ? section.emergency : undefined,
   ].filter((text) => text !== undefined);
 
 const values = (text: SiteText) => Object.values(text).filter(Boolean);

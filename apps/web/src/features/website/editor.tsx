@@ -417,6 +417,7 @@ export function WebsiteEditor({
       {open?.kind === 'look' && (
         <LookForm
           content={draft}
+          brandColor={site.organization.brandColor}
           organizationId={organizationId}
           onSave={(edit) => saved(editor.save(edit))}
           onClose={close}
@@ -549,6 +550,7 @@ export function WebsiteEditor({
           section={open.section}
           languages={draft.languages}
           startIn={lang}
+          services={site.services}
           store={store}
           onSave={(section) =>
             saved(

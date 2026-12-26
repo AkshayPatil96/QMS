@@ -1,7 +1,49 @@
 import { z } from 'zod';
 
 export const siteLanguages = ['en', 'mr', 'hi'] as const;
-export const siteDesigns = ['signboard', 'letterhead', 'courtyard'] as const;
+export const siteDesigns = ['sunrise', 'signboard', 'letterhead'] as const;
+/** Colours a design can have. Brand is the clinic's own colour. */
+export const sitePalettes = [
+  'teal',
+  'blue',
+  'plum',
+  'marigold',
+  'brand',
+] as const;
+/** Sets of drawings, by the kind of clinic they suit. */
+export const sitePictures = [
+  'general',
+  'dental',
+  'physiotherapy',
+  'ayurveda',
+  'laboratory',
+] as const;
+/**
+ * Photos that every clinic can use for a general picture, never for a branch,
+ * a doctor or the gallery. The web app has the files.
+ */
+export const libraryPhotos = [
+  'blood-pressure',
+  'stethoscope',
+  'doctor-typing',
+  'vegetables',
+  'toothpaste',
+  'toothbrush',
+  'bamboo-toothbrushes',
+  'stairs',
+  'stretching',
+  'running',
+  'mortar-and-herbs',
+  'turmeric',
+  'spices',
+  'ferns',
+  'leaves',
+  'green-leaves',
+  'maple',
+  'test-tubes',
+  'microscope',
+  'old-microscope',
+] as const;
 export const siteButtons = ['queue', 'call', 'directions'] as const;
 
 // Every site has these pages. Their path is their id, except Home.
@@ -92,6 +134,8 @@ export const siteLimits = {
   sections: 20,
   photos: 40,
   items: 40,
+  steps: 8,
+  reasons: 12,
   text: 5000,
   bytes: 500 * 1024,
 } as const;
@@ -112,6 +156,10 @@ const photo = z.strictObject({
   id: z.uuid(),
   description: siteText(300).optional(),
 });
+const anyPhoto = z.union([
+  photo,
+  z.strictObject({ library: z.enum(libraryPhotos) }),
+]);
 const section = {
   id,
   hidden: z.boolean().optional(),
@@ -124,7 +172,7 @@ const siteSectionSchema = z.discriminatedUnion('type', [
     ...section,
     type: z.literal('intro'),
     text: siteText(1000).optional(),
-    photo: photo.nullable(),
+    photo: anyPhoto.nullable(),
     buttons: z
       .array(z.enum(siteButtons))
       .refine(different, 'Use a button once'),
@@ -133,7 +181,7 @@ const siteSectionSchema = z.discriminatedUnion('type', [
     ...section,
     type: z.literal('text'),
     text: siteText(siteLimits.text).optional(),
-    photo: photo.nullable(),
+    photo: anyPhoto.nullable(),
   }),
   z.strictObject({
     ...section,
@@ -157,6 +205,33 @@ const siteSectionSchema = z.discriminatedUnion('type', [
         z.strictObject({ question: siteText(300), answer: siteText(2000) }),
       )
       .max(siteLimits.items),
+  }),
+  z.strictObject({
+    ...section,
+    type: z.literal('steps'),
+    items: z
+      .array(z.strictObject({ title: siteText(120), text: siteText(500) }))
+      .max(siteLimits.steps),
+  }),
+  z.strictObject({
+    ...section,
+    type: z.literal('reasons'),
+    items: z
+      .array(
+        z.strictObject({
+          id,
+          title: siteText(120),
+          text: siteText(500),
+          // Not checked: a service can also be removed later. Then no fee shows.
+          serviceId: z.uuid().optional(),
+        }),
+      )
+      .max(siteLimits.reasons)
+      .refine(
+        (items) => different(items.map((item) => item.id)),
+        'Reason ids must be different',
+      ),
+    emergency: siteText(500).optional(),
   }),
 ]);
 
@@ -195,10 +270,15 @@ const sitePageSchema = z
   });
 
 // Old published versions are read with this schema for as long as they exist,
-// so a new field must be optional and a section type can never be dropped.
+// so a new field must be optional, and a section type, a palette or a library
+// photo can never be dropped. A design can, once another one takes its name.
 export const siteContentSchema = z
   .strictObject({
-    design: z.enum(siteDesigns),
+    design: z
+      .enum([...siteDesigns, 'courtyard'])
+      .transform((name) => (name === 'courtyard' ? 'sunrise' : name)),
+    palette: z.enum(sitePalettes).optional(),
+    pictures: z.enum(sitePictures).optional(),
     languages: z
       .array(z.enum(siteLanguages))
       .refine(

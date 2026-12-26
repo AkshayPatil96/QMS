@@ -1,21 +1,29 @@
 'use client';
 
-import type { SiteLanguage, SitePhoto, SiteSection } from '@qms/types';
+import type {
+  PublicSiteService,
+  SiteLanguage,
+  SiteLibraryPhoto,
+  SitePhoto,
+  SiteSection,
+} from '@qms/types';
 import { siteButtons, siteLimits } from '@qms/validation';
 import { ExternalLink } from 'lucide-react';
 import Link from 'next/link';
-import { useState, type FormEvent } from 'react';
+import { useId, useState, type FormEvent } from 'react';
 import { Dialog } from '@/components/dialog';
 import { ErrorNotice } from '@/components/ui';
+import { feeRange } from '@/lib/clinic-text';
 import {
   ItemList,
   LanguageTabs,
   PhotoImage,
+  PhotoLibrary,
   PhotoUpload,
   TextField,
   type PhotoStore,
 } from './fields';
-import { sectionKinds } from './site-draft';
+import { newReason, sectionKinds } from './site-draft';
 
 const buttonLabels: Record<(typeof siteButtons)[number], string> = {
   queue: 'Join the queue',
@@ -53,6 +61,7 @@ export function SectionForm({
   section,
   languages,
   startIn,
+  services,
   store,
   onSave,
   onClose,
@@ -60,6 +69,7 @@ export function SectionForm({
   section: SiteSection;
   languages: SiteLanguage[];
   startIn: SiteLanguage;
+  services: PublicSiteService[];
   store: PhotoStore;
   onSave: (section: SiteSection) => Promise<unknown>;
   onClose: () => void;
@@ -222,6 +232,87 @@ export function SectionForm({
             )}
           </ItemList>
         )}
+        {draft.type === 'steps' && (
+          <ItemList
+            label="Steps"
+            noun="step"
+            items={draft.items}
+            max={siteLimits.steps}
+            blank={{ title: {}, text: {} }}
+            onChange={(items) => setDraft({ ...draft, items })}
+          >
+            {(item, change, { index, added }) => (
+              <>
+                <TextField
+                  label={`Step ${index + 1}`}
+                  value={item.title}
+                  lang={lang}
+                  max={120}
+                  autoFocus={added}
+                  onChange={(title) => change({ ...item, title })}
+                />
+                <TextField
+                  label={`Text of step ${index + 1}`}
+                  value={item.text}
+                  lang={lang}
+                  max={500}
+                  rows={2}
+                  onChange={(text) => change({ ...item, text })}
+                />
+              </>
+            )}
+          </ItemList>
+        )}
+        {draft.type === 'reasons' && (
+          <>
+            <ItemList
+              label="Problems"
+              noun="problem"
+              items={draft.items}
+              max={siteLimits.reasons}
+              blank={newReason(draft.items)}
+              onChange={(items) => setDraft({ ...draft, items })}
+            >
+              {(item, change, { index, added }) => (
+                <>
+                  <TextField
+                    label={`Problem ${index + 1}`}
+                    value={item.title}
+                    lang={lang}
+                    max={120}
+                    hint="In a patient’s words, such as “Fever and cough”."
+                    autoFocus={added}
+                    onChange={(title) => change({ ...item, title })}
+                  />
+                  <TextField
+                    label={`Text of problem ${index + 1}`}
+                    value={item.text}
+                    lang={lang}
+                    max={500}
+                    rows={2}
+                    hint="What you do for it. Don’t promise a result."
+                    onChange={(text) => change({ ...item, text })}
+                  />
+                  <ServiceField
+                    label={`Service for problem ${index + 1}`}
+                    services={services}
+                    value={item.serviceId}
+                    onChange={(serviceId) => change({ ...item, serviceId })}
+                  />
+                </>
+              )}
+            </ItemList>
+            <TextField
+              label="When to go to a hospital"
+              value={draft.emergency}
+              lang={lang}
+              max={500}
+              rows={2}
+              hint="Optional. For example: “Chest pain or trouble breathing? Call 108.”"
+              onChange={(emergency) => setDraft({ ...draft, emergency })}
+            />
+          </>
+        )}
         {draft.type === 'photos' && (
           <>
             <ItemList
@@ -233,7 +324,7 @@ export function SectionForm({
             >
               {(photo, change, { index }) => (
                 <>
-                  <PhotoImage id={photo.id} urls={store.urls} />
+                  <PhotoImage photo={photo} urls={store.urls} />
                   <TextField
                     label={`Description of photo ${index + 1}`}
                     value={photo.description}
@@ -281,6 +372,40 @@ export function SectionForm({
   );
 }
 
+/** The service that a problem needs. Its fee is read when a visitor looks. */
+function ServiceField({
+  label,
+  services,
+  value,
+  onChange,
+}: {
+  label: string;
+  services: PublicSiteService[];
+  value?: string | undefined;
+  onChange: (serviceId: string | undefined) => void;
+}) {
+  const id = useId();
+  const chosen = services.find((service) => service.id === value);
+  return (
+    <div className="field">
+      <label htmlFor={id}>{label}</label>
+      <select
+        id={id}
+        className="input"
+        value={chosen?.id ?? ''}
+        onChange={({ target }) => onChange(target.value || undefined)}
+      >
+        <option value="">None, show no fee</option>
+        {services.map((service) => (
+          <option key={service.id} value={service.id}>
+            {service.name}, {feeRange(service, 'en')}
+          </option>
+        ))}
+      </select>
+    </div>
+  );
+}
+
 function Source({
   text,
   links,
@@ -317,26 +442,29 @@ function SinglePhoto({
   store,
   onChange,
 }: {
-  photo: SitePhoto | null;
+  photo: SitePhoto | SiteLibraryPhoto | null;
   lang: SiteLanguage;
   store: PhotoStore;
-  onChange: (photo: SitePhoto | null) => void;
+  onChange: (photo: SitePhoto | SiteLibraryPhoto | null) => void;
 }) {
+  const own = photo && 'id' in photo ? photo : null;
   return (
     <div className="stack-small">
       <span className="field-label">Photo</span>
       {photo && (
         <div className="site-item">
           <div className="site-item-body">
-            <PhotoImage id={photo.id} urls={store.urls} />
-            <TextField
-              label="Description of the photo"
-              value={photo.description}
-              lang={lang}
-              max={300}
-              hint="For people who can’t see it, such as “Waiting room”."
-              onChange={(description) => onChange({ ...photo, description })}
-            />
+            <PhotoImage photo={photo} urls={store.urls} />
+            {own && (
+              <TextField
+                label="Description of the photo"
+                value={own.description}
+                lang={lang}
+                max={300}
+                hint="For people who can’t see it, such as “Waiting room”."
+                onChange={(description) => onChange({ ...own, description })}
+              />
+            )}
             <button
               type="button"
               className="btn btn-sm"
@@ -347,12 +475,16 @@ function SinglePhoto({
           </div>
         </div>
       )}
+      <PhotoLibrary
+        chosen={photo && 'library' in photo ? photo.library : undefined}
+        onChoose={onChange}
+      />
       <PhotoUpload
         store={store}
         replacing={!!photo}
         room={1}
         onAdd={([added]) => {
-          if (added) onChange({ ...added, description: photo?.description });
+          if (added) onChange({ ...added, description: own?.description });
         }}
       />
     </div>

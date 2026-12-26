@@ -145,7 +145,7 @@ Owners and administrators edit the website as a draft. Visitors see the last pub
 | Request under `/organizations/:organizationId/website` | Purpose                                                                                  |
 | ------------------------------------------------------ | ---------------------------------------------------------------------------------------- |
 | `GET`                                                  | `{ website }`: the draft, address and published version. `null` before the first draft   |
-| `POST`                                                 | Create the first draft. Body `{ design }`: `signboard`, `letterhead` or `courtyard`      |
+| `POST`                                                 | Create the first draft. Body `{ design }`: `sunrise`, `signboard` or `letterhead`        |
 | `PUT /draft`                                           | Save the whole draft. Body `{ content, updatedAt }`, at most 500 KB                      |
 | `GET /preview`                                         | The draft in the shape visitors get, or a new site when there is no draft                |
 | `GET /checks`                                          | Things to look at before publishing, each with the page and section it is on             |
@@ -159,7 +159,7 @@ Owners and administrators edit the website as a draft. Visitors see the last pub
 - The check looks for words that medical council advertising rules do not allow, missing registration numbers, missing translations and photos without a description. It never blocks publishing: with findings, `confirmed` must be `true`. It is a reminder, not legal advice.
 - The first publish needs `approveLegal: true`, after someone at the clinic read the Terms and Privacy pages.
 - Creating and publishing need the website in a plan that is not paused; otherwise the API returns `409`. Editing, previewing and taking offline keep working.
-- Photos are uploaded as `SITE_PHOTO` [files](#files) first. A draft with a photo that is not a finished upload of the same clinic is refused with `422`.
+- Photos are uploaded as `SITE_PHOTO` [files](#files) first. A draft with a photo that is not a finished upload of the same clinic is refused with `422`. The `intro` and `text` sections also take a ready photo from our library, as `{ library: name }`.
 - Creating, publishing, taking offline and address changes are audited. Publishing records the findings that were confirmed.
 
 The operator reads the address and status with `GET /admin/organizations/:id/website` and changes the free address with `PUT /admin/organizations/:id/website/address` and `{ address }`. The old address stops working at once. A taken address returns `409` with a free one.

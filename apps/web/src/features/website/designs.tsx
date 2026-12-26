@@ -1,19 +1,32 @@
 'use client';
 
-import type { LiveSite, SiteContent, SiteDesign, Website } from '@qms/types';
-import { siteLanguages } from '@qms/validation';
+import type {
+  LiveSite,
+  SiteContent,
+  SiteDesign,
+  SitePalette,
+  SitePictures,
+  Website,
+} from '@qms/types';
+import { siteLanguages, sitePalettes, sitePictures } from '@qms/validation';
 import { useMutation } from '@tanstack/react-query';
 import Link from 'next/link';
-import { useMemo, useState, type FormEvent } from 'react';
+import { useId, useMemo, useState, type FormEvent } from 'react';
 import { Dialog } from '@/components/dialog';
 import { ErrorNotice, PageHeading } from '@/components/ui';
 import { api } from '@/lib/api';
 import { languageNames } from '@/lib/clinic-text';
+import { designPalettes } from '@/lib/site-look';
 import { SitePreview } from './preview';
 import { setLanguage } from './site-draft';
 import { websitePath } from './use-website';
 
 const designs: { design: SiteDesign; name: string; text: string }[] = [
+  {
+    design: 'sunrise',
+    name: 'Sunrise',
+    text: 'Friendly and rounded, with a drawn scene.',
+  },
   {
     design: 'signboard',
     name: 'Signboard',
@@ -24,12 +37,22 @@ const designs: { design: SiteDesign; name: string; text: string }[] = [
     name: 'Letterhead',
     text: 'Calm and formal, like a doctor’s letterhead.',
   },
-  {
-    design: 'courtyard',
-    name: 'Courtyard',
-    text: 'Warm and rounded, for families and wellness.',
-  },
 ];
+
+const paletteNames: Record<SitePalette, string> = {
+  teal: 'Teal',
+  blue: 'Blue',
+  plum: 'Plum',
+  marigold: 'Marigold',
+  brand: 'Your brand colour',
+};
+const pictureNames: Record<SitePictures, string> = {
+  general: 'General clinic',
+  dental: 'Dental',
+  physiotherapy: 'Physiotherapy',
+  ayurveda: 'Ayurveda',
+  laboratory: 'Laboratory',
+};
 
 const withDesign = (site: LiveSite, design: SiteDesign): LiveSite => ({
   ...site,
@@ -126,11 +149,13 @@ export function ChooseDesign({
 
 export function LookForm({
   content,
+  brandColor,
   organizationId,
   onSave,
   onClose,
 }: {
   content: SiteContent;
+  brandColor: string | null;
   organizationId: string;
   onSave: (edit: (content: SiteContent) => SiteContent) => Promise<unknown>;
   onClose: () => void;
@@ -138,14 +163,24 @@ export function LookForm({
   const [look, setLook] = useState(content);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<unknown>();
+  const picturesId = useId();
+  const palettes = designPalettes[look.design];
+  const palette =
+    look.palette === 'brand' && !brandColor ? 'teal' : look.palette;
 
   async function submit(event: FormEvent) {
     event.preventDefault();
     setError(undefined);
     setSaving(true);
     try {
-      const { design, languages } = look;
-      await onSave((current) => ({ ...current, design, languages }));
+      const { design, pictures, languages } = look;
+      await onSave((current) => ({
+        ...current,
+        design,
+        palette,
+        pictures,
+        languages,
+      }));
       onClose();
     } catch (caught) {
       setError(caught);
@@ -173,7 +208,8 @@ export function LookForm({
             </label>
           ))}
           <p className="field-hint">
-            The logo and colour come from{' '}
+            Your logo{palettes ? ' and brand colour come' : ' and colour come'}{' '}
+            from{' '}
             <Link
               className="text-link"
               href={`/dashboard/${organizationId}/settings?tab=branding`}
@@ -183,6 +219,65 @@ export function LookForm({
             .
           </p>
         </fieldset>
+        {palettes && (
+          <>
+            <fieldset className="field">
+              <legend className="field-label">Colours</legend>
+              <div className="check-list">
+                {sitePalettes.map((name) => {
+                  const colors = name === 'brand' ? null : palettes[name];
+                  return (
+                    <label className="check" key={name}>
+                      <input
+                        type="radio"
+                        name="palette"
+                        checked={(palette ?? 'teal') === name}
+                        disabled={!colors && !brandColor}
+                        onChange={() => setLook({ ...look, palette: name })}
+                      />
+                      <span className="site-colors" aria-hidden="true">
+                        {(colors
+                          ? [colors.ink, colors.hill, colors.sun]
+                          : brandColor
+                            ? [brandColor]
+                            : []
+                        ).map((color) => (
+                          <span key={color} style={{ background: color }} />
+                        ))}
+                      </span>
+                      {paletteNames[name]}
+                    </label>
+                  );
+                })}
+              </div>
+              {!brandColor && (
+                <p className="field-hint">
+                  Choose a colour in Branding to use your own.
+                </p>
+              )}
+            </fieldset>
+            <div className="field">
+              <label htmlFor={picturesId}>Drawings</label>
+              <select
+                id={picturesId}
+                className="input"
+                value={look.pictures ?? 'general'}
+                onChange={({ target }) =>
+                  setLook({ ...look, pictures: target.value as SitePictures })
+                }
+              >
+                {sitePictures.map((name) => (
+                  <option key={name} value={name}>
+                    {pictureNames[name]}
+                  </option>
+                ))}
+              </select>
+              <p className="field-hint">
+                Shown beside doctors who have no photo.
+              </p>
+            </div>
+          </>
+        )}
         <fieldset className="field">
           <legend className="field-label">Languages</legend>
           <div className="check-list">
