@@ -1,6 +1,7 @@
 'use client';
 
 import type { OrganizationWebsite } from '@qms/types';
+import { customSites, type CustomSiteName } from '@qms/validation';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 import { ConfirmDialog, Dialog } from '@/components/dialog';
@@ -12,7 +13,7 @@ import { api } from '@/lib/api';
 import { dateTimeLabel } from '@/lib/presentation';
 import { useToast } from '@/providers/query-provider';
 
-/** A clinic's website as the operator sees it: only its addresses can change. */
+/** A clinic's website as the operator sees it: its addresses and its design. */
 export function OrganizationWebsitePanel({
   organizationId,
 }: {
@@ -21,7 +22,9 @@ export function OrganizationWebsitePanel({
   const path = `/admin/organizations/${organizationId}/website`;
   const client = useQueryClient();
   const toast = useToast();
-  const [open, setOpen] = useState<'address' | 'connect' | 'remove'>();
+  const [open, setOpen] = useState<
+    'address' | 'design' | 'connect' | 'remove'
+  >();
   const [error, setError] = useState<unknown>();
   const close = () => setOpen(undefined);
   /** Sends a change and shows the website it returns. */
@@ -57,7 +60,7 @@ export function OrganizationWebsitePanel({
         </p>
       </Card>
     );
-  const { address, host, domain, published } = website;
+  const { address, host, domain, published, customSite } = website;
   return (
     <Card
       title="Website"
@@ -69,6 +72,13 @@ export function OrganizationWebsitePanel({
             onClick={() => setOpen('address')}
           >
             Change address
+          </button>
+          <button
+            type="button"
+            className="btn btn-sm"
+            onClick={() => setOpen('design')}
+          >
+            Custom design
           </button>
           <button
             type="button"
@@ -101,6 +111,15 @@ export function OrganizationWebsitePanel({
             </dd>
           </div>
           <div>
+            <dt>Custom design</dt>
+            <dd>
+              {customSite
+                ? (customSites[customSite as CustomSiteName]?.label ??
+                  customSite)
+                : 'None'}
+            </dd>
+          </div>
+          <div>
             <dt>Own domain</dt>
             <dd className="row">
               {domain ? (
@@ -122,6 +141,45 @@ export function OrganizationWebsitePanel({
           />
         )}
       </div>
+      {open === 'design' && (
+        <Dialog
+          title="Connect a custom design"
+          description="Visitors see it once the plan has Custom website and the clinic publishes. None goes back to the basic design at once."
+          onClose={close}
+        >
+          <RecordForm
+            groups={[
+              {
+                fields: [
+                  {
+                    name: 'customSite',
+                    label: 'Custom design',
+                    full: true,
+                    hint: 'Each design belongs to one clinic.',
+                    options: Object.entries(customSites).map(
+                      ([value, { label }]) => ({ value, label }),
+                    ),
+                  },
+                ],
+              },
+            ]}
+            initial={{ customSite: customSite ?? '' }}
+            submitLabel="Save"
+            onSave={async (body) => {
+              const next = await send('PUT', 'custom-site', {
+                customSite: body.customSite || null,
+              });
+              toast(
+                next.customSite
+                  ? 'Custom design connected'
+                  : 'The website has its basic design',
+              );
+              close();
+            }}
+            onCancel={close}
+          />
+        </Dialog>
+      )}
       {open === 'connect' && (
         <Dialog
           title="Connect the clinic’s domain"

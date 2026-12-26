@@ -24,6 +24,8 @@ No status is stored. The API works out whether a plan is active, in grace or pau
 
 `Website` holds one organization's free address, its draft and the version visitors see. Without a published version the site is offline. `WebsiteVersion` keeps every published version with its number and publisher, and rows are never changed or deleted. The published version is referenced through `(organization_id, id)`, so a site can only show its own versions.
 
+`custom_site` names the design made for one clinic, in `apps/web/src/custom-sites`, and is null for a basic design. It is unique, so a design can't be given to a second clinic. Each version records the design it was published with.
+
 Drafts and versions are JSON documents checked by `siteContentSchema` in `@qms/validation`. They hold typed text, page order and photo ids. Doctors, fees, hours and contact details are read from their own tables and never copied in. Old versions must stay readable, so a new field in the schema has to be optional and a section type cannot be removed.
 
 ## Tenant constraints

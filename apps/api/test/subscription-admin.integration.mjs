@@ -437,10 +437,9 @@ test('a platform administrator manages plans and payments', async (t) => {
       (await save({ ...website, websiteTier: undefined })).status,
       400,
     );
-    assert.equal(
-      (await save({ ...website, websiteTier: 'CUSTOM' })).status,
-      400,
-    );
+    assert.equal((await save({ ...website, websiteTier: 'BIG' })).status, 400);
+    const custom = await save({ ...website, websiteTier: 'CUSTOM' });
+    assert.equal(custom.body.features[0].websiteTier, 'CUSTOM');
     assert.equal((await save(tokens({ websiteTier: 'HOME' }))).status, 400);
     const { body } = await save(tokens(), website);
     assert.deepEqual(

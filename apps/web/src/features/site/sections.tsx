@@ -27,7 +27,7 @@ import {
   slotsLabel,
   weekdayShort,
 } from '@/lib/presentation';
-import { siteHref, sitePages } from '@/lib/site';
+import { customSiteOf, siteHref, sitePages } from '@/lib/site';
 import { Drawing, Mandala, PulseLine, SunriseScene } from './drawings';
 import { library, usualPhotos } from './library';
 
@@ -38,13 +38,18 @@ export type SiteProps<S extends PublicSite = LiveSite> = {
   booking: string | null;
 };
 
+/** Which basic design draws its extras. A custom site draws its own. */
+export const designOf = (site: LiveSite) =>
+  customSiteOf(site) ? null : site.content.design;
+
 type Branch = PublicSite['branches'][number];
 type Facts = [name: string, value: ReactNode][];
 type DaySlots = WeeklyHours[number];
 
-const telephone = (phone: string) => `tel:${phone.replace(/[^+\d]/g, '')}`;
+export const telephone = (phone: string) =>
+  `tel:${phone.replace(/[^+\d]/g, '')}`;
 
-const addressText = (branch: Branch, lang: SiteLanguage) => {
+export const addressText = (branch: Branch, lang: SiteLanguage) => {
   const say = sayIn(lang);
   return [
     say(branch, 'addressLine1'),
@@ -55,7 +60,7 @@ const addressText = (branch: Branch, lang: SiteLanguage) => {
     .join(', ');
 };
 
-function FactList({ facts }: { facts: Facts }) {
+export function FactList({ facts }: { facts: Facts }) {
   const known = facts.filter(([, value]) => value);
   return known.length ? (
     <dl className="facts">
@@ -70,7 +75,7 @@ function FactList({ facts }: { facts: Facts }) {
 }
 
 /** A range such as 9:00 AM–1:00 PM never breaks across lines. */
-const Slots = ({ hours }: { hours: string }) => (
+export const Slots = ({ hours }: { hours: string }) => (
   <span className="slots">
     {hours.split(', ').map((slot, index) => (
       <Fragment key={slot}>
@@ -123,7 +128,7 @@ function WeekTimings({
   /** Leaves out the days off. */
   onlyOpen?: boolean;
 }) {
-  const { design } = site.content;
+  const design = designOf(site);
   if (design === 'arch')
     return (
       <dl className="week">
@@ -154,11 +159,11 @@ function WeekTimings({
   );
 }
 
-const hoursFacts = (
+export const hoursFacts = (
   weeklyHours: WeeklyHours,
   lang: SiteLanguage,
   onlyOpen?: boolean,
-  design?: SiteDesign,
+  design?: SiteDesign | null,
 ): Facts =>
   hoursSummary(weeklyHours, lang)
     .filter(({ slots }) => !onlyOpen || slots.length)
@@ -171,7 +176,7 @@ const hoursFacts = (
     ]);
 
 /** Where a photo is and what it shows. Null when an uploaded file is gone. */
-function photoOf(
+export function photoOf(
   photo: SitePhoto | SiteLibraryPhoto,
   site: LiveSite,
   lang: SiteLanguage,
@@ -236,11 +241,9 @@ export function SiteButtons({
   return buttons.length ? <p className="buttons">{buttons}</p> : null;
 }
 
-/** The clinic's name board: usual hours today and the doctors who sit today. */
-function TodayBoard({ site, lang }: SiteProps) {
-  const say = sayIn(lang);
+/** The usual hours today, and the doctors who sit today, at each branch. */
+export function todayAt({ site, lang }: Pick<SiteProps, 'site' | 'lang'>) {
   const { timezone } = site.organization;
-  const bars = site.content.design === 'pulse';
   const now = new Date();
   const weekday = (locale: string, length: 'long' | 'short') =>
     new Intl.DateTimeFormat(locale, {
@@ -259,18 +262,34 @@ function TodayBoard({ site, lang }: SiteProps) {
         return slots?.length ? [{ doctor, slots }] : [];
       }),
     }))
-    .filter(({ branch, doctors }) => branch.weeklyHours || doctors.length);
+    .filter(({ branch, doctors }) => branch.weeklyHours || doctors.length)
+    .map(({ branch, doctors }) => ({
+      branch,
+      doctors,
+      slots: branch.weeklyHours && (branch.weeklyHours[day] ?? []),
+    }));
+  return {
+    title: siteWords[lang].today(weekday(`${lang}-IN`, 'long')),
+    boards,
+  };
+}
+
+/** The clinic's name board. */
+function TodayBoard({ site, lang }: SiteProps) {
+  const say = sayIn(lang);
+  const bars = designOf(site) === 'pulse';
+  const { title, boards } = todayAt({ site, lang });
   if (!boards.length) return null;
   return (
     <aside className="board" aria-labelledby="today">
-      <h2 id="today">{siteWords[lang].today(weekday(`${lang}-IN`, 'long'))}</h2>
-      {boards.map(({ branch, doctors }) => (
+      <h2 id="today">{title}</h2>
+      {boards.map(({ branch, doctors, slots: open }) => (
         <div key={branch.slug} className="board-branch">
           {site.branches.length > 1 && <h3>{say(branch, 'name')}</h3>}
-          {branch.weeklyHours && (
+          {open && (
             <p className="board-hours">
-              <Slots hours={slotsLabel(branch.weeklyHours[day] ?? [], lang)} />
-              {bars && <DayBar slots={branch.weeklyHours[day] ?? []} />}
+              <Slots hours={slotsLabel(open, lang)} />
+              {bars && <DayBar slots={open} />}
             </p>
           )}
           <FactList
@@ -383,6 +402,58 @@ export function DoctorPhoto({
   );
 }
 
+/** What a service costs at each branch, and with a doctor who charges more. */
+export function Offers({
+  site,
+  lang,
+  service,
+  doctor,
+}: Pick<SiteProps, 'site' | 'lang'> & {
+  service: PublicSiteService;
+  doctor?: PublicSiteDoctor | undefined;
+}) {
+  const say = sayIn(lang);
+  const several = site.branches.length > 1;
+  return service.offers.map((offer) => {
+    const branch = site.branches.find(({ slug }) => slug === offer.branch);
+    const others = doctor
+      ? []
+      : offer.doctors.flatMap(({ id, feePaise }) => {
+          const other = site.doctors.find((item) => item.id === id);
+          return other && feePaise !== null ? [{ other, feePaise }] : [];
+        });
+    return (
+      <div key={offer.branch} className="offer">
+        <FactList
+          facts={[
+            ...(several && branch
+              ? ([
+                  [say(branch, 'name'), feeText(feeAt(offer, doctor), lang)],
+                ] as Facts)
+              : []),
+            ...others.map(({ other, feePaise }): Facts[number] => [
+              [
+                several && branch && say(branch, 'name'),
+                say(other, 'displayName'),
+              ]
+                .filter(Boolean)
+                .join(', '),
+              feeText(feePaise, lang),
+            ]),
+          ]}
+        />
+        {offer.feeNote && <p className="note">{say(offer, 'feeNote')}</p>}
+      </div>
+    );
+  });
+}
+
+/** On a doctor's own page the fee shown is that doctor's. */
+const feeAt = (
+  { doctors, feePaise }: PublicSiteService['offers'][number],
+  doctor?: PublicSiteDoctor,
+) => doctors.find(({ id }) => id === doctor?.id)?.feePaise ?? feePaise;
+
 export function Services({
   site,
   lang,
@@ -391,14 +462,6 @@ export function Services({
 }: SiteProps & { doctor?: PublicSiteDoctor; item: 'h2' | 'h3' }) {
   const say = sayIn(lang);
   const several = site.branches.length > 1;
-  const branches = new Map(site.branches.map((item) => [item.slug, item]));
-  const doctors = new Map(site.doctors.map((item) => [item.id, item]));
-  type Offer = PublicSiteService['offers'][number];
-  // On a doctor's own page the fee shown is that doctor's.
-  const amount = (offer: Offer) =>
-    offer.doctors.find(({ id }) => id === doctor?.id)?.feePaise ??
-    offer.feePaise;
-  const fee = (offer: Offer) => feeText(amount(offer), lang);
   const services = site.services
     .map((service) => ({
       ...service,
@@ -407,9 +470,9 @@ export function Services({
       ),
     }))
     .filter(({ offers }) => offers.length);
-  const { design, pictures } = site.content;
+  const { pictures } = site.content;
   // A short list has room for pictures in Pulse.
-  const drawn = design === 'pulse' && services.length < 5;
+  const drawn = designOf(site) === 'pulse' && services.length < 5;
   return (
     <ul className="services">
       {services.map((service, index) => (
@@ -423,46 +486,17 @@ export function Services({
           <div className="service-name">
             <Item>{say(service, 'name')}</Item>
             {!several && service.offers[0] && (
-              <p className={amount(service.offers[0]) === null ? 'ask' : 'fee'}>
-                {fee(service.offers[0])}
+              <p
+                className={
+                  feeAt(service.offers[0], doctor) === null ? 'ask' : 'fee'
+                }
+              >
+                {feeText(feeAt(service.offers[0], doctor), lang)}
               </p>
             )}
           </div>
           {service.description && <p>{say(service, 'description')}</p>}
-          {service.offers.map((offer) => {
-            const branch = branches.get(offer.branch);
-            const others = doctor
-              ? []
-              : offer.doctors.flatMap(({ id, feePaise }) => {
-                  const other = doctors.get(id);
-                  return other && feePaise !== null
-                    ? [{ other, feePaise }]
-                    : [];
-                });
-            return (
-              <div key={offer.branch} className="offer">
-                <FactList
-                  facts={[
-                    ...(several && branch
-                      ? ([[say(branch, 'name'), fee(offer)]] as Facts)
-                      : []),
-                    ...others.map(({ other, feePaise }): Facts[number] => [
-                      [
-                        several && branch && say(branch, 'name'),
-                        say(other, 'displayName'),
-                      ]
-                        .filter(Boolean)
-                        .join(', '),
-                      feeText(feePaise, lang),
-                    ]),
-                  ]}
-                />
-                {offer.feeNote && (
-                  <p className="note">{say(offer, 'feeNote')}</p>
-                )}
-              </div>
-            );
-          })}
+          <Offers site={site} lang={lang} service={service} doctor={doctor} />
         </li>
       ))}
     </ul>
@@ -577,28 +611,48 @@ export function Paragraphs({ text }: { text: string }) {
     ));
 }
 
-export function Section({
-  section,
-  title,
-  first,
-  ...props
-}: SiteProps & {
+export type SectionProps = SiteProps & {
   section: SiteSection;
   /** The intro that names the home page. */
   title: boolean;
   /** The first section under a page title, which already names it. */
   first: boolean;
-}) {
+};
+
+/** What a section is called. Under a page title it needs no name of its own. */
+export function headingOf(
+  section: SiteSection,
+  lang: SiteLanguage,
+  first: boolean,
+) {
+  const t = siteWords[lang];
+  const usual = {
+    intro: '',
+    text: '',
+    list: '',
+    doctors: clinicWords[lang].doctors,
+    services: clinicWords[lang].services,
+    timings: t.timings,
+    contact: t.contact,
+    photos: t.photos,
+    questions: t.questions,
+    steps: t.steps,
+    reasons: t.reasons,
+  }[section.type];
+  return textIn(section.heading, lang) || (first ? '' : usual);
+}
+
+export function Section({ section, title, first, ...props }: SectionProps) {
   const { site, lang } = props;
   const say = sayIn(lang);
-  const t = siteWords[lang];
   const written = textIn(section.heading, lang);
 
   if (section.type === 'intro') {
     const Title = title ? 'h1' : 'h2';
     const text = textIn(section.text, lang);
     const name = say(site.organization, 'name');
-    const { design, pictures = 'general' } = site.content;
+    const { pictures = 'general' } = site.content;
+    const design = designOf(site);
     const own = section.photo && photoOf(section.photo, site, lang);
     // Sunrise opens with a scene, and the other designs always with a photo.
     const scene = design === 'sunrise' && title;
@@ -640,22 +694,11 @@ export function Section({
     );
   }
 
-  const usual = {
-    text: '',
-    list: '',
-    doctors: clinicWords[lang].doctors,
-    services: clinicWords[lang].services,
-    timings: t.timings,
-    contact: t.contact,
-    photos: t.photos,
-    questions: t.questions,
-    steps: t.steps,
-    reasons: t.reasons,
-  }[section.type];
-  const heading = written || (first ? '' : usual);
+  const heading = headingOf(section, lang, first);
   const Item = heading ? 'h3' : 'h2';
   const doctorsPage = sitePages(site).some(({ id }) => id === 'doctors');
-  const { design, pictures = 'general' } = site.content;
+  const { pictures = 'general' } = site.content;
+  const design = designOf(site);
 
   return (
     <section

@@ -11,7 +11,13 @@ import type {
   SiteText,
   Website,
 } from '@qms/types';
-import { homeTierPages, siteAddressOf, siteDomain } from '@qms/validation';
+import {
+  customSites,
+  homeTierPages,
+  siteAddressOf,
+  siteDomain,
+  type CustomSiteName,
+} from '@qms/validation';
 
 /** Whether visitors of this host get a clinic's site instead of our app. */
 function isSiteHost(host: string, sitesDomain: string, appHost?: string) {
@@ -74,6 +80,21 @@ export function recordState({ ok, value, found }: SiteDomainRecord) {
   return found.includes(value)
     ? `Also leads to ${others}. Remove that record`
     : `Leads to ${others} now. Change it to this value`;
+}
+
+/** The design made for this clinic alone. Null for one of the basic designs. */
+export function customSiteOf(site: PublicSite | null): CustomSiteName | null {
+  const name = site?.state === 'LIVE' ? site.customSite : null;
+  // The API can be newer than this app and name one we don't have yet.
+  return name && Object.hasOwn(customSites, name)
+    ? (name as CustomSiteName)
+    : null;
+}
+
+/** Whether the site belongs to an invented clinic that shows what we can make. */
+export function isDemo(site: PublicSite) {
+  const name = customSiteOf(site);
+  return !!name && customSites[name].demo;
 }
 
 const hasText = (text?: SiteText) => Object.values(text ?? {}).some(Boolean);

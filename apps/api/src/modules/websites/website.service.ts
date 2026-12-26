@@ -55,7 +55,9 @@ type Version = Prisma.WebsiteVersionGetPayload<{
 
 const websiteSource = {
   include: {
-    publishedVersion: { select: { ...versionSelect, content: true } },
+    publishedVersion: {
+      select: { ...versionSelect, content: true, customSite: true },
+    },
   },
 } satisfies Prisma.WebsiteDefaultArgs;
 type Source = Prisma.WebsiteGetPayload<typeof websiteSource>;
@@ -209,6 +211,7 @@ export class WebsiteService {
           organizationId,
           number: (latest.number ?? 0) + 1,
           content: draft as Prisma.InputJsonValue,
+          customSite: current.customSite,
           publishedByUserId: actorUserId,
         },
       });
@@ -325,6 +328,38 @@ export class WebsiteService {
         throw new ConflictException(
           `Another clinic has this address. ${await this.freeAddress(this.prisma, address)} is free.`,
         );
+      throw error;
+    }
+  }
+
+  /** Visitors see a newly connected design from the next publish. */
+  async setCustomSite(
+    actorUserId: string,
+    organizationId: string,
+    customSite: string | null,
+  ): Promise<OrganizationWebsite> {
+    try {
+      return await this.prisma.$transaction(async (tx) => {
+        const before = await this.lock(tx, organizationId);
+        if (before.customSite === customSite)
+          return this.toOperatorView(before);
+        const website = await tx.website.update({
+          where: { organizationId },
+          data: { customSite, updatedAt: before.updatedAt },
+          ...websiteSource,
+        });
+        await this.audit(
+          tx,
+          actorUserId,
+          organizationId,
+          'website.custom_site_changed',
+          { before: before.customSite, after: customSite },
+        );
+        return this.toOperatorView(website);
+      });
+    } catch (error) {
+      if (hasPrismaCode(error, 'P2002'))
+        throw new ConflictException('This design belongs to another clinic');
       throw error;
     }
   }
@@ -573,6 +608,7 @@ export class WebsiteService {
             }
           : null,
       published: publishedVersion && toVersion(publishedVersion),
+      customSite: website.customSite,
     };
   }
 
@@ -588,6 +624,7 @@ export class WebsiteService {
       legalApproved: !!legalApprovedAt,
       changed:
         !publishedVersion ||
+        publishedVersion.customSite !== website.customSite ||
         !isDeepStrictEqual(
           draft,
           siteContentSchema.parse(publishedVersion.content),

@@ -151,7 +151,7 @@ test('a website is sold in a size, and nothing else is', () => {
   assert.doesNotThrow(() => checkFeatures([website]));
   assert.throws(() => checkFeatures([{ feature: 'WEBSITE' }]), {
     status: 400,
-    message: /Home page or Full website/,
+    message: /size of the website/,
   });
   assert.throws(
     () => checkFeatures([{ feature: 'TOKENS', websiteTier: 'FULL' }]),

@@ -99,9 +99,10 @@ sources as every other site:
 - **Text and photos** come from the website editor, with its languages, warnings,
   preview, publishing and history.
 
-The custom part is the layout, drawings, type, colours and movement. Each section of
-the page has its own custom look, found by the section's id. A section the clinic adds
-later has no such look, so it gets the custom site's general section style.
+The custom part is the layout, drawings, type, colours and movement. Each type of
+section has its own custom look, so a section the clinic adds later gets it too. Where a
+design treats one section in a special way, such as the closing words of Pearl Dental, it
+finds that section by its id.
 
 This keeps the whole Phase 3 machinery: own domain, HTTPS, pausing for late payment,
 sitemap, language addresses, Terms and Privacy.
@@ -255,6 +256,8 @@ Two migrations, in this repository's conventions.
 
 **`websites`** gains `custom_site` TEXT, null for a basic design. It is the name of the
 folder and is unique, so one clinic's design can never be given to another.
+**`website_versions`** gains the same column: the design a version was published with.
+Visitors keep the old design until the clinic publishes with the new one.
 
 **`website_requests`** (new):
 

@@ -1,5 +1,5 @@
 import { loadSite } from '@/features/site/load-site';
-import { siteHref, sitePages } from '@/lib/site';
+import { isDemo, siteHref, sitePages } from '@/lib/site';
 import { movedOrigin, siteOrigin } from '@/lib/site-environment';
 
 /** Every page in every language, each naming its other languages. */
@@ -18,7 +18,8 @@ export async function GET(
         'Cache-Control': 'no-store',
       },
     });
-  if (site?.state !== 'LIVE') return new Response(null, { status: 404 });
+  if (site?.state !== 'LIVE' || isDemo(site))
+    return new Response(null, { status: 404 });
   const origin = siteOrigin(hostHeader);
   const { languages } = site.content;
   const paths = sitePages(site).flatMap(({ id, slug }) =>

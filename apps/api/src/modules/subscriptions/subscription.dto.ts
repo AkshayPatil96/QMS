@@ -1,6 +1,6 @@
 import { applyDecorators } from '@nestjs/common';
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
-import { FeatureKey, PaymentMethod } from '@qms/database';
+import { FeatureKey, PaymentMethod, WebsiteTier } from '@qms/database';
 import { feeLimitPaise } from '@qms/validation';
 import { Type } from 'class-transformer';
 import {
@@ -8,7 +8,6 @@ import {
   IsArray,
   IsDate,
   IsEnum,
-  IsIn,
   IsInt,
   Max,
   Min,
@@ -31,12 +30,12 @@ class SubscriptionFeatureDto {
   feature!: FeatureKey;
 
   @ApiPropertyOptional({
-    enum: ['HOME', 'FULL'],
+    enum: WebsiteTier,
     description: 'Required for WEBSITE and refused for other features',
   })
   @ifProvided()
-  @IsIn(['HOME', 'FULL'])
-  websiteTier?: 'HOME' | 'FULL';
+  @IsEnum(WebsiteTier)
+  websiteTier?: WebsiteTier;
 
   @ApiProperty({ description: 'Paise per month. 0 is free.' })
   @PricePaise()

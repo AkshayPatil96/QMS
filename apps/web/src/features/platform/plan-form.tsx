@@ -1,6 +1,10 @@
 'use client';
 
-import type { FeatureKey, OrganizationSubscription } from '@qms/types';
+import type {
+  FeatureKey,
+  OrganizationSubscription,
+  WebsiteTier,
+} from '@qms/types';
 import {
   availableFeatures,
   feeLimitPaise,
@@ -28,6 +32,14 @@ const hasQueue = (on: FeatureKey[]) =>
 // between steps with its other fields.
 const chosen = (values: FormValues) =>
   (values.features ?? '').split(',').filter(Boolean) as FeatureKey[];
+
+const tiers: [WebsiteTier, string][] = [
+  ['HOME', 'One page, with Terms and Privacy.'],
+  ['FULL', 'Every page, and pages the clinic adds.'],
+  ['CUSTOM', 'Every page, in a design made for this clinic. Always charged.'],
+];
+const tierOf = (values: FormValues) =>
+  (values.websiteTier || 'HOME') as WebsiteTier;
 
 export const newPlan: FormValues = {
   features: 'TOKENS',
@@ -67,10 +79,7 @@ export function planPayload(values: FormValues) {
       .map((feature) => ({
         feature,
         ...(feature === 'WEBSITE' && {
-          websiteTier:
-            values.websiteTier === 'FULL'
-              ? ('FULL' as const)
-              : ('HOME' as const),
+          websiteTier: tierOf(values),
         }),
         pricePaise: paise(`price_${feature}`),
         endsOn: values[`endsOn_${feature}`] || null,
@@ -163,20 +172,13 @@ export function PlanFields({ values }: { values: FormValues }) {
                   role="radiogroup"
                   aria-label="Website size"
                 >
-                  {(
-                    [
-                      ['HOME', 'One page, with Terms and Privacy.'],
-                      ['FULL', 'Every page, and pages the clinic adds.'],
-                    ] as const
-                  ).map(([tier, text]) => (
+                  {tiers.map(([tier, text]) => (
                     <label className="choice" key={tier}>
                       <input
                         type="radio"
                         name="websiteTier"
                         value={tier}
-                        defaultChecked={
-                          (values.websiteTier === 'FULL') === (tier === 'FULL')
-                        }
+                        defaultChecked={tier === tierOf(values)}
                       />
                       <span>
                         <strong>{websiteTierLabels[tier]}</strong>
@@ -187,6 +189,12 @@ export function PlanFields({ values }: { values: FormValues }) {
                   <p className="field-hint" role="status">
                     {offer} You set the price.
                   </p>
+                  {values.websiteTier === 'CUSTOM' && (
+                    <p className="field-hint">
+                      Without Custom website, visitors see the basic design at
+                      once.
+                    </p>
+                  )}
                 </div>
               )}
               {on.includes(feature) && (

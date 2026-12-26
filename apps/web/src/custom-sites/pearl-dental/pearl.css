@@ -1,0 +1,1381 @@
+/* Pearl Dental: soft pinks, round shapes and one thread with pearls on it. The
+   header, menus, buttons and lists start from features/site/site.css. */
+
+.pearl-dental {
+  --ink: #7b3f62;
+  --text: #3b2232;
+  --quiet: #7a4a66;
+  --paper: #fff;
+  --sky: #fcf4f7;
+  --ground: #f5e6ec;
+  --line: #ecd5df;
+  --thread: #d5aec2;
+  --pink: #f4d7e2;
+  --yellow: #f8e8bb;
+  --red: #c2566f;
+  --pearl: radial-gradient(
+    circle at 32% 28%,
+    #fff 0%,
+    #fff3f9 24%,
+    #f2c3d9 62%,
+    #d5aec2 100%
+  );
+  --width: 76rem;
+  --edge: max(clamp(1.25rem, 5vw, 2.5rem), (100cqw - var(--width)) / 2);
+  --gap: clamp(4rem, 8vw, 7rem);
+  --corner: 99px;
+  --card-corner: clamp(2rem, 4vw, 3rem);
+  --body: var(--font-anek-latin), var(--font-anek-devanagari);
+  --display: var(--body);
+  --bold: 800;
+  --tight: 1.02;
+  --shade: var(--ground);
+  --hill: #ecd5df;
+  --tree: #d5aec2;
+  --sun: #f0cf74;
+  --roof: #eda9bf;
+  --door: #b98aa5;
+  display: contents;
+  color: var(--text);
+  font-family: var(--body), sans-serif;
+  font-size: 1.25rem;
+}
+
+/* Joined letters must not be moved closer, and tall marks need more room. */
+.pearl-dental:is(:lang(mr), :lang(hi)) {
+  --tight: 1.24;
+}
+
+.pearl-dental:lang(en) :is(h1, .section h2, .big-fee, .first-fee strong) {
+  letter-spacing: -0.025em;
+}
+
+.pearl-dental :is(h1, h2) {
+  font-stretch: 118%;
+}
+
+.pearl-dental h3 {
+  font-stretch: 108%;
+  font-weight: 700;
+}
+
+.pearl-dental .section h2 {
+  font-size: clamp(2.125rem, 4.4vw, 3.75rem);
+  line-height: var(--tight);
+}
+
+.pearl-dental p {
+  text-wrap: pretty;
+}
+
+.pearl {
+  border-radius: 50%;
+  background: var(--pearl);
+}
+
+.pearl-dental .thread {
+  overflow: visible;
+}
+
+.pearl-dental .thread path {
+  fill: none;
+  stroke: var(--thread);
+  stroke-width: 3;
+  vector-effect: non-scaling-stroke;
+}
+
+/* Header */
+
+.pearl-dental .head,
+.pearl-dental .page-head,
+.pearl-dental .opening {
+  background: var(--sky);
+}
+
+.pearl-dental .head-inner {
+  padding-block: 1.25rem;
+}
+
+.pearl-dental .name {
+  font-size: 1.5rem;
+  font-stretch: 112%;
+  font-weight: 700;
+}
+
+.pearl-dental .name:not(:has(img))::before {
+  content: '';
+  flex: none;
+  width: 2.75rem;
+  height: 2.75rem;
+  border-radius: 50%;
+  background: var(--pearl);
+}
+
+.pearl-dental .head nav a {
+  font-size: 1.125rem;
+}
+
+.pearl-dental .menu-small summary {
+  padding-block: 0.5rem 0.25rem;
+}
+
+.pearl-dental .menu-small nav a {
+  padding-block-start: 0.25rem;
+}
+
+.pearl-dental .languages ul {
+  gap: 0;
+  width: fit-content;
+  padding: 0.25rem;
+  border-radius: 99px;
+  background: var(--paper);
+}
+
+.pearl-dental .languages a {
+  padding: 0.375rem 1rem 0.125rem;
+  border-radius: 99px;
+}
+
+.pearl-dental .languages a[aria-current] {
+  background: var(--ink);
+  color: #fff;
+  text-decoration: none;
+}
+
+/* Buttons */
+
+.pearl-dental .button {
+  min-height: 3.75rem;
+  padding: 1.125rem 2rem 0.875rem;
+  border: 2px solid var(--ink);
+  background: transparent;
+  color: var(--ink);
+}
+
+.pearl-dental .button.main {
+  background: var(--ink);
+  color: #fff;
+  font-weight: 700;
+}
+
+.pearl-dental .button.main:hover {
+  background: var(--text);
+}
+
+/* The opening: a round photo that opens like a shell, and a pearl on its way */
+
+.opening {
+  display: grid;
+  gap: 3rem;
+  padding: clamp(1.5rem, 4vw, 3.5rem) var(--edge) clamp(9rem, 14vw, 12rem);
+  overflow: clip;
+}
+
+.opening-copy {
+  position: relative;
+  z-index: 1;
+  display: grid;
+  align-content: center;
+  justify-items: start;
+  gap: 1.5rem;
+}
+
+.opening h1 {
+  font-size: clamp(2.875rem, 6.2vw, 5.5rem);
+  font-stretch: 122%;
+  line-height: calc(var(--tight) * 0.96);
+}
+
+.opening h1[data-long] {
+  font-size: clamp(2.375rem, 4.6vw, 4.125rem);
+}
+
+.opening .lead {
+  max-width: 29rem;
+  line-height: 1.45;
+}
+
+.opening .buttons {
+  margin-block-start: 0.75rem;
+}
+
+.opening .button:not(.main) {
+  background: var(--sky);
+}
+
+.opening-picture {
+  position: relative;
+  width: 100%;
+  max-width: 41rem;
+  aspect-ratio: 1;
+}
+
+.opening .thread {
+  position: absolute;
+  inset: -12% auto auto -34%;
+  width: 142%;
+  height: 126%;
+}
+
+.shell {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  border-radius: 50%;
+}
+
+.shell img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+/* The two halves are only seen while they open. */
+.shell::before,
+.shell::after {
+  --hinge: 100%;
+  content: '';
+  position: absolute;
+  inset: 0 0 50%;
+  background:
+    radial-gradient(circle at 50% var(--hinge), #fff9 0 12%, #fff0 60%),
+    repeating-conic-gradient(
+      at 50% var(--hinge),
+      #f2c3d9 0 7.5deg,
+      #f9e3ec 7.5deg 15deg
+    );
+  transform: scaleY(0);
+  transform-origin: top;
+}
+
+.shell::after {
+  --hinge: 0%;
+  inset: 50% 0 0;
+  transform-origin: bottom;
+}
+
+.first-fee,
+.today {
+  position: absolute;
+}
+
+.first-fee {
+  inset: auto auto -2% -4%;
+  display: grid;
+  align-content: center;
+  justify-items: center;
+  gap: 0.375rem;
+  width: 37%;
+  padding: 0.5rem;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background: var(--yellow);
+  font-size: clamp(0.9375rem, 1.5vw, 1.25rem);
+  font-weight: 600;
+  line-height: 1.1;
+  text-align: center;
+}
+
+.first-fee strong {
+  font-size: clamp(2.125rem, 4.4vw, 3.75rem);
+  font-stretch: 112%;
+  font-weight: 800;
+  line-height: 0.95;
+}
+
+.first-fee strong[data-long] {
+  font-size: clamp(1.125rem, 2vw, 1.75rem);
+  letter-spacing: 0;
+}
+
+.today {
+  inset: auto 3% 4% auto;
+  display: grid;
+  gap: 0.5rem;
+  max-width: 58%;
+  padding: 1.25rem 1.75rem 1rem;
+  border-radius: 2rem;
+  background: var(--ink);
+  color: #fff;
+  font-size: clamp(1rem, 1.3vw, 1.125rem);
+  line-height: 1.3;
+}
+
+.today h2 {
+  font-size: clamp(1.125rem, 1.7vw, 1.4375rem);
+  font-stretch: 100%;
+  font-weight: 700;
+}
+
+.today strong {
+  display: block;
+  font-weight: 700;
+}
+
+/* The path is the thread's own, in the units of its drawing. */
+.rider {
+  offset-path: path(
+    'M-900 505C-600 600-360 575-120 570S140 600 270 594S480 520 600 470S860 380 1500 330'
+  );
+  offset-distance: 48%;
+}
+
+@media (min-width: 60rem) {
+  .opening {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1.02fr);
+    align-items: center;
+  }
+
+  .opening-picture {
+    left: 8%;
+  }
+}
+
+@media (max-width: 40rem) {
+  .pearl-dental .head-inner {
+    column-gap: 0.5rem;
+  }
+
+  .pearl-dental .name {
+    gap: 0.5rem;
+    font-size: clamp(1.125rem, 5vw, 1.5rem);
+  }
+
+  .pearl-dental .name:not(:has(img))::before {
+    width: 2.25rem;
+    height: 2.25rem;
+  }
+
+  .opening-picture {
+    margin-block-end: 5.5rem;
+  }
+
+  .opening .thread {
+    inset-block-start: 4%;
+  }
+
+  .first-fee {
+    width: 42%;
+    inset-block-end: -13%;
+    inset-inline-start: -2%;
+  }
+
+  .today {
+    inset: auto 0 -22% auto;
+    max-width: 60%;
+    padding: 1rem 1.25rem 0.75rem;
+    border-radius: 1.5rem;
+  }
+}
+
+/* Pages and sections. White follows the opening with rounded shoulders. */
+
+.pearl-dental .page-head {
+  position: relative;
+  justify-items: center;
+  padding-block: clamp(2.5rem, 6vw, 5rem) clamp(6.5rem, 11vw, 9rem);
+  overflow: clip;
+  text-align: center;
+}
+
+.pearl-dental .page-head h1 {
+  max-width: 52rem;
+  font-size: max(min(10.5vw, 2.5rem), min(5.4vw, 4.75rem));
+  font-stretch: 122%;
+}
+
+.pearl-dental .page-head .facts {
+  justify-items: center;
+}
+
+.pearl-dental .page-head .buttons {
+  justify-content: center;
+}
+
+.pearl-dental .page-head :is(.drawing, .face) {
+  width: 13rem;
+  height: 13rem;
+  border-radius: 50%;
+}
+
+.pearl-dental .section {
+  background: var(--paper);
+}
+
+.pearl-dental
+  :is(.section-reasons, .section-services, .section-doctors)
+  + :is(.section-reasons, .section-services, .section-doctors) {
+  padding-block-start: 0;
+}
+
+.pearl-dental .section-steps {
+  background: var(--ground);
+}
+
+.pearl-dental :is(.section-questions, .section-contact) {
+  background: var(--sky);
+}
+
+.pearl-dental
+  :is(.section-questions, .section-contact)
+  + :is(.section-questions, .section-contact) {
+  padding-block-start: 0;
+}
+
+.pearl-dental :is(.opening, .page-head) + .section {
+  position: relative;
+  margin-block-start: -4rem;
+  border-radius: 4rem 4rem 0 0;
+}
+
+/* The same pink needs no edge between the title and its section. */
+.pearl-dental .page-head:has(+ :is(.section-questions, .section-contact)) {
+  padding-block-end: 1.5rem;
+}
+
+.pearl-dental .page-head + :is(.section-questions, .section-contact) {
+  margin-block-start: 0;
+  padding-block-start: clamp(1rem, 2.5vw, 2rem);
+  border-radius: 0;
+}
+
+.pearl-dental main:has(> .page-head:last-child) {
+  background: var(--sky);
+}
+
+.pearl-dental .heading {
+  display: grid;
+  align-content: start;
+  justify-items: start;
+  gap: 1rem;
+}
+
+.pearl-dental .heading > p:not(.buttons) {
+  max-width: 34rem;
+  font-size: 1.375rem;
+}
+
+/* What brings you in: a necklace. A tap on a pearl opens its answer. */
+
+.pearl-dental .section-reasons {
+  overflow: clip;
+}
+
+.strand {
+  container-type: inline-size;
+}
+
+.pearl-dental summary {
+  list-style: none;
+}
+
+.pearl-dental summary::-webkit-details-marker {
+  display: none;
+}
+
+.necklace {
+  --size: 6.5rem;
+  position: relative;
+  display: grid;
+  gap: 1.25rem;
+}
+
+/* A phone has the thread along the side. */
+.necklace::before {
+  content: '';
+  position: absolute;
+  inset: 2rem auto 2rem calc(var(--size) / 2 - 1.5px);
+  width: 3px;
+  background: var(--thread);
+}
+
+.necklace .thread {
+  display: none;
+}
+
+.necklace summary {
+  display: grid;
+  grid-template-columns: var(--size) 1fr;
+  align-items: center;
+  gap: 1.25rem;
+  cursor: pointer;
+}
+
+.necklace summary:focus-visible {
+  border-radius: 1.5rem;
+}
+
+.necklace .pearl {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: var(--size);
+  height: var(--size);
+}
+
+.tooth {
+  width: 58%;
+  height: auto;
+  overflow: visible;
+}
+
+.necklace [open] .pearl {
+  outline: 4px solid var(--ink);
+  outline-offset: 3px;
+}
+
+.label {
+  font-size: 1.5rem;
+  font-stretch: 108%;
+  font-weight: 700;
+  line-height: 1.2;
+  text-wrap: balance;
+}
+
+.necklace summary:hover .label {
+  text-decoration: underline;
+  text-decoration-thickness: 2px;
+  text-underline-offset: 0.2em;
+}
+
+.answer {
+  position: relative;
+  display: grid;
+  justify-items: start;
+  gap: 0.75rem;
+  margin-block-start: 1rem;
+  padding: 1.75rem 1.5rem 1.5rem;
+  border-radius: var(--card-corner);
+  background: var(--ground);
+}
+
+.answer-service {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0 1rem;
+  font-size: 1.5rem;
+  font-weight: 600;
+}
+
+.answer-service a {
+  padding-block: 0.375rem;
+}
+
+.answer-service strong {
+  font-size: 2.25rem;
+  font-stretch: 112%;
+  font-weight: 800;
+}
+
+.answer .buttons {
+  margin-block-start: 0.25rem;
+}
+
+.pearl-dental .emergency {
+  padding: 1.375rem 2rem 1.125rem;
+  border-radius: 2rem;
+  background: var(--yellow);
+}
+
+@supports selector(::details-content) {
+  @media (min-width: 56rem) {
+    .necklace {
+      --size: min(10rem, 13cqw);
+      grid-template-columns: repeat(var(--count), minmax(0, 1fr));
+      gap: 0;
+    }
+
+    .necklace::before {
+      display: none;
+    }
+
+    .necklace .thread {
+      display: block;
+      position: absolute;
+      inset: 0 0 auto;
+      width: 100%;
+      height: 200px;
+      pointer-events: none;
+    }
+
+    /* The pearls stand in one row and share the row below for their answer. */
+    .necklace details {
+      display: contents;
+    }
+
+    .necklace summary {
+      /* Where the thread hangs over the middle of this column. */
+      --hang: calc((var(--at) * 1000 + 60) / 1120);
+      grid-area: 1 / var(--column);
+      position: relative;
+      display: block;
+      padding: calc(
+          7px + 596px * var(--hang) * (1 - var(--hang)) + var(--size) / 2 +
+            1.25rem
+        )
+        0.5rem 1.5rem;
+      text-align: center;
+    }
+
+    /* The same curve again, for wherever the pearl is now. */
+    .necklace .pearl {
+      --now: calc((var(--pearl-x) * 1000 + 60) / 1120);
+      --pearl-x: var(--at);
+      position: absolute;
+      inset: calc(var(--size) / -2) auto auto calc(50% - var(--size) / 2);
+      translate: calc((var(--pearl-x) - var(--at)) * 100cqw)
+        calc(7px + 596px * var(--now) * (1 - var(--now)));
+    }
+
+    .label {
+      display: block;
+    }
+
+    .necklace ::details-content {
+      grid-area: 2 / 1 / auto / -1;
+    }
+
+    .answer {
+      grid-template-columns: minmax(0, 1fr) auto auto;
+      align-items: center;
+      gap: 0.5rem 3rem;
+      margin-block-start: 0;
+      padding: 2rem 2.5rem 1.75rem;
+    }
+
+    .answer > :only-child {
+      grid-column: 1 / -1;
+    }
+
+    .answer::before {
+      content: '';
+      position: absolute;
+      inset: -0.75rem auto auto calc(var(--at) * 100% - 1rem);
+      width: 2rem;
+      height: 2rem;
+      border-radius: 0.375rem;
+      background: inherit;
+      rotate: 45deg;
+    }
+
+    .answer .buttons {
+      margin: 0;
+    }
+
+    .answer > p:first-child:not(.answer-service) {
+      max-width: 32rem;
+    }
+  }
+}
+
+/* Treatments: the fee is the largest thing on the card */
+
+.treatments {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 26rem), 1fr));
+  gap: 1.5rem;
+}
+
+.treatments > li {
+  --card: var(--yellow);
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 2.5rem;
+  min-height: 25rem;
+  padding: clamp(1.75rem, 3vw, 2.5rem);
+  overflow: hidden;
+  border-radius: var(--card-corner);
+  background: var(--card);
+}
+
+.treatments > li:nth-child(4n + 2) {
+  --card: var(--pink);
+}
+
+.treatments > li:nth-child(4n + 3) {
+  --card: var(--ground);
+}
+
+.treatments > li:nth-child(4n) {
+  --card: #e6dcf0;
+}
+
+.card-picture {
+  position: absolute;
+  inset: 1.375rem -0.625rem auto auto;
+  width: 42%;
+  max-width: 13.5rem;
+}
+
+.treatments > li > div {
+  position: relative;
+  display: grid;
+  gap: 0.75rem;
+}
+
+.treatments > li > div:first-of-type {
+  max-width: 56%;
+}
+
+.treatments > li > div:last-child {
+  gap: 1.5rem;
+}
+
+.pearl-dental .treatments :is(h2, h3) {
+  font-size: clamp(1.6875rem, 2.6vw, 2.125rem);
+  font-stretch: 110%;
+  font-weight: 700;
+  line-height: 1.1;
+  letter-spacing: 0;
+}
+
+.pearl-dental:is(:lang(mr), :lang(hi)) .treatments :is(h2, h3) {
+  line-height: 1.3;
+}
+
+.big-fee {
+  font-size: clamp(4.25rem, 8.4vw, 7.5rem);
+  font-stretch: 112%;
+  font-weight: 800;
+  line-height: 0.85;
+}
+
+.big-fee[data-long] {
+  font-size: clamp(2.125rem, 3.8vw, 3.25rem);
+  line-height: 1.1;
+}
+
+.treatments[data-many] {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 18rem), 1fr));
+}
+
+.treatments[data-many] > li {
+  min-height: 17rem;
+}
+
+.treatments[data-many] .big-fee {
+  font-size: clamp(2.5rem, 4.4vw, 3.5rem);
+}
+
+.treatments[data-many] .big-fee[data-long] {
+  font-size: 1.75rem;
+}
+
+.treatments .facts dt {
+  color: inherit;
+}
+
+/* The first visit: beads on a string, with one more running down it */
+
+.pearl-dental .section-steps {
+  align-items: center;
+}
+
+.section-steps > div,
+.ending > div:last-child {
+  display: grid;
+  gap: clamp(1.75rem, 3vw, 2.75rem);
+}
+
+.string {
+  --size: 5.75rem;
+  position: relative;
+  z-index: 0;
+  display: grid;
+  gap: 2.5rem;
+}
+
+.string::before,
+.string::after {
+  content: '';
+  position: absolute;
+  z-index: -1;
+  inset-block: calc(var(--size) / 2);
+  inset-inline-start: calc(var(--size) / 2 - 1.5px);
+  width: 3px;
+  background: var(--thread);
+}
+
+.string::after {
+  inset-inline-start: calc(var(--size) / 2 - 0.875rem);
+  width: 1.75rem;
+  background: var(--pearl) 50% 100% / 1.75rem 1.75rem no-repeat;
+  border-radius: 1rem;
+  visibility: hidden;
+}
+
+.string > li {
+  display: grid;
+  grid-template-columns: var(--size) 1fr;
+  gap: 1.625rem;
+}
+
+.string .pearl {
+  display: grid;
+  place-items: center;
+  width: var(--size);
+  height: var(--size);
+  padding-block-start: 0.5rem;
+  color: var(--ink);
+  font-size: 2.375rem;
+  font-weight: 800;
+  line-height: 1;
+}
+
+.string > li > div {
+  display: grid;
+  align-content: start;
+  gap: 0.25rem;
+  padding-block-start: 0.75rem;
+}
+
+.string :is(h2, h3) {
+  line-height: 1.2;
+}
+
+.pearl-dental .string :is(h2, h3) {
+  font-size: clamp(1.5rem, 2vw, 1.6875rem);
+  font-stretch: 108%;
+  font-weight: 700;
+  letter-spacing: 0;
+}
+
+.string p {
+  max-width: 28rem;
+}
+
+.bowl,
+.arch {
+  display: block;
+  width: 100%;
+  height: auto;
+  object-fit: cover;
+}
+
+.bowl {
+  max-height: 44rem;
+  border-radius: 3rem 3rem 50% 50% / 3rem 3rem 44% 44%;
+}
+
+@media (max-width: 59.99rem) {
+  .bowl {
+    aspect-ratio: 1.2;
+  }
+}
+
+@media (max-width: 30rem) {
+  .string {
+    --size: 4.25rem;
+  }
+
+  .string > li {
+    gap: 1rem;
+  }
+
+  .string .pearl {
+    font-size: 1.75rem;
+  }
+}
+
+/* Dentists: one beside a photo in an arch, or several under small arches */
+
+.dentists {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 19rem), 1fr));
+  gap: 3rem 1.5rem;
+}
+
+/* Four fit in one row, or in two rows of two. */
+.dentists:has(> :nth-child(4):last-child) {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 16rem), 1fr));
+}
+
+.rooms:has(> :nth-child(4):last-child) {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 27rem), 1fr));
+}
+
+.dentists > li {
+  display: grid;
+  align-content: start;
+  gap: 1.5rem;
+}
+
+.arch {
+  aspect-ratio: 1.15;
+  border-radius: 50% 50% 3rem 3rem / 62% 62% 3rem 3rem;
+}
+
+span.arch {
+  display: grid;
+  place-items: center;
+  background: var(--pink);
+}
+
+.dentists > li:nth-child(even) span.arch {
+  background: var(--yellow);
+}
+
+span.arch .tooth {
+  width: 32%;
+}
+
+.section-dentist .dentists {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.pearl-dental .dentists :is(h2, h3) a {
+  color: inherit;
+  text-decoration-color: color-mix(in srgb, currentcolor 35%, transparent);
+  text-decoration-thickness: 3px;
+}
+
+.pearl-dental .section:not(.section-dentist) .dentists :is(h2, h3) {
+  font-size: 1.75rem;
+  font-stretch: 108%;
+  line-height: 1.2;
+  letter-spacing: 0;
+}
+
+.pearl-dental .section-dentist h3 {
+  font-size: clamp(1.75rem, 3vw, 2.5rem);
+}
+
+.pearl-dental .speciality {
+  color: var(--ink);
+}
+
+.pearl-dental .doctor .facts dt {
+  font-size: 1.0625rem;
+}
+
+.section-dentist .doctor > .facts dd {
+  font-size: 1.375rem;
+  font-weight: 600;
+}
+
+/* Questions */
+
+.pearl-dental .question {
+  max-width: none;
+  padding: 0 clamp(1.25rem, 3vw, 2.125rem);
+  border-radius: 2.25rem;
+  background: var(--paper);
+}
+
+.pearl-dental .section-questions .section-body {
+  align-content: start;
+  gap: 0.875rem;
+}
+
+.pearl-dental .question summary {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  padding-block: 1.625rem 1.25rem;
+  font-size: 1.5rem;
+  font-weight: 700;
+}
+
+/* A small pearl that fills with colour when its answer is open. */
+.pearl-dental .question summary::before {
+  content: '';
+  flex: none;
+  width: 1.375rem;
+  height: 1.375rem;
+  margin-block-start: -0.375rem;
+  border-radius: 50%;
+  background: var(--pearl);
+}
+
+.pearl-dental .question[open] summary::before {
+  background: var(--ink);
+}
+
+.pearl-dental .question summary:focus-visible {
+  border-radius: 1rem;
+}
+
+/* Branches */
+
+.rooms {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 22rem), 1fr));
+  gap: 1.5rem;
+}
+
+.rooms > li {
+  overflow: hidden;
+  border-radius: 18.75rem 18.75rem var(--card-corner) var(--card-corner);
+  background: var(--line);
+  text-align: center;
+}
+
+.rooms > li:nth-child(even) {
+  background: var(--yellow);
+}
+
+.rooms > li > div {
+  display: grid;
+  justify-items: center;
+  gap: 1rem;
+  padding: 2.375rem clamp(1.25rem, 3vw, 2rem) 2.875rem;
+}
+
+.pearl-dental .rooms :is(h2, h3) {
+  font-size: clamp(2.25rem, 4vw, 3.25rem);
+  font-stretch: 116%;
+  font-weight: 800;
+}
+
+.room {
+  display: block;
+  width: 100%;
+  height: auto;
+  aspect-ratio: 1.24;
+  object-fit: cover;
+}
+
+.room-hours {
+  font-size: 1.3125rem;
+  font-weight: 700;
+}
+
+.rooms .slots {
+  justify-content: center;
+}
+
+.rooms .buttons {
+  justify-content: center;
+}
+
+.rooms .facts {
+  grid-template-columns: minmax(0, 1fr);
+  gap: 0;
+  font-size: 1.0625rem;
+}
+
+.rooms .facts dt {
+  color: inherit;
+}
+
+.rooms .facts dd {
+  font-weight: 600;
+}
+
+.rooms .facts dd:not(:last-child) {
+  margin-block-end: 0.5rem;
+}
+
+/* One branch has the room beside its details. */
+@media (min-width: 48rem) {
+  .rooms > li:only-child {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    align-items: center;
+    border-radius: 18.75rem var(--card-corner) var(--card-corner) 18.75rem;
+  }
+}
+
+/* The ending: the lamp goes on */
+
+.pearl-dental .ending {
+  align-items: center;
+  overflow: clip;
+  background: var(--ink);
+  color: #fff;
+}
+
+.pearl-dental .ending h2 {
+  font-size: clamp(2.5rem, 4.7vw, 4rem);
+  font-stretch: 122%;
+}
+
+.pearl-dental .ending .prose {
+  max-width: 28rem;
+  font-size: 1.4375rem;
+}
+
+.pearl-dental .ending .button {
+  border-color: #fff;
+  color: #fff;
+}
+
+.pearl-dental .ending .button.main {
+  border-color: var(--yellow);
+  background: var(--yellow);
+  color: var(--text);
+}
+
+.pearl-dental .ending .button.main:hover {
+  border-color: #fff;
+  background: #fff;
+}
+
+.lamp {
+  position: relative;
+  width: 100%;
+  max-width: 40rem;
+  aspect-ratio: 1;
+}
+
+.lamp img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  border-radius: 50%;
+  object-fit: cover;
+}
+
+.lamp .pearl {
+  position: absolute;
+  inset: 8% 3% auto auto;
+  width: 17%;
+  aspect-ratio: 1;
+}
+
+.lamp .pearl + .pearl {
+  inset: 29% -3% auto auto;
+  width: 9%;
+}
+
+.pearl-dental .ending :focus-visible {
+  outline-color: #fff;
+}
+
+/* Two columns, once there is room for them */
+@media (min-width: 60rem) {
+  .pearl-dental
+    :is(.section-steps, .section-questions, .ending, .section-dentist) {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    column-gap: 5rem;
+  }
+
+  .section-dentist > h2,
+  .section-dentist > .dentists {
+    grid-column: 1 / -1;
+  }
+
+  .section-dentist .dentists > li {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    align-items: center;
+    gap: 5rem;
+  }
+
+  .lamp {
+    left: -16%;
+  }
+}
+
+/* Sections without a look of their own: text, lists, timings and photos */
+
+.pearl-dental .section-text .photo {
+  border-radius: var(--card-corner);
+}
+
+.pearl-dental .section-text {
+  gap: 1rem;
+}
+
+.pearl-dental .section-text:has(+ .section-text) {
+  padding-block-end: 3rem;
+}
+
+.pearl-dental .section-text + .section-text {
+  padding-block-start: 0;
+}
+
+.pearl-dental .section-text h2 {
+  font-size: clamp(1.625rem, 2.6vw, 2.25rem);
+}
+
+.pearl-dental .points {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 18rem), 1fr));
+  gap: 1rem 2rem;
+}
+
+.pearl-dental .points li {
+  display: flex;
+  gap: 0.875rem;
+  font-size: 1.375rem;
+}
+
+.pearl-dental .points li::before {
+  content: '';
+  flex: none;
+  width: 1.25rem;
+  height: 1.25rem;
+  margin-block-start: 0.375rem;
+  border-radius: 50%;
+  background: var(--pearl);
+}
+
+.pearl-dental .services {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 24rem), 1fr));
+  gap: 1.5rem;
+}
+
+.pearl-dental .services > li {
+  padding: 2rem clamp(1.25rem, 5vw, 2.25rem) 1.75rem;
+  border-radius: var(--card-corner);
+  background: var(--sky);
+}
+
+.pearl-dental .section-timings .branch,
+.pearl-dental .section-timings .hours {
+  padding: 2rem clamp(1.25rem, 5vw, 2.25rem) 1.75rem;
+  border-radius: var(--card-corner);
+  background: var(--sky);
+}
+
+.pearl-dental .photos .photo {
+  border-radius: 2rem;
+}
+
+.pearl-dental .section:has(+ .page-end) {
+  padding-block-end: 2rem;
+}
+
+.pearl-dental .page-end {
+  padding-block-start: 0;
+  background: var(--paper);
+}
+
+/* Footer */
+
+.pearl-dental .foot {
+  background: var(--ground);
+  font-size: 1.125rem;
+}
+
+.foot-branches {
+  padding: 4rem var(--edge) 1rem;
+}
+
+.pearl-dental .foot-branches {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 16rem), 1fr));
+  gap: 2rem 3rem;
+}
+
+.pearl-dental .foot-branches h2 {
+  margin-block-end: 0.375rem;
+  font-size: 1.1875rem;
+  font-stretch: 100%;
+  font-weight: 700;
+}
+
+.pearl-dental .foot-inner {
+  padding-block-end: 2rem;
+}
+
+/* Movement. Everything above is the page at rest, and each animation ends there,
+   so nothing is lost where these are not known or not wanted. */
+
+@property --pearl-x {
+  syntax: '<number>';
+  inherits: true;
+  initial-value: 0;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .shell::before,
+  .shell::after {
+    animation: shell-opens 1.1s cubic-bezier(0.6, 0, 0.2, 1) 0.15s backwards;
+  }
+
+  @keyframes shell-opens {
+    from {
+      transform: scaleY(1);
+    }
+  }
+
+  @supports (animation-timeline: view()) {
+    .rider {
+      animation: rider-goes linear both;
+      animation-timeline: scroll();
+      animation-range: 0 90vh;
+    }
+
+    @keyframes rider-goes {
+      to {
+        offset-distance: 66%;
+      }
+    }
+
+    @media (min-width: 56rem) {
+      .necklace .pearl {
+        animation: pearl-slides linear backwards;
+        animation-timeline: view();
+        animation-range: entry 40% cover 45%;
+      }
+    }
+
+    @keyframes pearl-slides {
+      from {
+        --pearl-x: 0;
+      }
+    }
+
+    .string::after {
+      visibility: visible;
+      animation: pearl-runs linear both;
+      animation-timeline: view();
+      animation-range: cover 25% cover 65%;
+    }
+
+    @keyframes pearl-runs {
+      from {
+        translate: 0 calc(1.75rem - 100%);
+      }
+    }
+
+    .lamp img {
+      animation: lamp-on linear both;
+      animation-timeline: view();
+      animation-range: entry 0% cover 50%;
+    }
+
+    /* It flickers once, as they do. */
+    @keyframes lamp-on {
+      from,
+      70% {
+        filter: brightness(0.45);
+      }
+
+      72%,
+      78% {
+        filter: brightness(1.1);
+      }
+
+      80%,
+      86% {
+        filter: brightness(0.6);
+      }
+
+      88%,
+      to {
+        filter: none;
+      }
+    }
+  }
+}
+
+@media print {
+  .opening-picture,
+  .bowl,
+  .room,
+  .arch,
+  .lamp,
+  .card-picture,
+  .pearl-dental .thread {
+    display: none !important;
+  }
+
+  .treatments > li {
+    min-height: 0;
+  }
+}

@@ -1,6 +1,6 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import type { SiteDesign } from '@qms/types';
-import { siteDesigns } from '@qms/validation';
+import { customSites, siteDesigns } from '@qms/validation';
 import { Type } from 'class-transformer';
 import {
   IsBoolean,
@@ -9,6 +9,7 @@ import {
   IsObject,
   IsString,
   MaxLength,
+  ValidateIf,
 } from 'class-validator';
 import { ifProvided, trim } from '../../common/dto.js';
 
@@ -59,6 +60,19 @@ export class WebsiteDomainDto {
   @IsString()
   @MaxLength(300)
   domain!: string;
+}
+
+const customSiteNames = Object.keys(customSites);
+
+export class CustomSiteDto {
+  @ApiProperty({
+    enum: customSiteNames,
+    nullable: true,
+    description: 'Null goes back to the design in the content',
+  })
+  @ValidateIf(({ customSite }: CustomSiteDto) => customSite !== null)
+  @IsIn(customSiteNames)
+  customSite!: string | null;
 }
 
 export class WebsiteAddressDto {

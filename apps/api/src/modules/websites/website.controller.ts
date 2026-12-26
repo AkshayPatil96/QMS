@@ -24,6 +24,7 @@ import { AuthRateLimitService } from '../auth/auth-rate-limit.service.js';
 import type { AuthenticatedUser } from '../auth/auth.service.js';
 import {
   CreateWebsiteDto,
+  CustomSiteDto,
   PublishWebsiteDto,
   SaveDraftDto,
   WebsiteAddressDto,
@@ -164,6 +165,17 @@ export class PlatformWebsiteController {
     @Body() { address }: WebsiteAddressDto,
   ) {
     return this.websites.setAddress(user.id, id, address);
+  }
+
+  @Put('custom-site')
+  @ApiOperation({ summary: 'Connect the design made for this clinic' })
+  @Header('Cache-Control', 'no-store')
+  setCustomSite(
+    @CurrentUser() user: AuthenticatedUser,
+    @Param('id', ParseUUIDPipe) id: string,
+    @Body() { customSite }: CustomSiteDto,
+  ) {
+    return this.websites.setCustomSite(user.id, id, customSite);
   }
 
   @Put('domain')

@@ -5,7 +5,7 @@ import { notFound, permanentRedirect, redirect } from 'next/navigation';
 import { loadSite } from '@/features/site/load-site';
 import { SitePageView } from '@/features/site/site-page';
 import { pageSummary, structuredData } from '@/features/site/structured-data';
-import { siteHref, siteView } from '@/lib/site';
+import { isDemo, siteHref, siteView } from '@/lib/site';
 import {
   bookingUrl,
   movedOrigin,
@@ -48,7 +48,7 @@ export async function generateMetadata(props: Props): Promise<Metadata> {
     title,
     description,
     robots: {
-      index: sitesIndexed && site.state === 'LIVE',
+      index: sitesIndexed && site.state === 'LIVE' && !isDemo(site),
       follow: sitesIndexed,
     },
     alternates: {

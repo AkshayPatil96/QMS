@@ -1,12 +1,10 @@
 import type { SiteLanguage } from '@qms/types';
 import type { ReactNode } from 'react';
+import { Skin } from '@/custom-sites/skins';
 import { siteFonts } from '@/features/site/fonts';
 import { loadSite } from '@/features/site/load-site';
+import { customSiteOf } from '@/lib/site';
 import { siteLook } from '@/lib/site-look';
-import '@/features/site/site.css';
-import '@/features/site/sunrise.css';
-import '@/features/site/pulse.css';
-import '@/features/site/arch.css';
 
 export default async function SiteLayout({
   children,
@@ -18,20 +16,26 @@ export default async function SiteLayout({
   const { host, lang } = await params;
   // The page reports a failure; the layout only needs the colours.
   const site = await loadSite(host).catch(() => null);
+  const facts = site && site.state !== 'MOVED' ? site : null;
+  const custom = customSiteOf(facts);
   const look =
-    site?.state === 'LIVE'
-      ? site.content
+    facts?.state === 'LIVE'
+      ? facts.content
       : ({ design: 'sunrise', palette: 'brand' } as const);
-  const color =
-    site && site.state !== 'MOVED' ? site.organization.brandColor : null;
   return (
     <html
       lang={lang as SiteLanguage}
-      data-design={look.design}
+      data-design={custom ?? look.design}
       className={siteFonts}
-      style={siteLook(look, color)}
+      style={
+        custom
+          ? undefined
+          : siteLook(look, facts?.organization.brandColor ?? null)
+      }
     >
-      <body>{children}</body>
+      <body>
+        <Skin name={custom}>{children}</Skin>
+      </body>
     </html>
   );
 }

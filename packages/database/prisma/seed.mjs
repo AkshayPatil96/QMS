@@ -2,6 +2,7 @@ import { createHash } from 'node:crypto';
 import process, { env, stderr, stdout } from 'node:process';
 import { URL } from 'node:url';
 import { starterSite } from '@qms/validation/site-template';
+import { pearlDentalContent } from '../../../apps/web/src/custom-sites/pearl-dental/content.ts';
 import { createPrismaClient, hashPassword } from '../dist/index.js';
 
 class SeedConfigurationError extends Error {}
@@ -16,6 +17,19 @@ const reception = {
 const weekOf = (...slots) => [[], ...Array.from({ length: 6 }, () => slots)];
 const morning = { open: '09:00', close: '13:00' };
 const evening = { open: '17:00', close: '20:00' };
+
+const mainBranch = {
+  key: 'main',
+  name: 'Main Branch',
+  addressLine1: '100 Example Lane',
+  city: 'Sample City',
+  postalCode: '400001',
+  translations: {
+    mr: { name: 'मुख्य शाखा', city: 'नमुना शहर' },
+    hi: { name: 'मुख्य शाखा', city: 'नमूना शहर' },
+  },
+  mapsUrl: 'https://www.google.com/maps/search/?api=1&query=Mumbai+400001',
+};
 
 const examples = [
   {
@@ -253,6 +267,130 @@ const examples = [
       },
     ],
   },
+  // The invented clinic behind our custom website demo.
+  {
+    name: 'Pearl Dental Care',
+    slug: 'demo-pearl-dental',
+    businessCategory: 'HEALTHCARE',
+    establishmentType: 'DENTAL_CLINIC',
+    tokenPrefix: 'P',
+    publicBooking: true,
+    translations: {
+      mr: { name: 'पर्ल डेंटल केअर' },
+      hi: { name: 'पर्ल डेंटल केयर' },
+    },
+    website: {
+      address: 'pearl-dental',
+      tier: 'CUSTOM',
+      customSite: 'pearl-dental',
+      design: 'sunrise',
+      languages: ['en', 'mr', 'hi'],
+    },
+    branches: [
+      {
+        key: 'baner',
+        name: 'Baner',
+        addressLine1: '5 Sample Street, Baner',
+        city: 'Pune',
+        postalCode: '411045',
+        phone: '5550100000',
+        registrationNumber: 'DEMO-REG-PEARL-1',
+        weeklyHours: weekOf({ open: '10:00', close: '18:00' }),
+        translations: {
+          mr: {
+            name: 'बाणेर',
+            addressLine1: '5 नमुना रस्ता, बाणेर',
+            city: 'पुणे',
+          },
+          hi: {
+            name: 'बाणेर',
+            addressLine1: '5 नमूना सड़क, बाणेर',
+            city: 'पुणे',
+          },
+        },
+        mapsUrl:
+          'https://www.google.com/maps/search/?api=1&query=Baner+Pune+411045',
+      },
+      {
+        key: 'wakad',
+        name: 'Wakad',
+        addressLine1: '9 Sample Street, Wakad',
+        city: 'Pune',
+        postalCode: '411057',
+        phone: '5550100001',
+        registrationNumber: 'DEMO-REG-PEARL-2',
+        weeklyHours: weekOf({ open: '11:00', close: '19:00' }),
+        translations: {
+          mr: {
+            name: 'वाकड',
+            addressLine1: '9 नमुना रस्ता, वाकड',
+            city: 'पुणे',
+          },
+          hi: {
+            name: 'वाकड',
+            addressLine1: '9 नमूना सड़क, वाकड',
+            city: 'पुणे',
+          },
+        },
+        mapsUrl:
+          'https://www.google.com/maps/search/?api=1&query=Wakad+Pune+411057',
+      },
+    ],
+    settings: {
+      customerLabel: 'Patient',
+      providerLabel: 'Dentist',
+      serviceLabel: 'Treatment',
+    },
+    owner: {
+      email: 'pearl.owner@qms-demo.test',
+      firstName: 'Tara',
+      lastName: 'Iyer',
+      role: 'OWNER',
+    },
+    provider: {
+      email: 'pearl.provider@qms-demo.test',
+      firstName: 'Riya',
+      lastName: 'Das',
+      displayName: 'Dr. Riya Das',
+      role: 'SERVICE_PROVIDER',
+      specialization: 'General dentistry',
+      qualifications: 'BDS',
+      registrationCouncil: 'Maharashtra State Dental Council',
+      registrationNumber: 'MSDC-DEMO-4001',
+      translations: {
+        mr: {
+          displayName: 'डॉ. रिया दास',
+          qualifications: 'बीडीएस',
+          specialization: 'सामान्य दंतचिकित्सा',
+        },
+        hi: {
+          displayName: 'डॉ. रिया दास',
+          qualifications: 'बीडीएस',
+          specialization: 'सामान्य दंत चिकित्सा',
+        },
+      },
+    },
+    services: [
+      {
+        name: 'Dental Check-up',
+        minutes: 20,
+        feePaise: 30_000,
+        translations: {
+          mr: { name: 'दंत तपासणी' },
+          hi: { name: 'दंत जांच' },
+        },
+      },
+      {
+        name: 'Scaling and Polishing',
+        minutes: 40,
+        feePaise: 150_000,
+        translations: {
+          mr: { name: 'स्केलिंग आणि पॉलिशिंग' },
+          hi: { name: 'स्केलिंग और पॉलिशिंग' },
+        },
+      },
+    ],
+  },
 ];
 
 function fixtureId(key) {
@@ -328,12 +466,15 @@ async function addFirstAdmin(tx, email, passwordHash) {
   return 'Created the first superadmin.';
 }
 
-const branchTranslations = {
-  mr: { name: 'मुख्य शाखा', city: 'नमुना शहर' },
-  hi: { name: 'मुख्य शाखा', city: 'नमूना शहर' },
-};
-
-function siteContent({ name, slug, translations, establishmentType, website }) {
+function siteContent({
+  name,
+  slug,
+  translations,
+  establishmentType,
+  website,
+  services,
+  branches: [{ city, translations: cities }] = [mainBranch],
+}) {
   const inEach = (field, en, source) => ({
     en,
     mr: source.mr[field],
@@ -343,9 +484,17 @@ function siteContent({ name, slug, translations, establishmentType, website }) {
     design: website.design,
     languages: website.languages,
     name: inEach('name', name, translations),
-    city: inEach('city', 'Sample City', branchTranslations),
+    city: inEach('city', city, cities),
     establishmentType,
   });
+  if (website.customSite === 'pearl-dental')
+    return pearlDentalContent(
+      content,
+      services.map((service) => ({
+        id: fixtureId(`${slug}:${service.name}`),
+        name: service.name,
+      })),
+    );
   const page = (id) => content.pages.find((page) => page.id === id);
   if (website.reasons)
     // Below the fees and above the first visit.
@@ -381,6 +530,7 @@ function siteContent({ name, slug, translations, establishmentType, website }) {
 
 async function seedWebsite(tx, organizationId, example) {
   const content = siteContent(example);
+  const { address, customSite } = example.website;
   const id = fixtureId(`${example.slug}:website`);
   await tx.websiteVersion.upsert({
     where: { id },
@@ -389,6 +539,7 @@ async function seedWebsite(tx, organizationId, example) {
       organizationId,
       number: 1,
       content,
+      customSite,
       publishedByUserId: fixtureId(example.owner.email),
     },
     update: {},
@@ -397,7 +548,8 @@ async function seedWebsite(tx, organizationId, example) {
     where: { organizationId },
     create: {
       organizationId,
-      address: example.website.address,
+      address,
+      customSite,
       draft: content,
       publishedVersionId: id,
       legalApprovedAt: new Date(),
@@ -468,35 +620,35 @@ async function seedOrganization(tx, example, demoHashes) {
     });
   }
 
-  const branchId = fixtureId(`${slug}:main`);
-  await tx.branch.upsert({
-    where: { organizationId_id: { organizationId, id: branchId } },
-    create: {
-      id: branchId,
-      organizationId,
-      name: 'Main Branch',
-      slug: 'main',
-      addressLine1: '100 Example Lane',
-      city: 'Sample City',
-      state: 'Maharashtra',
-      postalCode: '400001',
-      establishmentType: example.establishmentType,
-      // Fictional registration details for the demo only.
-      registrationNumber: example.registrationNumber,
-      registrationAuthority: 'Demo Municipal Corporation',
-      registrationValidUntil: new Date('2028-03-31T00:00:00Z'),
-      mapsUrl: 'https://www.google.com/maps/search/?api=1&query=Mumbai+400001',
-      weeklyHours: example.weeklyHours,
-      translations: branchTranslations,
-    },
-    update: {},
-  });
+  const branches = (example.branches ?? [mainBranch]).map((branch) => ({
+    ...branch,
+    id: fixtureId(`${slug}:${branch.key}`),
+  }));
+  for (const { id, key, ...branch } of branches)
+    await tx.branch.upsert({
+      where: { organizationId_id: { organizationId, id } },
+      create: {
+        id,
+        organizationId,
+        slug: key,
+        state: 'Maharashtra',
+        establishmentType: example.establishmentType,
+        // Fictional registration details for the demo only.
+        registrationNumber: example.registrationNumber,
+        registrationAuthority: 'Demo Municipal Corporation',
+        registrationValidUntil: new Date('2028-03-31T00:00:00Z'),
+        weeklyHours: example.weeklyHours,
+        ...branch,
+      },
+      update: {},
+    });
   await seedWebsite(tx, organizationId, example);
   const providerId = fixtureId(`${slug}:provider`);
   const {
     email,
     firstName,
     lastName,
+    displayName = `${firstName} ${lastName}`,
     specialization,
     qualifications,
     registrationCouncil,
@@ -512,13 +664,15 @@ async function seedOrganization(tx, example, demoHashes) {
       userId: fixtureId(email),
       firstName,
       lastName,
-      displayName: `${firstName} ${lastName}`,
+      displayName,
       specialization,
       qualifications,
       registrationCouncil,
       registrationNumber,
       translations: providerTranslations,
-      branchHours: weeklyHours && { create: { branchId, weeklyHours } },
+      branchHours: weeklyHours && {
+        create: branches.map(({ id }) => ({ branchId: id, weeklyHours })),
+      },
     },
     update: {},
   });
@@ -544,34 +698,37 @@ async function seedOrganization(tx, example, demoHashes) {
       },
       update: {},
     });
-    const offering = { organizationId, branchId, serviceId };
-    await tx.branchService.upsert({
-      where: { organizationId_branchId_serviceId: offering },
-      create: {
-        ...offering,
-        feePaise,
-        feeNote,
-        translations: feeNoteTranslations,
-      },
-      update: {},
-    });
-    const assignment = { ...offering, providerId };
-    await tx.providerAssignment.upsert({
-      where: { organizationId_providerId_branchId_serviceId: assignment },
-      create: { ...assignment, feePaise: providerFeePaise },
-      update: {},
-    });
-    if (serviceName === example.services[0]?.name) {
-      await tx.queue.upsert({
+    for (const { id: branchId } of branches) {
+      const offering = { organizationId, branchId, serviceId };
+      await tx.branchService.upsert({
         where: { organizationId_branchId_serviceId: offering },
         create: {
           ...offering,
-          name: `${serviceName} queue`,
-          tokenPrefix: example.tokenPrefix,
-          requiresCheckIn: true,
+          feePaise,
+          feeNote,
+          translations: feeNoteTranslations,
         },
         update: {},
       });
+      const assignment = { ...offering, providerId };
+      await tx.providerAssignment.upsert({
+        where: { organizationId_providerId_branchId_serviceId: assignment },
+        create: { ...assignment, feePaise: providerFeePaise },
+        update: {},
+      });
+      if (serviceName === example.services[0]?.name) {
+        await tx.queue.upsert({
+          where: { organizationId_branchId_serviceId: offering },
+          create: {
+            ...offering,
+            name: `${serviceName} queue`,
+            tokenPrefix: example.tokenPrefix,
+            requiresCheckIn: true,
+            allowPublicBooking: example.publicBooking,
+          },
+          update: {},
+        });
+      }
     }
   }
 }
@@ -608,7 +765,7 @@ async function main() {
       { isolationLevel: 'Serializable' },
     );
     stdout.write(
-      `${result}\nSeeded City Care Clinic and Smile Care Dental Clinic.\n`,
+      `${result}\nSeeded ${examples.map(({ name }) => name).join(', ')}.\n`,
     );
   } finally {
     await prisma.$disconnect();
