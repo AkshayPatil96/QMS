@@ -65,7 +65,7 @@ export type Plan = {
   pausesOn: string | null;
 };
 /** Dates are calendar days (YYYY-MM-DD) and prices are paise per month. */
-/** CUSTOM is built by us outside the editor and cannot be sold yet. */
+/** CUSTOM is a full website in a design made for this clinic. */
 export type WebsiteTier = 'HOME' | 'FULL' | 'CUSTOM';
 export type OrganizationSubscription = {
   /** The organization's id. */
@@ -774,6 +774,11 @@ export type LiveSite = SiteClinic & {
   state: 'LIVE';
   /** HOME has the home page, Terms and Privacy only. */
   tier: 'HOME' | 'FULL';
+  /**
+   * The design made for this clinic, by its folder in the web app. Null shows
+   * the design in the content, also when the plan has no custom website.
+   */
+  customSite: string | null;
   content: SiteContent;
   /** Addresses of the photos used in the content, by id. */
   photos: Record<string, string>;
@@ -830,13 +835,15 @@ export type Website = {
   legalApproved: boolean;
   /** What visitors see; null while offline. */
   published: WebsiteVersion | null;
-  /** The draft differs from what visitors see. */
+  /** The draft or its custom design differs from what visitors see. */
   changed: boolean;
+  /** The design made for this clinic, by its folder in the web app. */
+  customSite: string | null;
 };
 /** What the operator sees of a clinic's website. */
 export type OrganizationWebsite = Pick<
   Website,
-  'address' | 'host' | 'domain' | 'published'
+  'address' | 'host' | 'domain' | 'published' | 'customSite'
 >;
 /** Something to look at before publishing. It never blocks publishing. */
 export type SiteFinding = {

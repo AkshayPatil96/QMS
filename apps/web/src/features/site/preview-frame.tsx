@@ -2,7 +2,8 @@
 
 import type { LiveSite, SiteLanguage } from '@qms/types';
 import { useEffect, useLayoutEffect, useState, type MouseEvent } from 'react';
-import { siteView } from '@/lib/site';
+import { Skin } from '@/custom-sites/skins';
+import { customSiteOf, siteView } from '@/lib/site';
 import { siteLook } from '@/lib/site-look';
 import { MissingPage, SitePageView } from './site-page';
 
@@ -43,20 +44,22 @@ export function PreviewFrame() {
   }, []);
 
   const { design, palette } = content?.site.content ?? {};
+  const custom = customSiteOf(content?.site ?? null);
   const color = content?.site.organization.brandColor ?? null;
   const lang = content?.lang ?? 'en';
   useLayoutEffect(() => {
     if (!design) return;
     const root = document.documentElement;
     root.lang = lang;
-    root.dataset.design = design;
+    root.dataset.design = custom ?? design;
     // Each design has its own colours, so the last one's are taken out.
     root.removeAttribute('style');
+    if (custom) return;
     for (const [name, value] of Object.entries(
       siteLook({ design, palette }, color),
     ))
       root.style.setProperty(name, String(value));
-  }, [design, palette, color, lang]);
+  }, [custom, design, palette, color, lang]);
 
   const address = content && [lang, ...content.path].join('/');
   useEffect(() => {
@@ -82,16 +85,18 @@ export function PreviewFrame() {
 
   return (
     <div style={{ display: 'contents' }} onClickCapture={follow}>
-      {view.kind === 'missing' ? (
-        <MissingPage site={content.site} lang={lang} />
-      ) : (
-        <SitePageView
-          view={view}
-          site={content.site}
-          lang={lang}
-          booking={content.booking}
-        />
-      )}
+      <Skin name={custom}>
+        {view.kind === 'missing' ? (
+          <MissingPage site={content.site} lang={lang} />
+        ) : (
+          <SitePageView
+            view={view}
+            site={content.site}
+            lang={lang}
+            booking={content.booking}
+          />
+        )}
+      </Skin>
     </div>
   );
 }

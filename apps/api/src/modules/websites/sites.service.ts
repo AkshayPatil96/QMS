@@ -105,7 +105,8 @@ export class SitesService {
           domain: true,
           domainActiveAt: true,
           domainCheckedAt: true,
-          publishedVersion: { select: { content: true } },
+          customSite: true,
+          publishedVersion: { select: { content: true, customSite: true } },
           organization: { select: clinicSource },
         },
       }));
@@ -124,8 +125,14 @@ export class SitesService {
       return { state: 'MOVED', domain: website.domain };
     if (plan.state === 'PAUSED')
       return { ...clinicFacts(organization), state: 'PAUSED' };
-    return this.live(organizationId, organization, (tier) =>
-      visibleSite(siteContentSchema.parse(publishedVersion.content), tier),
+    return this.live(
+      organizationId,
+      organization,
+      // A design connected since then waits for the next publish. One that was
+      // taken away is gone at once.
+      website.customSite && publishedVersion.customSite,
+      (tier) =>
+        visibleSite(siteContentSchema.parse(publishedVersion.content), tier),
     );
   }
 
@@ -133,22 +140,27 @@ export class SitesService {
   async preview(organizationId: string, content: SiteContent) {
     const organization = await this.prisma.organization.findUniqueOrThrow({
       where: { id: organizationId },
-      select: clinicSource,
+      select: { ...clinicSource, website: { select: { customSite: true } } },
     });
-    return this.live(organizationId, organization, () => content);
+    return this.live(
+      organizationId,
+      organization,
+      organization.website?.customSite ?? null,
+      () => content,
+    );
   }
 
   private async live(
     organizationId: string,
     organization: Clinic,
+    customSite: string | null,
     contentFor: (tier: LiveSite['tier']) => SiteContent,
   ): Promise<LiveSite> {
     const plan = planAt(organization);
-    const tier = organization.subscription?.features.some(
-      ({ websiteTier }) => websiteTier === 'HOME',
-    )
-      ? 'HOME'
-      : 'FULL';
+    const size = organization.subscription?.features.find(
+      ({ websiteTier }) => websiteTier,
+    )?.websiteTier;
+    const tier = size === 'HOME' ? 'HOME' : 'FULL';
     const content = contentFor(tier);
     const [people, bookable, photos] = await Promise.all([
       this.people(organizationId),
@@ -163,6 +175,7 @@ export class SitesService {
       ...clinicFacts(organization),
       state: 'LIVE',
       tier,
+      customSite: size === 'CUSTOM' ? customSite : null,
       content,
       photos,
       bookingAvailable: !!bookable,

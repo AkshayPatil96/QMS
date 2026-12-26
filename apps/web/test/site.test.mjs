@@ -1,7 +1,11 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
+import { siteContentSchema } from '@qms/validation';
 import { starterSite } from '@qms/validation/site-template';
+import { pearlDentalContent } from '../src/custom-sites/pearl-dental/content.ts';
 import {
+  customSiteOf,
+  isDemo,
   recordState,
   siteHost,
   siteHref,
@@ -251,4 +255,52 @@ test('a palette the design does not have becomes its first one', () => {
     assert.deepEqual(look(undefined, '#e11d48'), look(first));
     assert.notDeepEqual(look('brand', '#e11d48'), look(first));
   }
+});
+
+test('a custom design shows only on a live site, and only one we have', () => {
+  const pearl = live({ customSite: 'pearl-dental' });
+  assert.equal(customSiteOf(pearl), 'pearl-dental');
+  assert.equal(isDemo(pearl), true);
+  for (const site of [
+    null,
+    live(),
+    live({ customSite: null }),
+    live({ customSite: 'not-made-yet' }),
+    live({ customSite: 'toString' }),
+    { ...pearl, state: 'PAUSED' },
+  ])
+    assert.equal(customSiteOf(site), null);
+  assert.equal(isDemo(live()), false);
+});
+
+test('a design’s own text fits the editor and keeps the clinic’s pages', () => {
+  const { content } = live();
+  const added = {
+    id: 'camps',
+    slug: 'camps',
+    title: { en: 'Camps' },
+    sections: [],
+  };
+  const before = { ...content, pages: [...content.pages, added] };
+  const checkUp = {
+    id: '6f0c5b8e-5a39-4bb4-9c0e-0f4f0e6f2a11',
+    name: 'Dental Check-up',
+  };
+  const after = siteContentSchema.parse(pearlDentalContent(before, [checkUp]));
+  const page = (site, name) => site.pages.find(({ id }) => id === name);
+  for (const id of ['terms', 'privacy', 'camps'])
+    assert.deepEqual(page(after, id).sections, page(before, id).sections, id);
+  assert.deepEqual(after.languages, before.languages);
+  assert.equal(
+    page(after, 'home').sections[0].heading.en,
+    'Dental care in Baner and Wakad',
+  );
+  const { items } = page(after, 'home').sections.find(
+    ({ type }) => type === 'reasons',
+  );
+  // A service the clinic doesn't have is left out, not guessed.
+  assert.deepEqual(
+    [...new Set(items.map(({ serviceId }) => serviceId))],
+    [checkUp.id, undefined],
+  );
 });

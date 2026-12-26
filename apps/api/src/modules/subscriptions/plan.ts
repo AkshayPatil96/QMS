@@ -149,6 +149,6 @@ export function checkFeatures(
       throw new BadRequestException(
         websiteTier
           ? 'Only Website has a website size'
-          : 'Choose Home page or Full website',
+          : 'Choose the size of the website',
       );
 }

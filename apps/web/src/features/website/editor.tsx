@@ -417,7 +417,7 @@ export function WebsiteEditor({
       {open?.kind === 'look' && (
         <LookForm
           content={draft}
-          brandColor={site.organization.brandColor}
+          site={site}
           organizationId={organizationId}
           onSave={(edit) => saved(editor.save(edit))}
           onClose={close}

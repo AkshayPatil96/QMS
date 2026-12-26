@@ -47,6 +47,14 @@ export const libraryPhotos = [
   'microscope',
   'old-microscope',
 ] as const;
+/**
+ * Websites designed for one clinic, each by the name of its folder in the web
+ * app. A demo shows clinics what we can make and belongs to an invented one.
+ */
+export const customSites = {
+  'pearl-dental': { label: 'Pearl Dental', demo: true },
+} as const satisfies Record<string, { label: string; demo: boolean }>;
+export type CustomSiteName = keyof typeof customSites;
 export const siteButtons = ['queue', 'call', 'directions'] as const;
 
 // Every site has these pages. Their path is their id, except Home.

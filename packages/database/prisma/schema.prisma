@@ -738,6 +738,9 @@ model Website {
   domainActiveAt        DateTime? @map("domain_active_at") @db.Timestamptz(3)
   domainCheckedAt       DateTime? @map("domain_checked_at") @db.Timestamptz(3)
   domainRecords         Json?     @map("domain_records")
+  // The folder of the design made for this clinic, so never of two clinics.
+  // Visitors see it once a version is published with it.
+  customSite            String?   @unique @map("custom_site")
   createdAt             DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
   updatedAt             DateTime  @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
 
@@ -754,6 +757,8 @@ model WebsiteVersion {
   organizationId    String   @map("organization_id") @db.Uuid
   number            Int
   content           Json
+  // The custom design connected when this was published.
+  customSite        String?  @map("custom_site")
   publishedByUserId String   @map("published_by_user_id") @db.Uuid
   publishedAt       DateTime @default(now()) @map("published_at") @db.Timestamptz(3)
 

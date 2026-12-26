@@ -548,6 +548,7 @@ test('a clinic edits, publishes and restores its own website only', async (t) =>
     const { website: site } = await ok(asOperator, 'GET', path);
     assert.deepEqual(Object.keys(site).sort(), [
       'address',
+      'customSite',
       'domain',
       'host',
       'published',
@@ -765,5 +766,77 @@ test('a clinic edits, publishes and restores its own website only', async (t) =>
       ...publish({ updatedAt: offline.updatedAt, confirmed: true }),
     );
     assert.equal(live.published.number, 3);
+  });
+
+  await t.test('a design made for one clinic', async () => {
+    const connect = (customSite, id = clinic) => [
+      'PUT',
+      `admin/organizations/${id}/website/custom-site`,
+      { customSite },
+    ];
+    const plan = (websiteTier) =>
+      prisma.subscriptionFeature.update({
+        where: {
+          organizationId_feature: {
+            organizationId: clinic,
+            feature: 'WEBSITE',
+          },
+        },
+        data: { websiteTier },
+      });
+    const shown = async () =>
+      (await visit(`moved-${key}`)).body.customSite ?? null;
+    const tried = async () =>
+      (await ok(asOwner, 'GET', at(clinic, '/preview'))).customSite;
+    const { updatedAt } = await read();
+
+    for (const name of ['nobody', '', undefined, 'toString'])
+      await refused(400, /customSite/, asOperator, ...connect(name));
+    await refused(403, /./, asOwner, ...connect('pearl-dental'));
+    await refused(
+      404,
+      /no website/,
+      asOperator,
+      ...connect('pearl-dental', unsold),
+    );
+    const connected = await ok(asOperator, ...connect('pearl-dental'));
+    assert.equal(connected.customSite, 'pearl-dental');
+    await refused(
+      409,
+      /another clinic/,
+      asOperator,
+      ...connect('pearl-dental', other),
+    );
+
+    // The clinic has to pay for a custom website, and then publishes it itself.
+    assert.deepEqual([await tried(), await shown()], [null, null]);
+    await plan('CUSTOM');
+    assert.deepEqual([await tried(), await shown()], ['pearl-dental', null]);
+    const waiting = await read();
+    assert.deepEqual(
+      [waiting.customSite, waiting.changed, waiting.updatedAt],
+      ['pearl-dental', true, updatedAt],
+    );
+    const live = await ok(asOwner, ...publish({ updatedAt, confirmed: true }));
+    assert.equal(live.changed, false);
+    assert.equal(await shown(), 'pearl-dental');
+
+    // Taking the design or the plan away works at once.
+    await plan('FULL');
+    assert.deepEqual([await tried(), await shown()], [null, null]);
+    await plan('CUSTOM');
+    assert.equal((await ok(asOperator, ...connect(null))).customSite, null);
+    assert.deepEqual([await tried(), await shown()], [null, null]);
+    await ok(asOperator, ...connect(null));
+    assert.deepEqual(
+      (await audits('website.custom_site_changed')).map(
+        ({ metadata }) => metadata,
+      ),
+      [
+        { before: null, after: 'pearl-dental' },
+        { before: 'pearl-dental', after: null },
+      ],
+    );
+    await ok(asOperator, ...connect('pearl-dental', other));
   });
 });

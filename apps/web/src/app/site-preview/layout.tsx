@@ -1,10 +1,6 @@
 import type { Metadata } from 'next';
 import type { ReactNode } from 'react';
 import { siteFonts } from '@/features/site/fonts';
-import '@/features/site/site.css';
-import '@/features/site/sunrise.css';
-import '@/features/site/pulse.css';
-import '@/features/site/arch.css';
 
 export const metadata: Metadata = {
   title: 'Website preview',

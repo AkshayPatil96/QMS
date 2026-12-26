@@ -82,6 +82,8 @@ export const siteWords = {
     failed: 'This page did not load',
     failedText: 'Wait a minute, then try again.',
     retry: 'Try again',
+    demo: (clinic: string) =>
+      `This is a demo. ${clinic} is not a real clinic. Your website will be designed from your own ideas.`,
   },
   mr: {
     menu: 'मेनू',
@@ -105,6 +107,8 @@ export const siteWords = {
     failed: 'हे पान उघडले नाही',
     failedText: 'एक मिनिट थांबून पुन्हा प्रयत्न करा.',
     retry: 'पुन्हा प्रयत्न करा',
+    demo: (clinic: string) =>
+      `हा नमुना आहे. ${clinic} हे खरे क्लिनिक नाही. तुमची वेबसाइट तुमच्या कल्पनेनुसार बनवली जाईल.`,
   },
   hi: {
     menu: 'मेनू',
@@ -128,10 +132,12 @@ export const siteWords = {
     failed: 'यह पेज नहीं खुला',
     failedText: 'एक मिनट रुककर फिर कोशिश करें।',
     retry: 'फिर कोशिश करें',
+    demo: (clinic: string) =>
+      `यह एक नमूना है। ${clinic} असली क्लिनिक नहीं है। आपकी वेबसाइट आपके विचारों के अनुसार बनाई जाएगी।`,
   },
 } satisfies Record<
   SiteLanguage,
-  Record<string, string | ((weekday: string) => string)>
+  Record<string, string | ((name: string) => string)>
 >;
 
 /** Reads a field in one language. English stays in the record itself. */
@@ -155,7 +161,7 @@ export const feeText = (paise: number | null, lang: SiteLanguage) =>
     ? clinicWords[lang].ask
     : paise === 0
       ? clinicWords[lang].free
-      : formatFee(paise);
+      : (formatFee(paise) ?? '');
 
 /** One line for what a service costs at any branch and with any doctor. */
 export function feeRange(

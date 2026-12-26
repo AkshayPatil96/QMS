@@ -10,6 +10,7 @@ export {
   QueueSessionStatus,
   RecordStatus,
   TokenStatus,
+  WebsiteTier,
 } from './generated/prisma/enums';
 export { Prisma } from './generated/prisma/client';
 export type { PlatformRole } from './generated/prisma/enums';

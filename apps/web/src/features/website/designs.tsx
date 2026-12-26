@@ -8,14 +8,17 @@ import type {
   SitePictures,
   Website,
 } from '@qms/types';
-import { siteLanguages, sitePictures } from '@qms/validation';
+import { customSites, siteLanguages, sitePictures } from '@qms/validation';
 import { useMutation } from '@tanstack/react-query';
 import Link from 'next/link';
 import { useId, useMemo, useState, type FormEvent } from 'react';
 import { Dialog } from '@/components/dialog';
 import { ErrorNotice, PageHeading } from '@/components/ui';
+import { customContent } from '@/custom-sites/content';
 import { api } from '@/lib/api';
 import { languageNames } from '@/lib/clinic-text';
+import { contactUs } from '@/lib/presentation';
+import { customSiteOf } from '@/lib/site';
 import { designPalettes, sitePalette } from '@/lib/site-look';
 import { SitePreview } from './preview';
 import { setLanguage } from './site-draft';
@@ -151,18 +154,21 @@ export function ChooseDesign({
 
 export function LookForm({
   content,
-  brandColor,
+  site,
   organizationId,
   onSave,
   onClose,
 }: {
   content: SiteContent;
-  brandColor: string | null;
+  site: LiveSite;
   organizationId: string;
   onSave: (edit: (content: SiteContent) => SiteContent) => Promise<unknown>;
   onClose: () => void;
 }) {
+  const { brandColor } = site.organization;
+  const custom = customSiteOf(site);
   const [look, setLook] = useState(content);
+  const [fill, setFill] = useState(false);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<unknown>();
   const picturesId = useId();
@@ -182,11 +188,10 @@ export function LookForm({
     setSaving(true);
     try {
       const { design, pictures, languages } = look;
+      const filled = custom && fill ? await customContent[custom]() : null;
       await onSave((current) => ({
-        ...current,
-        design,
-        palette,
-        pictures,
+        ...(filled ? filled(current, site.services) : current),
+        ...(!custom && { design, palette, pictures }),
         languages,
       }));
       onClose();
@@ -199,81 +204,104 @@ export function LookForm({
   return (
     <Dialog title="Design and languages" drawer onClose={onClose}>
       <form className="stack" onSubmit={(event) => void submit(event)}>
-        <fieldset className="stack-small">
-          <legend className="field-label">Design</legend>
-          {designs.map(({ design, name, text }) => (
-            <label className="choice" key={design}>
+        {custom ? (
+          <fieldset className="field">
+            <legend className="field-label">
+              Your own design: {customSites[custom].label}
+            </legend>
+            <label className="check">
               <input
-                type="radio"
-                name="design"
-                checked={look.design === design}
-                onChange={() => setLook({ ...look, design })}
+                type="checkbox"
+                checked={fill}
+                onChange={({ target }) => setFill(target.checked)}
               />
-              <span>
-                <strong>{name}</strong>
-                <small className="muted">{text}</small>
-              </span>
+              Fill the pages with the text this design was made with
             </label>
-          ))}
-          <p className="field-hint">
-            Your logo and brand colour come from{' '}
-            <Link
-              className="text-link"
-              href={`/dashboard/${organizationId}/settings?tab=branding`}
-            >
-              Settings, Branding
-            </Link>
-            .
-          </p>
-        </fieldset>
-        <fieldset className="field">
-          <legend className="field-label">Colours</legend>
-          <div className="check-list">
-            {palettes.map(({ name, colors }) => (
-              <label className="check" key={name}>
-                <input
-                  type="radio"
-                  name="palette"
-                  checked={palette === name}
-                  disabled={!colors.length}
-                  onChange={() => setLook({ ...look, palette: name })}
-                />
-                <span className="site-colors" aria-hidden="true">
-                  {colors.map((color) => (
-                    <span key={color} style={{ background: color }} />
-                  ))}
-                </span>
-                {paletteNames[name]}
-              </label>
-            ))}
-          </div>
-          {!brandColor && (
             <p className="field-hint">
-              Choose a colour in Branding to use your own.
+              This replaces what you wrote on those pages in the draft. Terms,
+              Privacy and pages you added stay.{' '}
+              {contactUs('to change the design itself')}
             </p>
-          )}
-        </fieldset>
-        <div className="field">
-          <label htmlFor={picturesId}>Pictures</label>
-          <select
-            id={picturesId}
-            className="input"
-            value={look.pictures ?? 'general'}
-            onChange={({ target }) =>
-              setLook({ ...look, pictures: target.value as SitePictures })
-            }
-          >
-            {sitePictures.map((name) => (
-              <option key={name} value={name}>
-                {pictureNames[name]}
-              </option>
-            ))}
-          </select>
-          <p className="field-hint">
-            Drawings beside doctors who have no photo, and pictures where you
-            have not chosen one.
-          </p>
-        </div>
+          </fieldset>
+        ) : (
+          <>
+            <fieldset className="stack-small">
+              <legend className="field-label">Design</legend>
+              {designs.map(({ design, name, text }) => (
+                <label className="choice" key={design}>
+                  <input
+                    type="radio"
+                    name="design"
+                    checked={look.design === design}
+                    onChange={() => setLook({ ...look, design })}
+                  />
+                  <span>
+                    <strong>{name}</strong>
+                    <small className="muted">{text}</small>
+                  </span>
+                </label>
+              ))}
+              <p className="field-hint">
+                Your logo and brand colour come from{' '}
+                <Link
+                  className="text-link"
+                  href={`/dashboard/${organizationId}/settings?tab=branding`}
+                >
+                  Settings, Branding
+                </Link>
+                .
+              </p>
+            </fieldset>
+            <fieldset className="field">
+              <legend className="field-label">Colours</legend>
+              <div className="check-list">
+                {palettes.map(({ name, colors }) => (
+                  <label className="check" key={name}>
+                    <input
+                      type="radio"
+                      name="palette"
+                      checked={palette === name}
+                      disabled={!colors.length}
+                      onChange={() => setLook({ ...look, palette: name })}
+                    />
+                    <span className="site-colors" aria-hidden="true">
+                      {colors.map((color) => (
+                        <span key={color} style={{ background: color }} />
+                      ))}
+                    </span>
+                    {paletteNames[name]}
+                  </label>
+                ))}
+              </div>
+              {!brandColor && (
+                <p className="field-hint">
+                  Choose a colour in Branding to use your own.
+                </p>
+              )}
+            </fieldset>
+            <div className="field">
+              <label htmlFor={picturesId}>Pictures</label>
+              <select
+                id={picturesId}
+                className="input"
+                value={look.pictures ?? 'general'}
+                onChange={({ target }) =>
+                  setLook({ ...look, pictures: target.value as SitePictures })
+                }
+              >
+                {sitePictures.map((name) => (
+                  <option key={name} value={name}>
+                    {pictureNames[name]}
+                  </option>
+                ))}
+              </select>
+              <p className="field-hint">
+                Drawings beside doctors who have no photo, and pictures where
+                you have not chosen one.
+              </p>
+            </div>
+          </>
+        )}
         <fieldset className="field">
           <legend className="field-label">Languages</legend>
           <div className="check-list">

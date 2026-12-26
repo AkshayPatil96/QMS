@@ -33,7 +33,7 @@ Superadmin only. Dates are calendar days (`YYYY-MM-DD`) and prices are whole pai
 
 Both lists accept `page` and `limit`. `GET /subscriptions?due=true` keeps active organizations whose paid-until date is within 7 days or already past.
 
-`PUT` takes the same fields as `subscription` when [onboarding an organization](authentication-authorization.md), plus `updatedAt` from the plan being edited (`null` if it has none). It returns `409` if the plan changed since then. `features` replaces the whole list, so leaving out a feature turns it off; other fields left out keep their value. A `WEBSITE` feature needs `websiteTier`, `HOME` (home page, Terms and Privacy) or `FULL`; other features never have one.
+`PUT` takes the same fields as `subscription` when [onboarding an organization](authentication-authorization.md), plus `updatedAt` from the plan being edited (`null` if it has none). It returns `409` if the plan changed since then. `features` replaces the whole list, so leaving out a feature turns it off; other fields left out keep their value. A `WEBSITE` feature needs `websiteTier`: `HOME` (home page, Terms and Privacy), `FULL`, or `CUSTOM` (a full website with [a design of its own](#custom-websites)). Other features never have one.
 
 The monthly total is the base price, the price of each feature that is on, and the extra branch price for every active branch above the included ones.
 
@@ -163,6 +163,18 @@ Owners and administrators edit the website as a draft. Visitors see the last pub
 - Creating, publishing, taking offline and address changes are audited. Publishing records the findings that were confirmed.
 
 The operator reads the address and status with `GET /admin/organizations/:id/website` and changes the free address with `PUT /admin/organizations/:id/website/address` and `{ address }`. The old address stops working at once. A taken address returns `409` with a free one.
+
+### Custom websites
+
+A custom website has a design made for one clinic, in [its own folder of the web app](monorepo-structure.md#custom-websites). The clinic edits its text and photos in the same editor.
+
+`PUT /admin/organizations/:id/website/custom-site` with `{ customSite }` connects one of the designs in `customSites` of `@qms/validation`, or goes back to the basic design with `null`.
+
+- Visitors see a design from the next publish, so the clinic can look at it in the preview first. Disconnecting it applies at once.
+- It also needs `CUSTOM` in the plan. With another size, visitors see the basic design at once, with the same pages, text and photos.
+- A design belongs to one clinic. Connecting it to a second one returns `409`.
+- Published versions remember their design. Restoring one brings back its text, not its design.
+- Every change is audited.
 
 ### A clinic's own domain
 
