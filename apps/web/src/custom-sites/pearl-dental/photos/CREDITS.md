@@ -1,7 +1,8 @@
 # Pearl Dental photos
 
 Free to use in products, also without a credit. Listed here so the source of each
-one stays known. None shows a face.
+one stays known. None shows a face. All are toned to the midnight of the design, and
+the pink chair and the turquoise bristles to its coral.
 
 The rooms belong to other clinics. That is fine here because Pearl Dental Care is
 invented and says so on every page. A real clinic needs photos of its own rooms.
