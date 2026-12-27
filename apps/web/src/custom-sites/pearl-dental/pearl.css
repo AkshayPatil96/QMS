@@ -1,25 +1,35 @@
-/* Pearl Dental: soft pinks, round shapes and one thread with pearls on it. The
+/* Pearl Dental: pearls on dark velvet. Three colours, each with its own amount:
+   pearl white is most of the page, midnight comes in whole panels, and coral is
+   only the thread, the main button on midnight, and what is open or wrong. The
    header, menus, buttons and lists start from features/site/site.css. */
 
+:root:has(.pearl-dental) {
+  background: #f2f2f0;
+}
+
 .pearl-dental {
-  --ink: #7b3f62;
-  --text: #3b2232;
-  --quiet: #7a4a66;
+  --deep: #0e2443;
+  --coral: #fc8d76;
+  --base: #f2f2f0;
+  --soft: #b6c1d1;
+  --ink: var(--deep);
+  --text: var(--deep);
+  --quiet: #4d5c73;
   --paper: #fff;
-  --sky: #fcf4f7;
-  --ground: #f5e6ec;
-  --line: #ecd5df;
-  --thread: #d5aec2;
-  --pink: #f4d7e2;
-  --yellow: #f8e8bb;
-  --red: #c2566f;
-  --pearl: radial-gradient(
-    circle at 32% 28%,
-    #fff 0%,
-    #fff3f9 24%,
-    #f2c3d9 62%,
-    #d5aec2 100%
-  );
+  --line: #d3d7dc;
+  --demo: #08172d;
+  /* A shine, warm light from below, and the shade around the edge. The pearl of
+     the opening has the same in site.tsx. */
+  --pearl:
+    radial-gradient(circle at 33% 27%, #fff 0%, #fff0 24%),
+    radial-gradient(circle at 74% 82%, #ffe0d3cc 0%, #ffe0d300 32%),
+    radial-gradient(
+      circle at 42% 38%,
+      #f7f4f2 0%,
+      #ebe7e9 42%,
+      #c3c0cd 76%,
+      #9695ad 100%
+    );
   --width: 76rem;
   --edge: max(clamp(1.25rem, 5vw, 2.5rem), (100cqw - var(--width)) / 2);
   --gap: clamp(4rem, 8vw, 7rem);
@@ -29,12 +39,11 @@
   --display: var(--body);
   --bold: 800;
   --tight: 1.02;
-  --shade: var(--ground);
-  --hill: #ecd5df;
-  --tree: #d5aec2;
-  --sun: #f0cf74;
-  --roof: #eda9bf;
-  --door: #b98aa5;
+  --hill: var(--line);
+  --tree: var(--soft);
+  --sun: var(--coral);
+  --roof: var(--deep);
+  --door: var(--quiet);
   display: contents;
   color: var(--text);
   font-family: var(--body), sans-serif;
@@ -79,18 +88,24 @@
 
 .pearl-dental .thread path {
   fill: none;
-  stroke: var(--thread);
+  stroke: var(--coral);
   stroke-width: 3;
   vector-effect: non-scaling-stroke;
 }
 
-/* Header */
+/* Everything on midnight */
 
-.pearl-dental .head,
-.pearl-dental .page-head,
-.pearl-dental .opening {
-  background: var(--sky);
+.pearl-dental
+  :is(.head, .opening, .page-head, .treatments > li, .ending, .foot) {
+  --ink: var(--coral);
+  --text: var(--base);
+  --quiet: var(--soft);
+  --line: rgb(242 242 240 / 0.2);
+  background: var(--deep);
+  color: var(--base);
 }
+
+/* Header */
 
 .pearl-dental .head-inner {
   padding-block: 1.25rem;
@@ -115,8 +130,15 @@
   font-size: 1.125rem;
 }
 
+.pearl-dental .head nav a[aria-current] {
+  color: var(--text);
+  text-decoration-color: var(--coral);
+}
+
 .pearl-dental .menu-small summary {
   padding-block: 0.5rem 0.25rem;
+  border-color: currentcolor;
+  color: var(--text);
 }
 
 .pearl-dental .menu-small nav a {
@@ -128,7 +150,7 @@
   width: fit-content;
   padding: 0.25rem;
   border-radius: 99px;
-  background: var(--paper);
+  box-shadow: inset 0 0 0 1px var(--line);
 }
 
 .pearl-dental .languages a {
@@ -136,9 +158,9 @@
   border-radius: 99px;
 }
 
-.pearl-dental .languages a[aria-current] {
-  background: var(--ink);
-  color: #fff;
+.pearl-dental .head .languages a[aria-current] {
+  background: var(--base);
+  color: var(--deep);
   text-decoration: none;
 }
 
@@ -147,19 +169,25 @@
 .pearl-dental .button {
   min-height: 3.75rem;
   padding: 1.125rem 2rem 0.875rem;
-  border: 2px solid var(--ink);
+  border: 2px solid currentcolor;
   background: transparent;
-  color: var(--ink);
+  color: var(--text);
 }
 
 .pearl-dental .button.main {
+  border-color: var(--ink);
   background: var(--ink);
   color: #fff;
   font-weight: 700;
 }
 
-.pearl-dental .button.main:hover {
-  background: var(--text);
+.pearl-dental :is(.opening, .page-head, .ending) .button.main {
+  color: var(--deep);
+}
+
+.pearl-dental .button:hover {
+  text-decoration: none;
+  translate: 0 -2px;
 }
 
 /* The opening: a round photo that opens like a shell, and a pearl on its way */
@@ -199,8 +227,9 @@
   margin-block-start: 0.75rem;
 }
 
+/* The thread goes behind it. */
 .opening .button:not(.main) {
-  background: var(--sky);
+  background: var(--deep);
 }
 
 .opening-picture {
@@ -241,8 +270,8 @@
     radial-gradient(circle at 50% var(--hinge), #fff9 0 12%, #fff0 60%),
     repeating-conic-gradient(
       at 50% var(--hinge),
-      #f2c3d9 0 7.5deg,
-      #f9e3ec 7.5deg 15deg
+      #c3c4d6 0 7.5deg,
+      #e9e8ee 7.5deg 15deg
     );
   transform: scaleY(0);
   transform-origin: top;
@@ -269,7 +298,8 @@
   padding: 0.5rem;
   aspect-ratio: 1;
   border-radius: 50%;
-  background: var(--yellow);
+  background: var(--pearl);
+  color: var(--deep);
   font-size: clamp(0.9375rem, 1.5vw, 1.25rem);
   font-weight: 600;
   line-height: 1.1;
@@ -295,8 +325,8 @@
   max-width: 58%;
   padding: 1.25rem 1.75rem 1rem;
   border-radius: 2rem;
-  background: var(--ink);
-  color: #fff;
+  background: var(--base);
+  color: var(--deep);
   font-size: clamp(1rem, 1.3vw, 1.125rem);
   line-height: 1.3;
 }
@@ -368,7 +398,7 @@
   }
 }
 
-/* Pages and sections. White follows the opening with rounded shoulders. */
+/* Pages and sections. The first one follows midnight with rounded shoulders. */
 
 .pearl-dental .page-head {
   position: relative;
@@ -398,27 +428,11 @@
   border-radius: 50%;
 }
 
-.pearl-dental .section {
-  background: var(--paper);
+.pearl-dental .section:not(.ending) {
+  background: var(--base);
 }
 
-.pearl-dental
-  :is(.section-reasons, .section-services, .section-doctors)
-  + :is(.section-reasons, .section-services, .section-doctors) {
-  padding-block-start: 0;
-}
-
-.pearl-dental .section-steps {
-  background: var(--ground);
-}
-
-.pearl-dental :is(.section-questions, .section-contact) {
-  background: var(--sky);
-}
-
-.pearl-dental
-  :is(.section-questions, .section-contact)
-  + :is(.section-questions, .section-contact) {
+.pearl-dental .section:not(.ending) + .section:not(.ending) {
   padding-block-start: 0;
 }
 
@@ -428,19 +442,8 @@
   border-radius: 4rem 4rem 0 0;
 }
 
-/* The same pink needs no edge between the title and its section. */
-.pearl-dental .page-head:has(+ :is(.section-questions, .section-contact)) {
-  padding-block-end: 1.5rem;
-}
-
-.pearl-dental .page-head + :is(.section-questions, .section-contact) {
-  margin-block-start: 0;
-  padding-block-start: clamp(1rem, 2.5vw, 2rem);
-  border-radius: 0;
-}
-
 .pearl-dental main:has(> .page-head:last-child) {
-  background: var(--sky);
+  background: var(--deep);
 }
 
 .pearl-dental .heading {
@@ -486,7 +489,7 @@
   position: absolute;
   inset: 2rem auto 2rem calc(var(--size) / 2 - 1.5px);
   width: 3px;
-  background: var(--thread);
+  background: var(--coral);
 }
 
 .necklace .thread {
@@ -520,8 +523,8 @@
 }
 
 .necklace [open] .pearl {
-  outline: 4px solid var(--ink);
-  outline-offset: 3px;
+  outline: 4px solid var(--coral);
+  outline-offset: 4px;
 }
 
 .label {
@@ -546,7 +549,7 @@
   margin-block-start: 1rem;
   padding: 1.75rem 1.5rem 1.5rem;
   border-radius: var(--card-corner);
-  background: var(--ground);
+  background: var(--paper);
 }
 
 .answer-service {
@@ -574,8 +577,8 @@
 
 .pearl-dental .emergency {
   padding: 1.375rem 2rem 1.125rem;
+  border: 2px solid var(--ink);
   border-radius: 2rem;
-  background: var(--yellow);
 }
 
 @supports selector(::details-content) {
@@ -678,7 +681,6 @@
 }
 
 .treatments > li {
-  --card: var(--yellow);
   position: relative;
   display: flex;
   flex-direction: column;
@@ -688,19 +690,6 @@
   padding: clamp(1.75rem, 3vw, 2.5rem);
   overflow: hidden;
   border-radius: var(--card-corner);
-  background: var(--card);
-}
-
-.treatments > li:nth-child(4n + 2) {
-  --card: var(--pink);
-}
-
-.treatments > li:nth-child(4n + 3) {
-  --card: var(--ground);
-}
-
-.treatments > li:nth-child(4n) {
-  --card: #e6dcf0;
 }
 
 .card-picture {
@@ -748,12 +737,23 @@
   line-height: 1.1;
 }
 
+@media (max-width: 40rem) {
+  .treatments > li {
+    min-height: 18rem;
+  }
+}
+
 .treatments[data-many] {
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 18rem), 1fr));
 }
 
 .treatments[data-many] > li {
   min-height: 17rem;
+}
+
+/* The light text must stay clear of the white picture. */
+.treatments[data-many] .card-picture {
+  width: 30%;
 }
 
 .treatments[data-many] .big-fee {
@@ -796,13 +796,20 @@
   inset-block: calc(var(--size) / 2);
   inset-inline-start: calc(var(--size) / 2 - 1.5px);
   width: 3px;
-  background: var(--thread);
+}
+
+.string::before {
+  background: var(--coral);
 }
 
 .string::after {
   inset-inline-start: calc(var(--size) / 2 - 0.875rem);
   width: 1.75rem;
-  background: var(--pearl) 50% 100% / 1.75rem 1.75rem no-repeat;
+  /* One by one, so that they count for every layer of the pearl. */
+  background-image: var(--pearl);
+  background-position: 50% 100%;
+  background-size: 1.75rem 1.75rem;
+  background-repeat: no-repeat;
   border-radius: 1rem;
   visibility: hidden;
 }
@@ -811,6 +818,11 @@
   display: grid;
   grid-template-columns: var(--size) 1fr;
   gap: 1.625rem;
+}
+
+/* The thread ends at the last pearl, however long the text beside it is. */
+.string > li:last-child {
+  background: var(--base);
 }
 
 .string .pearl {
@@ -911,11 +923,7 @@
 span.arch {
   display: grid;
   place-items: center;
-  background: var(--pink);
-}
-
-.dentists > li:nth-child(even) span.arch {
-  background: var(--yellow);
+  background: var(--paper);
 }
 
 span.arch .tooth {
@@ -991,7 +999,7 @@ span.arch .tooth {
 }
 
 .pearl-dental .question[open] summary::before {
-  background: var(--ink);
+  background: var(--coral);
 }
 
 .pearl-dental .question summary:focus-visible {
@@ -1009,12 +1017,8 @@ span.arch .tooth {
 .rooms > li {
   overflow: hidden;
   border-radius: 18.75rem 18.75rem var(--card-corner) var(--card-corner);
-  background: var(--line);
+  background: var(--paper);
   text-align: center;
-}
-
-.rooms > li:nth-child(even) {
-  background: var(--yellow);
 }
 
 .rooms > li > div {
@@ -1084,8 +1088,6 @@ span.arch .tooth {
 .pearl-dental .ending {
   align-items: center;
   overflow: clip;
-  background: var(--ink);
-  color: #fff;
 }
 
 .pearl-dental .ending h2 {
@@ -1096,22 +1098,6 @@ span.arch .tooth {
 .pearl-dental .ending .prose {
   max-width: 28rem;
   font-size: 1.4375rem;
-}
-
-.pearl-dental .ending .button {
-  border-color: #fff;
-  color: #fff;
-}
-
-.pearl-dental .ending .button.main {
-  border-color: var(--yellow);
-  background: var(--yellow);
-  color: var(--text);
-}
-
-.pearl-dental .ending .button.main:hover {
-  border-color: #fff;
-  background: #fff;
 }
 
 .lamp {
@@ -1139,10 +1125,6 @@ span.arch .tooth {
 .lamp .pearl + .pearl {
   inset: 29% -3% auto auto;
   width: 9%;
-}
-
-.pearl-dental .ending :focus-visible {
-  outline-color: #fff;
 }
 
 /* Two columns, once there is room for them */
@@ -1221,14 +1203,14 @@ span.arch .tooth {
 .pearl-dental .services > li {
   padding: 2rem clamp(1.25rem, 5vw, 2.25rem) 1.75rem;
   border-radius: var(--card-corner);
-  background: var(--sky);
+  background: var(--paper);
 }
 
 .pearl-dental .section-timings .branch,
 .pearl-dental .section-timings .hours {
   padding: 2rem clamp(1.25rem, 5vw, 2.25rem) 1.75rem;
   border-radius: var(--card-corner);
-  background: var(--sky);
+  background: var(--paper);
 }
 
 .pearl-dental .photos .photo {
@@ -1241,13 +1223,13 @@ span.arch .tooth {
 
 .pearl-dental .page-end {
   padding-block-start: 0;
-  background: var(--paper);
+  background: var(--base);
 }
 
 /* Footer */
 
 .pearl-dental .foot {
-  background: var(--ground);
+  border-block-start: 1px solid var(--line);
   font-size: 1.125rem;
 }
 

@@ -112,15 +112,27 @@ function Opening({ section, ...props }: Look<Of<'intro'>>) {
           />
         </div>
         <svg className="thread" viewBox="0 0 600 600" aria-hidden="true">
-          <radialGradient id="pearl" cx="0.32" cy="0.28" r="0.98">
+          <radialGradient id="pearl" cx="0.42" cy="0.38" r="0.85">
+            <stop offset="0" stopColor="#f7f4f2" />
+            <stop offset="0.42" stopColor="#ebe7e9" />
+            <stop offset="0.76" stopColor="#c3c0cd" />
+            <stop offset="1" stopColor="#9695ad" />
+          </radialGradient>
+          <radialGradient id="glow" cx="0.74" cy="0.82" r="0.36">
+            <stop offset="0" stopColor="#ffe0d3" stopOpacity="0.8" />
+            <stop offset="1" stopColor="#ffe0d3" stopOpacity="0" />
+          </radialGradient>
+          <radialGradient id="shine" cx="0.33" cy="0.27" r="0.24">
             <stop offset="0" stopColor="#fff" />
-            <stop offset="0.24" stopColor="#fff3f9" />
-            <stop offset="0.62" stopColor="#f2c3d9" />
-            <stop offset="1" stopColor="#d5aec2" />
+            <stop offset="1" stopColor="#fff" stopOpacity="0" />
           </radialGradient>
           <path d="M-900 505C-600 600-360 575-120 570S140 600 270 594S480 520 600 470S860 380 1500 330" />
           {/* It rides the same path, which pearl.css repeats. */}
-          <circle className="rider" r="34" fill="url(#pearl)" />
+          <g className="rider">
+            <circle r="34" fill="url(#pearl)" />
+            <circle r="34" fill="url(#glow)" />
+            <circle r="34" fill="url(#shine)" />
+          </g>
         </svg>
         {service && known && (
           <p className="first-fee">

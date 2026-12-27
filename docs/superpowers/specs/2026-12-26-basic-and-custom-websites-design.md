@@ -172,19 +172,23 @@ give the clinic access. Nothing is built for this now; the first one is done by 
 
 ## Part 3: the two demos
 
-**Pearl Dental** and **MoveWell** are built as real custom websites. Pearl Dental follows
-its approved mock-up. MoveWell was designed again on 2026-12-27, because the calm
-colours of the mock-ups looked dull once built. They are the first two users of Part 2,
+**Pearl Dental** and **MoveWell** are built as real custom websites. The calm colours of
+their mock-ups looked dull once built. So MoveWell was designed again on 2026-12-27, and
+Pearl Dental kept its shapes and got new colours. They are the first two users of Part 2,
 so they also prove that it works.
 
-**Colour, from MoveWell on.** A custom site has two or three brand colours, each with one
-job and a steady share of the page:
+**Colour.** A custom site has two or three brand colours, each with one job and a steady
+share of the home page. The shares are measured on the two demos, with photos as the
+rest:
 
-| Colour    | Share of the page | Job                                                     | MoveWell  |
-| --------- | ----------------- | ------------------------------------------------------- | --------- |
-| Base      | About 70%         | Background to read on                                   | Off-white |
-| Main      | 20–25%            | The first screen, one panel, the end, and all text      | Aubergine |
-| Highlight | 5% at most        | One idea of the brand, the main button and what is open | Marigold  |
+| Colour    | Share of the page | Job                                                | MoveWell  | Pearl Dental |
+| --------- | ----------------- | -------------------------------------------------- | --------- | ------------ |
+| Base      | 50–60%            | Background to read on                              | Off-white | Pearl white  |
+| Main      | 30–40%            | The first screen, one panel, the end, and all text | Aubergine | Midnight     |
+| Highlight | 1–3%              | One idea of the brand and the main button          | Marigold  | Coral        |
+
+The one idea is the tape at MoveWell and the thread that carries the pearls at Pearl
+Dental.
 
 Strong and quiet, not pale and not loud: no pastel tints of the main colour, no
 gradients as decoration, and photos take on the colours of the brand.
