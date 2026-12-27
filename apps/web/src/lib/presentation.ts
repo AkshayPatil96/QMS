@@ -265,6 +265,8 @@ export const previewAdminSections = [
   'settings',
 ];
 export const previewResources = ['workspace'];
+/** The operator's page and the API list it shows. */
+export const websiteRequestsPath = '/admin/website-requests';
 
 // Spell the prefix so a TV reads "GC1-012" as "G C 1, 12" rather than a word.
 const spell = (text: string) => text.split('').join(' ');

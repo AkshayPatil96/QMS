@@ -39,6 +39,8 @@ The monthly total is the base price, the price of each feature that is on, and t
 
 Recording a payment needs `amountPaise`, `paidOn`, `method` (`UPI`, `BANK`, `CASH` or `OTHER`), `coversFrom` and `coversUntil`; `reference` is optional. It moves the paid-until date to `coversUntil`, never backwards, and gives a plan without an end date its first one. It does not resume a plan paused by hand. Payments are never edited or deleted. Voiding one needs `activeUntil`, the paid-until date that applies without it (`null` for no end date).
 
+A payment without both dates is a one-time payment, such as the design fee of a custom website. It leaves the paid-until date alone and also works for an organization without a plan. With only one of the dates the API returns `400`. Voiding a one-time payment takes an empty body, `{}`.
+
 Every change is audited with the old and new terms. The operator note is left out of the log.
 
 Owners and admins read their own plan with `GET /organizations/:organizationId/subscription`. It returns the same fields without the operator note. Other roles get `403`; they learn only the state and features, from `GET /auth/memberships`.
@@ -175,6 +177,20 @@ A custom website has a design made for one clinic, in [its own folder of the web
 - A design belongs to one clinic. Connecting it to a second one returns `409`.
 - Published versions remember their design. Restoring one brings back its text, not its design.
 - Every change is audited.
+
+A clinic with the website in its plan can ask for one:
+
+| Request                                               | Purpose                                                                                   |
+| ----------------------------------------------------- | ----------------------------------------------------------------------------------------- |
+| `GET /organizations/:organizationId/website/request`  | `{ request, demos }`: the clinic's open request or `null`, and the demo sites it can open |
+| `POST /organizations/:organizationId/website/request` | Ask. Body `{ links, wishes, phone }`                                                      |
+| `GET /admin/website-requests`                         | Open requests, oldest first, with `page` and `limit`                                      |
+| `PATCH /admin/website-requests/:id`                   | Body `{ pricePaise?, note?, closed? }`. `closed: true` drops the request                  |
+
+- `links` holds up to five websites the clinic likes and `wishes` up to 2,000 characters; one of the two is needed. The server never opens the links.
+- A clinic has one open request at a time, and none while it has a custom design. Both return `409`, as does a plan that is paused or has no website.
+- `state` is `ASKED`, then `MAKING` once a price is saved, then `READY` once the design is connected and the plan has `CUSTOM`. Publishing the new design closes the request.
+- The clinic sees the agreed price, never the operator's `note`. The audit log leaves out the note, the wishes and the phone number.
 
 ### A clinic's own domain
 

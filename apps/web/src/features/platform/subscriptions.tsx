@@ -91,7 +91,7 @@ export function Subscriptions() {
   );
 }
 
-const paymentFields: Field[] = [
+const moneyFields: Field[] = [
   {
     name: 'amount',
     label: 'Amount received (₹)',
@@ -120,6 +120,8 @@ const paymentFields: Field[] = [
     validation: z.string().trim().max(120),
     hint: 'Such as the UPI or bank transfer number.',
   },
+];
+const periodFields: Field[] = [
   { name: 'coversFrom', label: 'Covers from', type: 'date', required: true },
   {
     name: 'coversUntil',
@@ -129,6 +131,17 @@ const paymentFields: Field[] = [
     hint: 'The plan is paid until this day.',
   },
 ];
+const oneTimeFields = moneyFields.map((field) =>
+  field.name === 'reference'
+    ? {
+        ...field,
+        label: 'What it was for',
+        required: true,
+        validation: z.string().trim().min(1, 'Write what it was for').max(120),
+        hint: 'Such as “Website design, first half”, with the transfer number.',
+      }
+    : field,
+);
 const voidFields: Field[] = [
   {
     name: 'activeUntil',
@@ -165,7 +178,9 @@ const paymentColumns: Column<SubscriptionPayment>[] = [
   {
     label: 'Covers',
     cell: ({ coversFrom, coversUntil }) =>
-      `${calendarDateLabel(coversFrom)} – ${calendarDateLabel(coversUntil)}`,
+      coversFrom && coversUntil
+        ? `${calendarDateLabel(coversFrom)} – ${calendarDateLabel(coversUntil)}`
+        : 'One-time',
   },
   {
     label: 'Recorded by',
@@ -176,7 +191,10 @@ const paymentColumns: Column<SubscriptionPayment>[] = [
 // Each open form keeps the plan it started from, so a refresh behind it can't
 // hide that someone else changed the plan.
 type Open =
-  | { form: 'edit' | 'payment' | 'pause'; plan: OrganizationSubscription }
+  | {
+      form: 'edit' | 'payment' | 'oneTime' | 'pause';
+      plan: OrganizationSubscription;
+    }
   | {
       form: 'void';
       plan: OrganizationSubscription;
@@ -198,6 +216,8 @@ export function OrganizationSubscriptionPanel({
   const toast = useToast();
   const [open, setOpen] = useState<Open>();
   const close = () => setOpen(undefined);
+  // en-CA formats as YYYY-MM-DD.
+  const today = () => new Date().toLocaleDateString('en-CA');
 
   async function send(
     target: string,
@@ -210,6 +230,12 @@ export function OrganizationSubscriptionPanel({
     close();
     toast(message);
   }
+  const recordPayment = ({ amount, reference, ...values }: FormValues) =>
+    send(`${organizationPath}/payments`, 'Payment recorded', {
+      ...values,
+      amountPaise: rupeesToPaise(amount ?? ''),
+      reference: reference || null,
+    });
   const pause = useMutation({
     mutationFn: (paused: boolean) =>
       paused
@@ -271,6 +297,13 @@ export function OrganizationSubscriptionPanel({
             </button>
             <button
               type="button"
+              className="btn"
+              onClick={() => setOpen({ form: 'oneTime', plan })}
+            >
+              Record one-time payment
+            </button>
+            <button
+              type="button"
               className="btn btn-primary"
               onClick={() => setOpen({ form: 'payment', plan })}
             >
@@ -325,25 +358,33 @@ export function OrganizationSubscriptionPanel({
           onClose={close}
         >
           <RecordForm
-            groups={[{ fields: paymentFields }]}
+            groups={[{ fields: [...moneyFields, ...periodFields] }]}
             initial={{
               amount: open.plan.monthlyTotalPaise
                 ? paiseToRupees(open.plan.monthlyTotalPaise)
                 : '',
-              // en-CA formats as YYYY-MM-DD.
-              paidOn: new Date().toLocaleDateString('en-CA'),
+              paidOn: today(),
               method: 'UPI',
               coversFrom: open.plan.nextPeriod.from,
               coversUntil: open.plan.nextPeriod.until,
             }}
             submitLabel="Record payment"
-            onSave={({ amount, reference, ...values }) =>
-              send(`${organizationPath}/payments`, 'Payment recorded', {
-                ...values,
-                amountPaise: rupeesToPaise(amount ?? ''),
-                reference: reference || null,
-              })
-            }
+            onSave={recordPayment}
+            onCancel={close}
+          />
+        </Dialog>
+      )}
+      {open?.form === 'oneTime' && (
+        <Dialog
+          title="Record one-time payment"
+          description="For money outside the monthly plan, such as a website design. The paid-until date stays as it is."
+          onClose={close}
+        >
+          <RecordForm
+            groups={[{ fields: oneTimeFields }]}
+            initial={{ paidOn: today(), method: 'UPI' }}
+            submitLabel="Record payment"
+            onSave={recordPayment}
             onCancel={close}
           />
         </Dialog>
@@ -355,10 +396,12 @@ export function OrganizationSubscriptionPanel({
           onClose={close}
         >
           <RecordForm
-            groups={[{ fields: voidFields }]}
+            // A one-time payment never moved the date.
+            groups={open.payment.coversFrom ? [{ fields: voidFields }] : []}
             initial={{
               // Only the payment that set the current date moves it back.
               activeUntil:
+                open.payment.coversFrom &&
                 open.plan.activeUntil === open.payment.coversUntil
                   ? dayBefore(open.payment.coversFrom)
                   : (open.plan.activeUntil ?? ''),
@@ -368,7 +411,9 @@ export function OrganizationSubscriptionPanel({
               send(
                 `${organizationPath}/payments/${open.payment.id}/void`,
                 'Payment voided',
-                { activeUntil: activeUntil || null },
+                open.payment.coversFrom
+                  ? { activeUntil: activeUntil || null }
+                  : {},
               )
             }
             onCancel={close}

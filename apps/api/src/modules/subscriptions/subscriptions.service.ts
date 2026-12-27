@@ -107,8 +107,8 @@ function toView(organization: Source): OrganizationSubscription {
 const toPayment = (payment: Payment): SubscriptionPayment => ({
   ...payment,
   paidOn: calendarDay(payment.paidOn),
-  coversFrom: calendarDay(payment.coversFrom),
-  coversUntil: calendarDay(payment.coversUntil),
+  coversFrom: optionalDay(payment.coversFrom),
+  coversUntil: optionalDay(payment.coversUntil),
   createdAt: payment.createdAt.toISOString(),
   voidedAt: payment.voidedAt?.toISOString() ?? null,
 });
@@ -218,20 +218,25 @@ export class SubscriptionsService {
     organizationId: string,
     input: RecordPaymentDto,
   ) {
-    if (input.coversFrom > input.coversUntil)
+    const { coversFrom, coversUntil } = input;
+    if (!coversFrom !== !coversUntil)
+      throw new BadRequestException(
+        'Enter both dates of the period covered, or none for a one-time payment',
+      );
+    if (coversFrom && coversUntil && coversFrom > coversUntil)
       throw new BadRequestException(
         'The period covered must end on or after the day it starts',
       );
     return this.prisma.$transaction(async (tx) => {
       const before = await this.lock(tx, organizationId);
       const paidUntil = before.subscription?.activeUntil;
-      // Never backwards. A plan without an end date gets one from its first payment.
-      await this.change(tx, before, {
-        activeUntil:
-          paidUntil && paidUntil > input.coversUntil
-            ? paidUntil
-            : input.coversUntil,
-      });
+      // Never backwards. A plan without an end date gets one from its first
+      // payment. A one-time payment leaves the date alone.
+      if (coversUntil)
+        await this.change(tx, before, {
+          activeUntil:
+            paidUntil && paidUntil > coversUntil ? paidUntil : coversUntil,
+        });
       const payment = await tx.subscriptionPayment.create({
         data: { ...input, organizationId, recordedByUserId: actorUserId },
         select: paymentSelect,
@@ -253,17 +258,19 @@ export class SubscriptionsService {
     paymentId: string,
     { activeUntil }: VoidPaymentDto,
   ) {
-    if (activeUntil === undefined)
-      throw new BadRequestException(
-        'Confirm the paid-until date without this payment',
-      );
     return this.prisma.$transaction(async (tx) => {
       const before = await this.lock(tx, organizationId);
       const found = await tx.subscriptionPayment.findFirst({
         where: { id: paymentId, organizationId },
-        select: { voidedAt: true },
+        select: { voidedAt: true, coversUntil: true },
       });
       if (!found) throw new NotFoundException('Payment not found');
+      if (!found.coversUntil !== (activeUntil === undefined))
+        throw new BadRequestException(
+          found.coversUntil
+            ? 'Confirm the paid-until date without this payment'
+            : 'A one-time payment does not change the paid-until date',
+        );
       if (found.voidedAt)
         throw new ConflictException('This payment is already voided');
       const payment = await tx.subscriptionPayment.update({
@@ -271,7 +278,8 @@ export class SubscriptionsService {
         data: { voidedAt: new Date(), voidedByUserId: actorUserId },
         select: paymentSelect,
       });
-      await this.change(tx, before, { activeUntil });
+      if (activeUntil !== undefined)
+        await this.change(tx, before, { activeUntil });
       await this.finish(
         tx,
         actorUserId,
@@ -331,8 +339,8 @@ export class SubscriptionsService {
               amountPaise: payment.amountPaise,
               method: payment.method,
               paidOn: calendarDay(payment.paidOn),
-              coversFrom: calendarDay(payment.coversFrom),
-              coversUntil: calendarDay(payment.coversUntil),
+              coversFrom: optionalDay(payment.coversFrom),
+              coversUntil: optionalDay(payment.coversUntil),
             },
           }),
         },

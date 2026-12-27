@@ -228,6 +228,18 @@ export class WebsiteService {
         },
         ...websiteSource,
       });
+      // Visitors have the design the clinic asked for, so the request is done.
+      if (current.customSite)
+        await tx.websiteRequest.updateMany({
+          where: {
+            organizationId,
+            closedAt: null,
+            organization: {
+              subscription: { features: { some: { websiteTier: 'CUSTOM' } } },
+            },
+          },
+          data: { closedAt: new Date() },
+        });
       await this.audit(tx, actorUserId, organizationId, 'website.published', {
         version: version.number,
         warnings: findings.map(({ message }) => message),

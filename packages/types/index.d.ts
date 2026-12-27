@@ -105,8 +105,9 @@ export type SubscriptionPayment = {
   paidOn: string;
   method: PaymentMethod;
   reference: string | null;
-  coversFrom: string;
-  coversUntil: string;
+  /** Both are null for a one-time payment, such as a design fee. */
+  coversFrom: string | null;
+  coversUntil: string | null;
   createdAt: string;
   recordedBy: { firstName: string; lastName: string };
   /** A voided payment stays in the history and no longer counts. */
@@ -845,6 +846,31 @@ export type OrganizationWebsite = Pick<
   Website,
   'address' | 'host' | 'domain' | 'published' | 'customSite'
 >;
+/** What a clinic sees of its request for a website designed only for it. */
+export type WebsiteRequest = {
+  /** Asked, price agreed, or ready for the clinic to look at and publish. */
+  state: 'ASKED' | 'MAKING' | 'READY';
+  /** Websites the clinic likes. */
+  links: string[];
+  wishes: string;
+  phone: string;
+  /** The one-time price, once agreed. */
+  pricePaise: number | null;
+  createdAt: string;
+};
+/** The clinic's open request, and invented clinics that show what we can make. */
+export type CustomWebsiteOffer = {
+  request: WebsiteRequest | null;
+  demos: { name: string; host: string }[];
+};
+/** An open request as the operator sees it. */
+export type PlatformWebsiteRequest = WebsiteRequest & {
+  id: string;
+  organization: { id: string; name: string };
+  createdBy: { firstName: string; lastName: string };
+  agreedAt: string | null;
+  note: string | null;
+};
 /** Something to look at before publishing. It never blocks publishing. */
 export type SiteFinding = {
   kind: 'WORDS' | 'REGISTRATION' | 'TRANSLATION' | 'PHOTO';

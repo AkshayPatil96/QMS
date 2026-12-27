@@ -3,6 +3,7 @@ import { test } from 'node:test';
 import {
   freeSiteAddress,
   isSiteAddress,
+  referenceLink,
   siteAddressOf,
   siteContentSchema,
   siteDomain,
@@ -99,6 +100,28 @@ test('a domain is found in what people type and paste', () => {
     `${'a.'.repeat(130)}in`,
   ])
     assert.equal(siteDomain(input), null, input);
+});
+
+test('a website someone likes is a web address and nothing else', () => {
+  for (const [input, link] of [
+    [' nacre.example.com ', 'https://nacre.example.com/'],
+    ['http://example.com/a?b=c', 'http://example.com/a?b=c'],
+    ['HTTPS://Example.com', 'https://example.com/'],
+    ['example.com:8080/x', 'https://example.com:8080/x'],
+  ])
+    assert.equal(referenceLink(input), link, input);
+  for (const input of [
+    '',
+    'blue and calm',
+    'localhost',
+    'javascript:alert(1)',
+    'data:text/html,hi',
+    'ftp://example.com',
+    'mailto:someone@example.com',
+    'https://user:pass@example.com',
+    `https://example.com/${'a'.repeat(500)}`,
+  ])
+    assert.equal(referenceLink(input), null, input);
 });
 
 test('a clinic gets the free address closest to its name', () => {

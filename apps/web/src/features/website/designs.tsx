@@ -20,6 +20,7 @@ import { languageNames } from '@/lib/clinic-text';
 import { contactUs } from '@/lib/presentation';
 import { customSiteOf } from '@/lib/site';
 import { designPalettes, sitePalette } from '@/lib/site-look';
+import { CustomOffer } from './custom-offer';
 import { SitePreview } from './preview';
 import { setLanguage } from './site-draft';
 import { websitePath } from './use-website';
@@ -134,7 +135,7 @@ export function ChooseDesign({
     <>
       <PageHeading
         title="Choose a design for your website"
-        description="Each one already shows your own clinic. You can change the design later and keep your text. Nobody sees the website until you publish it."
+        description="All three are included with your website, and each one already shows your own clinic. You can change the design later and keep your text. Nobody sees the website until you publish it."
       />
       {create.isError && <ErrorNotice error={create.error} />}
       <div className="site-designs">
@@ -148,6 +149,10 @@ export function ChooseDesign({
           />
         ))}
       </div>
+      <CustomOffer
+        organizationId={organizationId}
+        phone={site.organization.phone}
+      />
     </>
   );
 }
@@ -169,6 +174,7 @@ export function LookForm({
   const custom = customSiteOf(site);
   const [look, setLook] = useState(content);
   const [fill, setFill] = useState(false);
+  const [offer, setOffer] = useState(false);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<unknown>();
   const picturesId = useId();
@@ -241,6 +247,18 @@ export function LookForm({
                   </span>
                 </label>
               ))}
+              <button
+                type="button"
+                className="choice"
+                onClick={() => setOffer(true)}
+              >
+                <span>
+                  <strong>Custom website</strong>
+                  <small className="muted">
+                    Designed only for you, for a one-time price. See two demos.
+                  </small>
+                </span>
+              </button>
               <p className="field-hint">
                 Your logo and brand colour come from{' '}
                 <Link
@@ -334,6 +352,13 @@ export function LookForm({
           </button>
         </div>
       </form>
+      {offer && (
+        <CustomOffer
+          organizationId={organizationId}
+          phone={site.organization.phone}
+          onClose={() => setOffer(false)}
+        />
+      )}
     </Dialog>
   );
 }
