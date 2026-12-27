@@ -55,6 +55,7 @@ test('a clinic edits, publishes and restores its own website only', async (t) =>
           where: { OR: [where, { actorUserId: users }] },
         }),
         prisma.refreshSession.deleteMany({ where: { userId: users } }),
+        prisma.websiteRequest.deleteMany({ where }),
         prisma.website.deleteMany({ where }),
         prisma.websiteVersion.deleteMany({ where }),
         prisma.providerAssignment.deleteMany({ where }),
@@ -768,6 +769,111 @@ test('a clinic edits, publishes and restores its own website only', async (t) =>
     assert.equal(live.published.number, 3);
   });
 
+  await t.test('a clinic asks for a website of its own', async () => {
+    const path = at(clinic, '/request');
+    const board = 'admin/website-requests';
+    const offer = (cookie = asOwner) => ok(cookie, 'GET', path);
+    const listed = async () =>
+      (await ok(asOperator, 'GET', `${board}?limit=100`)).items.filter(
+        ({ organization }) => organizationIds.includes(organization.id),
+      );
+    const ask = (more) => ({
+      links: ['www.example.test/clinic', ' https://example.test/two '],
+      wishes: '  Calm, with a lot of green  ',
+      phone: '98 765-43210',
+      ...more,
+    });
+    assert.equal((await offer()).request, null);
+
+    for (const cookie of [asDesk, asRival, asOperator])
+      for (const [method, body] of [['GET'], ['POST', ask()]])
+        await refused(403, /./, cookie, method, path, body);
+    await refused(401, /./, null, 'GET', board);
+    await refused(403, /./, asOwner, 'GET', board);
+    for (const [message, more] of [
+      [/website address/, { links: ['javascript:alert(1)'] }],
+      [/website address/, { links: ['https://user:pass@example.test'] }],
+      [/website address/, { links: ['nothing'] }],
+      [/links/, { links: Array(6).fill('example.test') }],
+      [/links/, { links: undefined }],
+      [/wishes/, { wishes: 'a'.repeat(2001) }],
+      [/digits/, { phone: 'call me' }],
+      [/tell us/, { links: [], wishes: '  ' }],
+      [/note/, { note: 'not theirs to send' }],
+    ])
+      await refused(400, message, asOwner, 'POST', path, ask(more));
+    await refused(
+      409,
+      /not part of your plan/,
+      asRival,
+      'POST',
+      at(unsold, '/request'),
+      ask(),
+    );
+
+    // Two at once: one request, and it belongs to this clinic only.
+    const answers = await Promise.all(
+      [asOwner, asManager].map((cookie) => send(cookie, 'POST', path, ask())),
+    );
+    assert.deepEqual(answers.map(({ status }) => status).sort(), [201, 409]);
+    const { request } = await offer();
+    assert.deepEqual(
+      { ...request, createdAt: null },
+      {
+        state: 'ASKED',
+        links: ['https://www.example.test/clinic', 'https://example.test/two'],
+        wishes: 'Calm, with a lot of green',
+        phone: '9876543210',
+        pricePaise: null,
+        createdAt: null,
+      },
+    );
+    assert.equal(
+      (await ok(asRival, 'GET', at(other, '/request'))).request,
+      null,
+    );
+
+    // The operator agrees a price. Its note stays with the operator.
+    const [{ id, ...item }] = await listed();
+    assert.equal(item.organization.id, clinic);
+    const change = (body) => ['PATCH', `${board}/${id}`, body];
+    for (const body of [{ pricePaise: 0 }, { closed: false }, { state: 'X' }])
+      await refused(400, /./, asOperator, ...change(body));
+    await refused(403, /./, asOwner, ...change({ pricePaise: 1 }));
+    await refused(
+      404,
+      /not found/,
+      asOperator,
+      'PATCH',
+      `${board}/${randomUUID()}`,
+      { note: 'x' },
+    );
+    const agreed = await ok(
+      asOperator,
+      ...change({ pricePaise: 2_500_000, note: 'Wants it by March' }),
+    );
+    assert.equal(agreed.state, 'MAKING');
+    const later = await ok(asOperator, ...change({ note: null }));
+    assert.deepEqual(
+      [later.pricePaise, later.agreedAt, later.note],
+      [2_500_000, agreed.agreedAt, null],
+    );
+    await ok(asOperator, ...change({ note: 'Wants it by March' }));
+    const seen = JSON.stringify(await offer());
+    assert.ok(seen.includes('2500000'));
+    assert.ok(!seen.includes('March') && !seen.includes('"note"'));
+    const taken = await ok(asOperator, ...change({ pricePaise: null }));
+    assert.deepEqual([taken.state, taken.agreedAt], ['ASKED', null]);
+    const entries = JSON.stringify(await audits('website.request_updated'));
+    assert.ok(!entries.includes('March') && !entries.includes('9876543210'));
+
+    // A dropped request makes room for a new one, and stays as it was.
+    await ok(asOperator, ...change({ closed: true }));
+    assert.deepEqual([(await offer()).request, await listed()], [null, []]);
+    await refused(409, /closed/, asOperator, ...change({ note: 'x' }));
+    await ok(asOwner, 'POST', path, ask({ links: [] }), 201);
+  });
+
   await t.test('a design made for one clinic', async () => {
     const connect = (customSite, id = clinic) => [
       'PUT',
@@ -809,9 +915,13 @@ test('a clinic edits, publishes and restores its own website only', async (t) =>
     );
 
     // The clinic has to pay for a custom website, and then publishes it itself.
+    const asked = async () =>
+      (await ok(asOwner, 'GET', at(clinic, '/request'))).request?.state;
     assert.deepEqual([await tried(), await shown()], [null, null]);
+    assert.equal(await asked(), 'ASKED');
     await plan('CUSTOM');
     assert.deepEqual([await tried(), await shown()], ['pearl-dental', null]);
+    assert.equal(await asked(), 'READY');
     const waiting = await read();
     assert.deepEqual(
       [waiting.customSite, waiting.changed, waiting.updatedAt],
@@ -820,6 +930,26 @@ test('a clinic edits, publishes and restores its own website only', async (t) =>
     const live = await ok(asOwner, ...publish({ updatedAt, confirmed: true }));
     assert.equal(live.changed, false);
     assert.equal(await shown(), 'pearl-dental');
+    // Visitors have it, so the request is done and there is a demo to show.
+    assert.equal(await asked(), undefined);
+    const { demos } = await ok(asRival, 'GET', at(other, '/request'));
+    assert.deepEqual(
+      demos.filter(({ host }) => host.includes(key)),
+      [
+        {
+          name: 'pearl-dental',
+          host: `moved-${key}.sites.example.test`,
+        },
+      ],
+    );
+    await refused(
+      409,
+      /already have a custom website/,
+      asOwner,
+      'POST',
+      at(clinic, '/request'),
+      { links: [], wishes: 'Another one', phone: '9876543210' },
+    );
 
     // Taking the design or the plan away works at once.
     await plan('FULL');

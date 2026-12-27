@@ -1743,10 +1743,11 @@
 }
 .site-types .choice {
   width: 100%;
-  text-align: start;
-  cursor: pointer;
 }
-.site-types .choice:hover {
+button.choice {
+  text-align: start;
+}
+button.choice:hover {
   border-color: var(--primary);
 }
 .site-findings {
@@ -1790,6 +1791,57 @@
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(min(280px, 100%), 1fr));
   gap: 20px;
+}
+/* The offer of a custom website, on the page and in a dialog. */
+.site-offer {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(340px, 100%), 1fr));
+  gap: 20px 32px;
+}
+.site-offer > .stack {
+  align-content: start;
+  max-width: 60ch;
+}
+.site-demos {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(200px, 100%), 1fr));
+  gap: 16px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.site-demo {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: baseline;
+  justify-content: space-between;
+  color: inherit;
+  text-decoration: none;
+}
+.site-demo img {
+  width: 100%;
+  height: auto;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+}
+.site-demo:hover img {
+  border-color: var(--primary);
+}
+.site-demo .text-link {
+  display: inline-flex;
+  gap: 5px;
+  align-items: center;
+}
+.site-demo svg {
+  width: 14px;
+  height: 14px;
+}
+.site-request {
+  margin-bottom: 20px;
+}
+.site-wishes {
+  white-space: pre-line;
 }
 .site-thumbnail .site-frame {
   height: 380px;

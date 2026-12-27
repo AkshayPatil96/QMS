@@ -88,7 +88,7 @@ export class SubscriptionsController {
   }
 
   @Post('organizations/:id/payments')
-  @ApiOperation({ summary: 'Record a payment and extend the paid-until date' })
+  @ApiOperation({ summary: 'Record a payment for a period, or a one-time one' })
   @Header('Cache-Control', 'no-store')
   recordPayment(
     @CurrentUser() user: AuthenticatedUser,

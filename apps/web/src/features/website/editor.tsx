@@ -21,6 +21,7 @@ import { textIn } from '@/lib/clinic-text';
 import { contactUs, dateTimeLabel } from '@/lib/presentation';
 import { hasContent, siteHost, sitePages } from '@/lib/site';
 import { useToast } from '@/providers/query-provider';
+import { RequestStatus, useCustomOffer } from './custom-offer';
 import { LookForm } from './designs';
 import { AddressDialog } from './domain';
 import { LanguageTabs, MoveButtons, type PhotoUrls } from './fields';
@@ -90,6 +91,7 @@ export function WebsiteEditor({
   const [open, setOpen] = useState<Open>();
   const [error, setError] = useState<unknown>();
   const [urls, setUrls] = useState<PhotoUrls>({});
+  const request = useCustomOffer(organizationId).data?.request;
 
   const pages =
     site.tier === 'HOME'
@@ -203,6 +205,9 @@ export function WebsiteEditor({
           )}
         </div>
       </section>
+      {request?.state === 'READY' && publishable && (
+        <RequestStatus request={request} />
+      )}
       {error != null && <ErrorNotice error={error} />}
       <div className="seg site-switch" role="group" aria-label="Show">
         {(['edit', 'preview'] as const).map((view) => (

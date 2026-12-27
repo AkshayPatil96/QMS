@@ -60,7 +60,9 @@ Part 3 of 4 is built: the operator sells the website as a home page or a full we
 
 Part 4 of 4 is built: the operator connects a domain that the clinic owns, and both see which DNS records are missing. HTTPS comes from Vercel, and `www` and the free address lead to the domain. It was tested against a stand-in for Vercel's API; the first real domain is part of the [deployment check](deployment.md#7-check-before-inviting-a-clinic).
 
-The operator can also sell a custom website, designed for one clinic and filled from the same dashboard. Pearl Dental Care and MoveWell are demos of one. Asking for a custom website in the dashboard and one-time payments are [still to come](superpowers/specs/2026-12-26-basic-and-custom-websites-design.md#delivery).
+The operator can also sell a custom website, designed for one clinic and filled from the same dashboard. Pearl Dental Care and MoveWell are demos of one. Clinics open the demos in the dashboard and ask for a website of their own with links they like. The operator sees the request, records the agreed price and the one-time payments, and connects the finished design; the clinic then looks at it and publishes. [Spec](superpowers/specs/2026-12-26-basic-and-custom-websites-design.md)
+
+Before clinics see the demos, the shoe photos with makers' logos have to be replaced and the two demo clinics created on the live system.
 
 A lawyer still has to read the Terms and Privacy text, and a native reader the Marathi and Hindi wording, before the first clinic goes live.
 

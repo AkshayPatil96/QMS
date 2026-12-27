@@ -16,7 +16,7 @@ Organizations, branches, services, providers and branch services keep Marathi an
 
 ## Subscriptions
 
-`Subscription` holds one organization's prices, included branches, last paid day and grace period. `SubscriptionFeature` lists what it bought. `SubscriptionPayment` records payments, which are voided and never edited or deleted. An organization without a subscription has the base product only.
+`Subscription` holds one organization's prices, included branches, last paid day and grace period. `SubscriptionFeature` lists what it bought. `SubscriptionPayment` records payments, which are voided and never edited or deleted. A payment covers a period or, with both dates null, is a one-time payment. An organization without a subscription has the base product only.
 
 No status is stored. The API works out whether a plan is active, in grace or paused from `activeUntil`, `graceDays` and `pausedAt` in the organization's time zone, so no job has to run and a changed date applies at once.
 
@@ -24,7 +24,7 @@ No status is stored. The API works out whether a plan is active, in grace or pau
 
 `Website` holds one organization's free address, its draft and the version visitors see. Without a published version the site is offline. `WebsiteVersion` keeps every published version with its number and publisher, and rows are never changed or deleted. The published version is referenced through `(organization_id, id)`, so a site can only show its own versions.
 
-`custom_site` names the design made for one clinic, in `apps/web/src/custom-sites`, and is null for a basic design. It is unique, so a design can't be given to a second clinic. Each version records the design it was published with.
+`custom_site` names the design made for one clinic, in `apps/web/src/custom-sites`, and is null for a basic design. It is unique, so a design can't be given to a second clinic. Each version records the design it was published with. `WebsiteRequest` holds what a clinic wrote when it asked for a custom website, the agreed price and the operator's private note. A partial unique index allows one open request per organization, and closed requests are kept.
 
 Drafts and versions are JSON documents checked by `siteContentSchema` in `@qms/validation`. They hold typed text, page order and photo ids. Doctors, fees, hours and contact details are read from their own tables and never copied in. Old versions must stay readable, so a new field in the schema has to be optional and a section type cannot be removed.
 

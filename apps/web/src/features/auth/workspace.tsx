@@ -16,6 +16,7 @@ import {
   Layers,
   ListOrdered,
   MonitorPlay,
+  PanelsTopLeft,
   ScrollText,
   Tags,
   Ticket,
@@ -46,6 +47,7 @@ import {
   type ReactNode,
 } from 'react';
 import { Dialog } from '@/components/dialog';
+import { useCount } from '@/components/record-table';
 import {
   Avatar,
   Brand,
@@ -64,6 +66,7 @@ import {
   roleLabels,
   showPreviews,
   termsFrom,
+  websiteRequestsPath,
   type Terms,
 } from '@/lib/presentation';
 import { SessionBadge } from '@/features/sample/badges';
@@ -134,6 +137,11 @@ const adminNav: NavItem[] = [
   { label: 'Overview', href: '/admin/dashboard', icon: LayoutDashboard },
   { label: 'Organizations', href: '/admin/organizations', icon: Building2 },
   { label: 'Subscriptions', href: '/admin/subscriptions', icon: CreditCard },
+  {
+    label: 'Website Requests',
+    href: websiteRequestsPath,
+    icon: PanelsTopLeft,
+  },
   { label: 'Platform Users', href: '/admin/users', icon: Users },
   { label: 'Business Categories', href: '/admin/categories', icon: Tags },
   { label: 'Usage', href: '/admin/usage', icon: ChartNoAxesCombined },
@@ -152,8 +160,16 @@ function navItems(
   membership?: SessionMembership,
   terms?: Terms,
   waiting = 0,
+  websiteRequests = 0,
 ): NavItem[] {
-  if (!membership) return adminNav.filter(visible(previewAdminSections));
+  if (!membership)
+    return adminNav
+      .filter(visible(previewAdminSections))
+      .map((item) =>
+        item.href === websiteRequestsPath
+          ? { ...item, count: websiteRequests }
+          : item,
+      );
   const base = `/dashboard/${membership.organization.id}`;
   const role = membership.role;
   const manager = canManage(role);
@@ -384,9 +400,10 @@ function WorkspaceShell({
     (total, activeSession) => total + activeSession.waiting,
     0,
   );
+  const requests = useCount(websiteRequestsPath, !membership);
   const screen = (href: string) => href.split('/')[3] ?? '';
   const locked = !!shows && !shows(screen(pathname));
-  const items = navItems(membership, terms, waiting).filter(
+  const items = navItems(membership, terms, waiting, requests.data).filter(
     ({ href }) => !shows || shows(screen(href)),
   );
   // Route metadata is rendered on the server without the tenant's labels, and

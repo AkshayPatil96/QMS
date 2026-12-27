@@ -284,7 +284,7 @@ Visitors keep the old design until the clinic publishes with the new one.
 | `id`, `organization_id`            | UUID. At most one open request per clinic           |
 | `links`                            | TEXT[], 0 to 5, `https` or `http` only              |
 | `wishes`, `phone`                  | TEXT, up to 2,000 and 20 characters                 |
-| `price_paise`, `agreed_at`         | Null until agreed                                   |
+| `price_paise`, `agreed_at`         | Null until agreed, then set together                |
 | `note`                             | For the operator only, never sent to the clinic     |
 | `closed_at`                        | Set when the site is live or the request is dropped |
 | `created_by_user_id`, `created_at` |                                                     |
@@ -312,9 +312,9 @@ custom site on or off.
 | ----------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------- |
 | `GET /public/sites/:host`, `GET .../website/preview`  | Also return `customSite`, or null. Null as well when the plan is not `CUSTOM`                                        |
 | `POST /organizations/:organizationId/website/request` | Ask for a custom website. `409` when one is open                                                                     |
-| `GET .../website/request`                             | Where the clinic's request stands, without the operator's note                                                       |
+| `GET .../website/request`                             | Where the clinic's request stands, without the operator's note, and the demos it can open                            |
 | `GET /admin/website-requests`                         | Open requests, oldest first                                                                                          |
-| `PATCH /admin/website-requests/:id`                   | Price, agreed, note, closed                                                                                          |
+| `PATCH /admin/website-requests/:id`                   | Price, note, closed. Publishing the new design also closes the request                                               |
 | `PUT /admin/organizations/:id/website/custom-site`    | Connect a custom design, or null to go back to the basic one. Written to the audit log                               |
 | Subscription routes                                   | `websiteTier` accepts `CUSTOM`. Payments accept no dates for a one-time payment, which leaves the paid-up date alone |
 

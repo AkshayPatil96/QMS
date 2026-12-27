@@ -124,15 +124,19 @@ export class RecordPaymentDto {
   @OptionalText(120)
   reference?: string | null;
 
-  @CalendarDate({ required: true })
-  coversFrom!: Date;
+  /** Leave out both dates for a one-time payment, such as a design fee. */
+  @CalendarDate()
+  coversFrom?: Date | null;
 
-  @CalendarDate({ required: true })
-  coversUntil!: Date;
+  @CalendarDate()
+  coversUntil?: Date | null;
 }
 
 export class VoidPaymentDto {
-  /** The paid-until date that applies without this payment. */
+  /**
+   * The paid-until date that applies without this payment. A one-time payment
+   * never moved it, so leave it out.
+   */
   @CalendarDate()
   activeUntil?: Date | null;
 }

@@ -119,12 +119,12 @@ test('MoveWell shows where it hurts, how it starts and what it costs', async ({
   expect(await hasPearlStyles(other)).toBe(false);
 });
 
-test('the operator connects a custom design and the clinic publishes it', async ({
+test('a clinic asks for its own website, and publishes it when it is ready', async ({
   page: operator,
   browser,
   baseURL,
 }) => {
-  test.setTimeout(120_000);
+  test.setTimeout(180_000);
   const send = async (page, method, path, data) => {
     const response = await page.request.fetch(`${api}/${path}`, {
       method,
@@ -171,6 +171,82 @@ test('the operator connects a custom design and the clinic publishes it', async 
       'Dental care in Baner and Wakad',
     );
 
+    // The clinic sees a demo, and asks for a website of its own.
+    await clinic.goto(`/dashboard/${id}/website`);
+    const dialog = clinic.getByRole('dialog');
+    const openOffer = async () => {
+      await clinic
+        .getByRole('button', { name: 'Design and languages' })
+        .click();
+      await dialog.getByRole('button', { name: /^Custom website/ }).click();
+    };
+    await openOffer();
+    await expect(
+      dialog.getByRole('link', { name: /^MoveWell Open demo/ }),
+    ).toHaveAttribute('href', `${movewell}`);
+    await dialog
+      .getByRole('button', { name: 'Ask for a custom website' })
+      .click();
+    const likes = dialog.getByLabel('Websites you like');
+    await likes.fill('not a website');
+    await dialog.getByRole('button', { name: 'Send request' }).click();
+    await expect(dialog.getByText(/^Write each website like/)).toBeVisible();
+    await likes.fill('example.com\nhttps://example.org/clinic');
+    await dialog.getByLabel('What you have in mind').fill('Navy and coral');
+    await expect(dialog.getByLabel('Phone number to call')).not.toBeEmpty();
+    await dialog.getByRole('button', { name: 'Send request' }).click();
+    await expect(
+      dialog.getByText('We have your request and will call you'),
+    ).toBeVisible();
+
+    // The operator agrees a price and takes the first half.
+    await operator.goto('/admin/dashboard');
+    await operator
+      .getByRole('navigation', { name: 'Platform navigation' })
+      .getByRole('link', { name: /^Website Requests\s*1$/ })
+      .click();
+    const requests = operator.getByRole('region', {
+      name: 'Website requests',
+      exact: true,
+    });
+    await requests.getByRole('button', { name: /^Open the request/ }).click();
+    const form = operator.getByRole('dialog');
+    await expect(
+      form.getByRole('link', { name: 'https://example.com/' }),
+    ).toBeVisible();
+    await expect(form).toContainText('Navy and coral');
+    await form.getByLabel(/^Agreed one-time price/).fill('25000');
+    await form.getByLabel('Note').fill('Wants it before the summer');
+    await form.getByRole('button', { name: 'Save' }).click();
+    await expect(form).toHaveCount(0);
+    await expect(requests).toContainText('₹25,000');
+    await operator.goto(`/admin/organizations/${id}`);
+    const paidUntil = await send(
+      operator,
+      'GET',
+      `admin/organizations/${id}/subscription`,
+    ).then(({ activeUntil }) => activeUntil);
+    await operator
+      .getByRole('button', { name: 'Record one-time payment' })
+      .click();
+    await form.getByLabel('Amount received (₹)').fill('12500');
+    await form.getByLabel('What it was for').fill('Website design, first half');
+    await form.getByRole('button', { name: 'Record payment' }).click();
+    await expect(form).toHaveCount(0);
+    const payment = operator.getByRole('row', { name: /₹12,500/ });
+    await expect(payment).toContainText('One-time');
+    await payment.getByRole('button', { name: /^Void/ }).click();
+    await form.getByRole('button', { name: 'Void payment' }).click();
+    await expect(payment).toContainText('Voided');
+    expect(
+      await send(operator, 'GET', `admin/organizations/${id}/subscription`),
+    ).toMatchObject({ activeUntil: paidUntil });
+    await clinic.reload();
+    await openOffer();
+    await expect(dialog.getByText('We are making your website')).toBeVisible();
+    await expect(dialog.getByText('Agreed price: ₹25,000')).toBeVisible();
+    await expect(dialog.getByText('before the summer')).toHaveCount(0);
+
     // A new design waits for the clinic to look at it and publish.
     const { website } = await send(
       clinic,
@@ -195,10 +271,11 @@ test('the operator connects a custom design and the clinic publishes it', async 
     );
     const status = clinic.getByRole('region', { name: 'Website status' });
     await expect(status).toContainText('Changes not published');
+    const ready = clinic.getByText('Your website is ready');
+    await expect(ready).toBeVisible();
 
     // Its own text comes back for a page the clinic changed.
     await clinic.getByRole('button', { name: /^Intro/ }).click();
-    const dialog = clinic.getByRole('dialog');
     await dialog.getByLabel('Heading').fill('Our dental clinic');
     await dialog.getByRole('button', { name: 'Save to draft' }).click();
     await expect(dialog).toHaveCount(0);
@@ -220,8 +297,11 @@ test('the operator connects a custom design and the clinic publishes it', async 
     ).toBeEnabled();
     await dialog.getByRole('button', { name: 'Publish now' }).click();
     await dialog.getByRole('button', { name: 'Done' }).click();
+    await expect(ready).toHaveCount(0);
     await visitor.reload();
     await expect(design).toHaveAttribute('data-design', 'pearl-dental');
+    await operator.goto('/admin/website-requests');
+    await expect(requests).toContainText('No website requests yet');
 
     // A fee changed in the dashboard shows without publishing.
     const { services } = await send(

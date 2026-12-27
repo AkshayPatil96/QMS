@@ -81,6 +81,7 @@ model User {
 
   approvedWebsites  Website[]
   publishedWebsites WebsiteVersion[]
+  websiteRequests   WebsiteRequest[]
 
   @@map("users")
 }
@@ -113,6 +114,7 @@ model Organization {
 
   website         Website?
   websiteVersions WebsiteVersion[]
+  websiteRequests WebsiteRequest[]
 
   @@map("organizations")
 }
@@ -705,8 +707,9 @@ model SubscriptionPayment {
   paidOn           DateTime      @map("paid_on") @db.Date
   method           PaymentMethod
   reference        String?
-  coversFrom       DateTime      @map("covers_from") @db.Date
-  coversUntil      DateTime      @map("covers_until") @db.Date
+  // Both are null for a one-time payment, such as a design fee.
+  coversFrom       DateTime?     @map("covers_from") @db.Date
+  coversUntil      DateTime?     @map("covers_until") @db.Date
   recordedByUserId String        @map("recorded_by_user_id") @db.Uuid
   createdAt        DateTime      @default(now()) @map("created_at") @db.Timestamptz(3)
   voidedAt         DateTime?     @map("voided_at") @db.Timestamptz(3)
@@ -769,4 +772,30 @@ model WebsiteVersion {
   @@unique([organizationId, number])
   @@unique([organizationId, id])
   @@map("website_versions")
+}
+
+// A clinic asks for a website designed only for it. The migration allows one
+// open request per clinic.
+model WebsiteRequest {
+  id              String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  organizationId  String    @map("organization_id") @db.Uuid
+  // Websites the clinic likes. Our server never opens them.
+  links           String[]
+  wishes          String
+  phone           String
+  // The one-time price and when it was agreed. Null until then.
+  pricePaise      Int?      @map("price_paise")
+  agreedAt        DateTime? @map("agreed_at") @db.Timestamptz(3)
+  // For operators only.
+  note            String?
+  // Set when the site is live or the request is dropped.
+  closedAt        DateTime? @map("closed_at") @db.Timestamptz(3)
+  createdByUserId String    @map("created_by_user_id") @db.Uuid
+  createdAt       DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Restrict)
+  createdBy    User         @relation(fields: [createdByUserId], references: [id], onDelete: Restrict)
+
+  @@index([organizationId])
+  @@map("website_requests")
 }

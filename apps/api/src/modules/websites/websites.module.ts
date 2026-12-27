@@ -5,6 +5,11 @@ import { DomainCheckService } from './domain-check.service.js';
 import { PublicSitesController } from './public-sites.controller.js';
 import { SitesService } from './sites.service.js';
 import {
+  PlatformWebsiteRequestsController,
+  WebsiteRequestController,
+} from './website-requests.controller.js';
+import { WebsiteRequestsService } from './website-requests.service.js';
+import {
   PlatformWebsiteController,
   WebsiteController,
 } from './website.controller.js';
@@ -16,7 +21,14 @@ import { WebsiteService } from './website.service.js';
     PublicSitesController,
     WebsiteController,
     PlatformWebsiteController,
+    WebsiteRequestController,
+    PlatformWebsiteRequestsController,
   ],
-  providers: [DomainCheckService, SitesService, WebsiteService],
+  providers: [
+    DomainCheckService,
+    SitesService,
+    WebsiteRequestsService,
+    WebsiteService,
+  ],
 })
 export class WebsitesModule {}

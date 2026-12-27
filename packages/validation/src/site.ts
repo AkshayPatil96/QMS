@@ -56,6 +56,29 @@ export const customSites = {
   movewell: { label: 'MoveWell', demo: true },
 } as const satisfies Record<string, { label: string; demo: boolean }>;
 export type CustomSiteName = keyof typeof customSites;
+
+/** Limits of a request for a custom website. */
+export const requestLimits = { links: 5, link: 500, wishes: 2000 } as const;
+
+/**
+ * The address of a website a clinic likes, from what someone typed or pasted.
+ * Null when it is not one. Only shown as text and as a link, never opened by us.
+ */
+export function referenceLink(input: string) {
+  const text = input.trim();
+  let url: URL;
+  try {
+    url = new URL(/^https?:\/\//i.test(text) ? text : `https://${text}`);
+  } catch {
+    return null;
+  }
+  return !url.username &&
+    !url.password &&
+    url.hostname.includes('.') &&
+    url.href.length <= requestLimits.link
+    ? url.href
+    : null;
+}
 export const siteButtons = ['queue', 'call', 'directions'] as const;
 
 // Every site has these pages. Their path is their id, except Home.

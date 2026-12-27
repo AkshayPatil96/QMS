@@ -363,6 +363,40 @@ test('a platform administrator manages plans and payments', async (t) => {
     },
   );
 
+  await t.test('a one-time payment leaves the paid-until date', async () => {
+    const path = `${at(clinic)}/payments`;
+    const { activeUntil } = await get(clinic);
+    const once = { coversFrom: undefined, coversUntil: undefined };
+    for (const extra of [
+      { ...once, coversFrom: day(0) },
+      { ...once, coversUntil: day(200) },
+    ])
+      assert.equal(
+        (await admin('POST', path, payment(extra))).status,
+        400,
+        JSON.stringify(extra),
+      );
+    const { status, body } = await admin('POST', path, payment(once));
+    assert.equal(status, 201);
+    assert.deepEqual([body.coversFrom, body.coversUntil], [null, null]);
+    assert.equal((await get(clinic)).activeUntil, activeUntil);
+
+    const voidIt = (input) => admin('POST', `${path}/${body.id}/void`, input);
+    assert.equal((await voidIt({ activeUntil: null })).status, 400);
+    const done = await voidIt({});
+    assert.equal(done.status, 200);
+    assert.ok(done.body.voidedAt);
+    assert.equal((await get(clinic)).activeUntil, activeUntil);
+    for (const action of ['recorded', 'voided']) {
+      const [{ metadata }] = await audits(
+        clinic,
+        `subscription.payment_${action}`,
+      );
+      assert.equal(metadata.payment.coversUntil, null);
+      assert.deepEqual(metadata.before, metadata.after);
+    }
+  });
+
   await t.test('the list shows who is due first', async () => {
     const overdue = await makeClinic('Overdue', {
       activeUntil: new Date(day(-20)),

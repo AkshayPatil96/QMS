@@ -426,10 +426,37 @@ test('the migration enforces tenant relationships, uniqueness, and stored-value 
         for (const data of [
           { amountPaise: 0 },
           { coversUntil: new Date('2026-12-31') },
+          { coversUntil: null },
+          { coversFrom: null },
           { voidedAt: new Date() },
         ])
           await rejectWrite(tx, () => payment(data), /_check/);
         await payment();
+        await payment({ coversFrom: null, coversUntil: null });
+
+        const request = (data) =>
+          tx.websiteRequest.create({
+            data: {
+              organizationId: org.id,
+              links: ['https://example.test/'],
+              wishes: '',
+              phone: '0000000000',
+              createdByUserId: user.id,
+              ...data,
+            },
+          });
+        for (const data of [
+          { links: Array(6).fill('https://example.test/') },
+          { pricePaise: 0, agreedAt: new Date() },
+          { pricePaise: 100 },
+          { agreedAt: new Date() },
+        ])
+          await rejectWrite(tx, () => request(data), /_check/);
+        // Any number of closed requests, but only one open.
+        await request({ closedAt: new Date() });
+        await request({ closedAt: new Date() });
+        await request();
+        await rejectWrite(tx, () => request(), { code: 'P2002' });
 
         const session = await tx.refreshSession.create({
           data: {
