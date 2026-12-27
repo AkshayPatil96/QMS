@@ -10,6 +10,7 @@ type SkinProps = { children: ReactNode };
 const skins: Record<CustomSiteName | 'basic', ComponentType<SkinProps>> = {
   basic: dynamic(() => import('@/features/site/basic-skin')),
   'pearl-dental': dynamic(() => import('./pearl-dental/skin')),
+  movewell: dynamic(() => import('./movewell/skin')),
 };
 
 export function Skin({

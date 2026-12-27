@@ -54,10 +54,12 @@ For an existing migrated development or dedicated demo database, set `SEED_ADMIN
 | `clinic.owner@qms-demo.test`                   | City Care Clinic owner                |
 | `dental.owner@qms-demo.test`                   | Smile Care Dental Clinic owner        |
 | `pearl.owner@qms-demo.test`                    | Pearl Dental Care owner               |
+| `movewell.owner@qms-demo.test`                 | MoveWell owner                        |
 | `reception@qms-demo.test`                      | Reception at both organizations       |
 | `clinic.provider@qms-demo.test`                | Clinic provider and their assignments |
 | `dental.provider@qms-demo.test`                | Dentist and their assignments         |
 | `pearl.provider@qms-demo.test`                 | Pearl Dental Care dentist             |
+| `movewell.provider@qms-demo.test`              | MoveWell physiotherapist              |
 
 The demo staff use `SEED_DEMO_PASSWORD`. Use the original passwords if you have already seeded the database. See [testing](testing-strategy.md) for dedicated test setup.
 
@@ -88,8 +90,9 @@ The demo seed publishes a website for every sample clinic. Browsers send every `
 | [city-care.localhost:3000](http://city-care.localhost:3000)       | City Care Clinic         | Full website   | Sunrise      | English, Marathi, Hindi |
 | [smile-care.localhost:3000](http://smile-care.localhost:3000)     | Smile Care Dental Clinic | Home page      | Pulse        | English, Marathi        |
 | [pearl-dental.localhost:3000](http://pearl-dental.localhost:3000) | Pearl Dental Care        | Custom website | Pearl Dental | English, Marathi, Hindi |
+| [movewell.localhost:3000](http://movewell.localhost:3000)         | MoveWell                 | Custom website | MoveWell     | English, Marathi, Hindi |
 
-Pearl Dental Care shows clinics what a [custom website](management-api.md#custom-websites) can look like. Its pages say that it is not a real clinic, and search engines are told to skip them.
+Pearl Dental Care and MoveWell show clinics what a [custom website](management-api.md#custom-websites) can look like. Their pages say that they are not real clinics, and search engines are told to skip them.
 
 Change a fee, a doctor or opening hours in the dashboard and reload the site to see it. "Join the queue" appears once a queue allows public booking. To change the text, photos or design, sign in as the clinic's owner, open **Website** and publish.
 

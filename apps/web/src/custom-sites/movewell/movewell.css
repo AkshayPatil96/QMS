@@ -1,0 +1,1201 @@
+/* MoveWell: three colours, each with its own amount. Off-white is most of the
+   page, aubergine comes in whole panels, and marigold only as tape: strips, main
+   buttons on aubergine, prices and today. The header, menus, buttons and lists
+   start from features/site/site.css. */
+
+:root:has(.movewell) {
+  background: #f5f1ec;
+}
+
+.movewell {
+  --deep: #2a1130;
+  --tape: #ffc233;
+  --base: #f5f1ec;
+  --soft: #cdbfcf;
+  --ink: var(--deep);
+  --text: var(--deep);
+  --quiet: #66506b;
+  --paper: var(--base);
+  --line: #dcd2d9;
+  --hill: var(--line);
+  --tree: var(--soft);
+  --sun: var(--tape);
+  --roof: var(--deep);
+  --door: var(--quiet);
+  --demo: #1b0a20;
+  --width: 82rem;
+  --edge: max(clamp(1.25rem, 4.5vw, 3.5rem), (100cqw - var(--width)) / 2);
+  --gap: clamp(4.5rem, 9vw, 8.5rem);
+  --corner: 0.75rem;
+  --panel: clamp(1.5rem, 2.6vw, 2.25rem);
+  --body: var(--font-mona-sans), var(--font-poppins);
+  --display: var(--body);
+  --bold: 560;
+  --tight: 1;
+  /* The threads across a strip. */
+  --weave: repeating-linear-gradient(
+    90deg,
+    rgb(42 17 48 / 0.1) 0 1.5px,
+    transparent 1.5px 6px
+  );
+  display: contents;
+  color: var(--text);
+  font-family: var(--body), sans-serif;
+  font-size: 1.125rem;
+  line-height: 1.55;
+}
+
+/* Joined letters must not be moved closer, and tall marks need more room. */
+.movewell:is(:lang(mr), :lang(hi)) {
+  --tight: 1.28;
+  --bold: 600;
+}
+
+.movewell:lang(en) :is(h1, h2, .price) {
+  letter-spacing: -0.035em;
+}
+
+.movewell :is(h1, h2) {
+  font-stretch: 114%;
+}
+
+.movewell .section h2 {
+  max-width: 14em;
+  font-size: clamp(2.375rem, 5vw, 4.5rem);
+  line-height: var(--tight);
+}
+
+.movewell h3 {
+  font-size: 1.5rem;
+  font-stretch: 106%;
+  line-height: 1.25;
+}
+
+.movewell p {
+  text-wrap: pretty;
+}
+
+/* Everything on aubergine. The prices are there on Home only: on a page of their
+   own they come right below the aubergine of its title. */
+
+.movewell
+  :is(.head, .hero, .page-head, .hero ~ .section-services, .ending, .foot) {
+  --ink: var(--tape);
+  --text: var(--base);
+  --quiet: var(--soft);
+  --line: rgb(245 241 236 / 0.2);
+  background: var(--deep);
+  color: var(--base);
+}
+
+/* Tape */
+
+.tape .strip {
+  fill: var(--tape);
+}
+
+.tape .weave,
+.tape .roll {
+  fill: none;
+}
+
+.tape .weave {
+  stroke: var(--deep);
+  stroke-dasharray: 2 6;
+  stroke-opacity: 0.12;
+}
+
+.tape .roll {
+  stroke: #fff;
+  stroke-dasharray: 1;
+  stroke-linecap: square;
+}
+
+/* Header */
+
+.movewell .head > p,
+.movewell .head-inner {
+  /* Over the photo, which starts behind the header. */
+  position: relative;
+  z-index: 3;
+}
+
+.movewell .head-inner {
+  padding-block: 1.25rem;
+}
+
+.movewell .name {
+  gap: 0.625rem;
+  font-size: 1.5rem;
+  font-stretch: 112%;
+  font-weight: 600;
+}
+
+/* An M of four strips */
+.movewell .name:not(:has(img))::before {
+  content: '';
+  flex: none;
+  width: 2.5rem;
+  height: 1.75rem;
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 80 56' fill='none' stroke='%23ffc233' stroke-width='17'%3E%3Cpath d='M10 53V3M70 53V3'/%3E%3Cpath d='M7 6L40 40L73 6' stroke='%23ffd573'/%3E%3C/svg%3E")
+    center / contain no-repeat;
+}
+
+.movewell .head nav a {
+  font-size: 1rem;
+  font-weight: 500;
+}
+
+.movewell .head nav a[aria-current] {
+  color: var(--text);
+  text-decoration-color: var(--ink);
+  text-underline-offset: 0.4em;
+}
+
+.movewell .menu-small summary {
+  padding-block: 0.375rem;
+  border-width: 1px;
+}
+
+.movewell .languages ul {
+  gap: 0 1rem;
+}
+
+.movewell .languages a:not([aria-current]) {
+  color: var(--quiet);
+}
+
+/* Buttons */
+
+.movewell .button {
+  min-height: 3.5rem;
+  padding: 0.875rem 1.625rem;
+  border: 1.5px solid currentcolor;
+  background: transparent;
+  color: var(--text);
+  font-size: 1.125rem;
+  font-weight: 600;
+}
+
+.movewell .button.main {
+  border-color: var(--ink);
+  background: var(--ink);
+  color: var(--paper);
+}
+
+.movewell
+  :is(.hero, .page-head, .hero ~ .section-services, .ending)
+  .button.main {
+  color: var(--deep);
+}
+
+/* Hair or a bright wall can be behind it. */
+.movewell :is(.hero, .ending) .button:not(.main) {
+  background: rgb(42 17 48 / 0.75);
+}
+
+.movewell .button:hover {
+  text-decoration: none;
+  translate: 0 -2px;
+}
+
+/* The top: an athlete's back, and tape on the shoulder */
+
+.hero {
+  position: relative;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 2rem;
+  padding: clamp(1.5rem, 5vw, 4rem) var(--edge) 0;
+  border-radius: 0 0 var(--panel) var(--panel);
+}
+
+.hero-photo {
+  position: absolute;
+  inset: -14rem 0 0;
+  overflow: hidden;
+  container-type: size;
+  border-radius: 0 0 var(--panel) var(--panel);
+}
+
+/* As large as covers the box beside the text, and always the shape of the
+   photo. The tape starts at 43% and 33% of the photo: that point stays right
+   of the text and under the menu. */
+.frame {
+  --wide: max(84cqw, 150.6cqh);
+  position: absolute;
+  inset-block-start: max(
+    19rem - var(--wide) * 0.218,
+    100cqh - var(--wide) * 0.664
+  );
+  inset-inline-start: calc(53cqw - var(--wide) * 0.428);
+  width: var(--wide);
+  aspect-ratio: 2000 / 1328;
+}
+
+.frame > *,
+.hero-photo > img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+
+.hero-photo > img {
+  object-fit: cover;
+}
+
+/* The dark of the photo becomes the aubergine around it. */
+.hero-photo::before,
+.hero-photo::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  background: var(--deep);
+  mix-blend-mode: lighten;
+  pointer-events: none;
+}
+
+.hero-photo::after {
+  background:
+    linear-gradient(var(--deep) 18%, rgb(42 17 48 / 0) 40%),
+    linear-gradient(90deg, var(--deep) 30%, rgb(42 17 48 / 0) 55%);
+  mix-blend-mode: normal;
+}
+
+.frame svg {
+  z-index: 2;
+}
+
+.hero-copy {
+  position: relative;
+  z-index: 2;
+  display: grid;
+  align-content: center;
+  justify-items: start;
+  gap: 1.75rem;
+}
+
+.hero h1 {
+  max-width: 8em;
+  font-size: clamp(3.25rem, 7.6vw, 6.75rem);
+  line-height: calc(var(--tight) * 0.94);
+}
+
+.hero h1[data-long] {
+  max-width: 11em;
+  font-size: clamp(2.625rem, 5.6vw, 5.25rem);
+}
+
+.hero .lead {
+  max-width: 28rem;
+  font-size: clamp(1.1875rem, 1.6vw, 1.375rem);
+  line-height: 1.5;
+}
+
+.today {
+  --quiet: #66506b;
+  position: relative;
+  z-index: 2;
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 14rem), 1fr));
+  gap: 1.25rem;
+  padding: 1.5rem clamp(1.125rem, 6vw, 1.75rem);
+  border-radius: 1.25rem;
+  background: var(--base);
+  color: var(--deep);
+}
+
+.today h2 {
+  color: var(--quiet);
+  font-size: 1rem;
+  font-stretch: 100%;
+  font-weight: 500;
+  letter-spacing: 0;
+}
+
+.today strong {
+  display: block;
+  font-size: 1.625rem;
+  font-stretch: 108%;
+  font-weight: 600;
+  line-height: 1.25;
+}
+
+@media (min-width: 60rem) {
+  .hero {
+    grid-template-columns: minmax(0, 1fr) 19rem;
+    align-items: end;
+    min-height: min(54rem, 100svh - 8rem);
+    padding-block-end: clamp(2rem, 4vw, 3.5rem);
+  }
+
+  .hero-copy {
+    align-self: center;
+    max-width: calc(50vw - var(--edge));
+  }
+
+  .hero h1[data-long] {
+    font-size: clamp(2.625rem, 4.4vw, 5rem);
+  }
+}
+
+@media (max-width: 59.99rem) {
+  /* Under the text, and the tape just below the buttons */
+  .hero-photo {
+    position: relative;
+    inset: auto;
+    grid-area: 2 / 1;
+    height: 40rem;
+    margin: -13rem calc(-1 * var(--edge)) 0;
+  }
+
+  .hero-photo::after {
+    background: linear-gradient(var(--deep), rgb(42 17 48 / 0) 45%);
+  }
+
+  .hero h1 {
+    font-size: clamp(3.25rem, 11vw, 5.5rem);
+  }
+
+  .frame {
+    /* Wider than the photo, a tablet would show where it ends. */
+    mask-image: linear-gradient(90deg, #000 85%, transparent);
+    inset: auto calc(50cqw - 150.6cqh * 0.4) 0 auto;
+    width: 150.6cqh;
+  }
+
+  .today {
+    grid-area: 2 / 1;
+    align-self: end;
+    margin-block-end: 1.25rem;
+  }
+}
+
+/* Pages other than Home */
+
+.movewell .page-head {
+  position: relative;
+  padding-block: clamp(3rem, 7vw, 6rem) clamp(4rem, 8vw, 7rem);
+  overflow: clip;
+  border-radius: 0 0 var(--panel) var(--panel);
+}
+
+.movewell .page-head h1 {
+  position: relative;
+  max-width: 11em;
+  font-size: clamp(min(2.875rem, 12vw), 7.4vw, 7rem);
+  line-height: calc(var(--tight) * 0.96);
+}
+
+/* Nobody needs a drawing of a person beside this much tape. */
+.movewell .page-head .drawing {
+  display: none;
+}
+
+.movewell .page-head .face {
+  width: 13rem;
+  height: 13rem;
+  border-radius: 1.25rem;
+}
+
+.movewell .page-head::after {
+  content: '';
+  position: absolute;
+  inset: auto -4rem 0 auto;
+  width: max(9rem, min(34%, 30rem));
+  height: clamp(2.5rem, 7vw, 6rem);
+  border-radius: clamp(0.625rem, 1.4vw, 1.25rem);
+  background: var(--weave), var(--tape);
+  rotate: -24deg;
+}
+
+/* Sections */
+
+.movewell .section {
+  gap: clamp(2.25rem, 4.5vw, 4rem);
+}
+
+.movewell .heading {
+  display: grid;
+  align-content: start;
+  justify-items: start;
+  gap: 1.5rem;
+}
+
+.movewell .heading > p:not(.buttons) {
+  max-width: 28rem;
+  font-size: 1.25rem;
+}
+
+/* A line of a list that opens: a place that hurts, or a question */
+
+.line {
+  border-block-end: 1px solid var(--line);
+}
+
+.line summary {
+  position: relative;
+  padding-block: 1.125rem;
+  padding-inline-end: 3.5rem;
+  font-size: clamp(1.375rem, 2vw, 1.75rem);
+  font-stretch: 108%;
+  line-height: 1.25;
+  cursor: pointer;
+  list-style: none;
+}
+
+.line summary::-webkit-details-marker {
+  display: none;
+}
+
+/* A plus of two strips. One of them turns away when the line opens. */
+.line summary::before,
+.line summary::after {
+  content: '';
+  position: absolute;
+  inset: calc(50% - 0.25rem) 0.25rem auto auto;
+  width: 1.75rem;
+  height: 0.5rem;
+  border-radius: 0.1875rem;
+  background: var(--deep);
+}
+
+.line summary::before {
+  rotate: 90deg;
+}
+
+.line[open] summary::before {
+  rotate: 180deg;
+}
+
+.line[open] summary::before,
+.line[open] summary::after {
+  background: var(--tape);
+}
+
+.line summary:hover {
+  text-decoration: underline;
+  text-decoration-thickness: 2px;
+  text-underline-offset: 0.2em;
+}
+
+.line .answer {
+  display: grid;
+  justify-items: start;
+  gap: 1.25rem;
+  padding-block: 0.25rem 2rem;
+}
+
+.line .answer > p {
+  max-width: 34rem;
+}
+
+.answer-service {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0 1rem;
+  font-size: 1.25rem;
+  font-weight: 600;
+}
+
+.answer-service a {
+  padding-block: 0.5rem;
+}
+
+.answer-service strong {
+  font-size: 1.75rem;
+  font-stretch: 110%;
+  font-weight: 600;
+}
+
+.body {
+  position: relative;
+}
+
+.body img {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+
+.body svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+
+/* Only aubergine and off-white, so the tape is the one bright thing. */
+.track img,
+.ending-photo img {
+  filter: grayscale(1) contrast(1.05);
+  mix-blend-mode: screen;
+}
+
+/* White words lie over it. */
+.ending-photo img {
+  filter: grayscale(1) brightness(0.6);
+}
+
+.spots {
+  position: relative;
+}
+
+.spots > .heading {
+  margin-block-end: 2rem;
+}
+
+.whole {
+  display: none;
+}
+
+.spot {
+  --height: 15rem;
+  position: relative;
+  justify-self: stretch;
+  height: var(--height);
+  overflow: hidden;
+  container-type: inline-size;
+  border-radius: 1.25rem;
+  background: var(--deep);
+}
+
+/* The spot is in the middle, unless the photo ends before that. */
+.spot .body {
+  --wide: max(100cqw, min(180cqw, 36rem));
+  position: absolute;
+  inset-block-start: clamp(
+    var(--height) - var(--wide) * 1.419,
+    var(--height) / 2 - var(--y) * var(--wide) * 1.419,
+    0px
+  );
+  inset-inline-start: clamp(
+    100cqw - var(--wide),
+    50cqw - var(--x) * var(--wide),
+    0px
+  );
+  width: var(--wide);
+}
+
+.movewell .emergency {
+  padding: 1.375rem 1.625rem;
+  border: 1.5px solid var(--deep);
+  border-radius: 1.25rem;
+  font-size: 1.125rem;
+  font-weight: 500;
+}
+
+@media (min-width: 60rem) {
+  .with-body {
+    container-type: inline-size;
+  }
+
+  .with-body .spots {
+    --photo: min(44cqw, 36rem);
+    min-height: calc(var(--photo) * 1.419);
+    padding-inline-end: calc(var(--photo) + clamp(3rem, 7vw, 7rem));
+  }
+
+  .whole,
+  .with-body .spot {
+    display: block;
+    position: absolute;
+    inset: 0 0 auto auto;
+    width: var(--photo);
+    height: auto;
+    overflow: hidden;
+    border-radius: var(--panel);
+  }
+
+  .with-body .spot {
+    z-index: 1;
+    aspect-ratio: 1100 / 1561;
+    background: none;
+  }
+
+  .spot .body {
+    inset: 0;
+    width: 100%;
+  }
+
+  .spot img {
+    display: none;
+  }
+}
+
+/* What it costs: one aubergine panel, and the prices in marigold */
+
+.movewell .hero ~ .section-services {
+  --in: clamp(0.5rem, 1.4vw, 1.25rem);
+  margin-inline: var(--in);
+  padding-inline: calc(var(--edge) - var(--in));
+  border-radius: var(--panel);
+}
+
+.movewell .services > li,
+.prices > li {
+  border-block-start: 1px solid var(--line);
+}
+
+.movewell .services > li:last-child,
+.prices > li:last-child {
+  border-block-end: 1px solid var(--line);
+}
+
+.movewell .services > li {
+  padding-block: 1.25rem;
+}
+
+.prices > li {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) fit-content(50%);
+  gap: 0.75rem 2rem;
+  align-items: baseline;
+  padding-block: 1.625rem;
+}
+
+.movewell .prices :is(h2, h3) {
+  max-width: none;
+  font-size: clamp(1.375rem, 2vw, 1.75rem);
+  font-stretch: 108%;
+  line-height: 1.25;
+  letter-spacing: 0;
+}
+
+.prices > li p:not(.price) {
+  color: var(--quiet);
+}
+
+.offers {
+  grid-column: 1 / -1;
+}
+
+.movewell .offer dd {
+  font-variant-numeric: normal;
+}
+
+.price {
+  font-size: clamp(1.625rem, 2.8vw, 2.375rem);
+  font-stretch: 112%;
+  font-weight: 560;
+  line-height: 1.2;
+  text-align: end;
+}
+
+.hero ~ .section-services .price {
+  color: var(--tape);
+}
+
+/* The first session: one strip of tape with the steps on it */
+
+.way {
+  --strip: 3.5rem;
+  position: relative;
+  display: grid;
+  gap: 2rem;
+}
+
+.way::before {
+  content: '';
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: var(--strip);
+  border-radius: 0.875rem;
+  background:
+    repeating-linear-gradient(
+      rgb(42 17 48 / 0.1) 0 1.5px,
+      transparent 1.5px 6px
+    ),
+    var(--tape);
+}
+
+.way > li {
+  position: relative;
+  display: grid;
+  grid-template-columns: var(--strip) minmax(0, 1fr);
+  gap: 1.5rem;
+}
+
+.way > li > span {
+  padding-block-start: 0.75rem;
+  font-size: 1.75rem;
+  font-stretch: 112%;
+  font-weight: 600;
+  line-height: 1;
+  text-align: center;
+}
+
+.way > li > div {
+  display: grid;
+  align-content: start;
+  gap: 0.5rem;
+  padding-block: 0.5rem 1rem;
+}
+
+.movewell .way :is(h2, h3) {
+  font-size: 1.5rem;
+  font-stretch: 106%;
+  line-height: 1.25;
+  letter-spacing: 0;
+}
+
+@media (min-width: 60rem) {
+  .way {
+    --strip: 6rem;
+    grid-template-columns: repeat(auto-fit, minmax(13rem, 1fr));
+    gap: 3rem 2.5rem;
+  }
+
+  /* It comes in from the side of the page. */
+  .way::before {
+    inset: 0 0 auto calc(-1 * var(--edge) - 2rem);
+    width: auto;
+    height: var(--strip);
+    border-radius: 1.25rem;
+    background: var(--weave), var(--tape);
+  }
+
+  .movewell .section-steps {
+    overflow-x: clip;
+  }
+
+  .way > li {
+    grid-template: var(--strip) auto / minmax(0, 1fr);
+    gap: 1.25rem;
+  }
+
+  .way > li > span {
+    align-self: center;
+    padding: 0 0 0 1.75rem;
+    font-size: 3rem;
+    text-align: start;
+  }
+
+  .way > li > div {
+    padding-block: 0;
+  }
+}
+
+/* Physiotherapists: one with a week of tape, or several side by side */
+
+.people {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 20rem), 1fr));
+  gap: 3rem 2.5rem;
+}
+
+.people > li {
+  display: grid;
+  align-content: start;
+  gap: 1.5rem;
+}
+
+.portrait {
+  display: block;
+  width: 100%;
+  aspect-ratio: 1;
+  border-radius: 1.25rem;
+  object-fit: cover;
+}
+
+.movewell .people :is(h2, h3) a {
+  color: inherit;
+  text-decoration-thickness: 2px;
+  text-underline-offset: 0.14em;
+}
+
+.movewell .people :is(h2, h3) {
+  font-size: 1.75rem;
+  line-height: 1.2;
+}
+
+.movewell .section-doctors {
+  padding-block-start: 0;
+}
+
+.movewell .page-head + .section-doctors {
+  padding-block-start: var(--gap);
+}
+
+.movewell .speciality {
+  font-size: 1.375rem;
+  font-weight: 500;
+}
+
+.alone > .people {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.movewell .alone > .people :is(h2, h3) {
+  font-size: clamp(2.875rem, 7vw, 6.25rem);
+  letter-spacing: -0.035em;
+  line-height: var(--tight);
+}
+
+.week {
+  display: grid;
+  gap: 0.5rem;
+}
+
+.week > div {
+  display: grid;
+  grid-template-columns: 3.25rem minmax(0, 1fr);
+  align-items: center;
+}
+
+.week dd {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 11.5rem;
+  align-items: center;
+  gap: 1.5rem;
+}
+
+.week .slots {
+  display: grid;
+  font-size: 1rem;
+  line-height: 1.35;
+}
+
+.strips {
+  position: relative;
+  height: 2.25rem;
+}
+
+.strips span {
+  position: absolute;
+  inset-block: 0;
+  border-radius: 0.5rem;
+  background: var(--deep);
+}
+
+.now {
+  font-weight: 700;
+}
+
+.now .strips span {
+  background: var(--weave), var(--tape);
+}
+
+@media (max-width: 30rem) {
+  .week dd {
+    grid-template-columns: minmax(0, 1fr) 9.5rem;
+    gap: 0.875rem;
+  }
+
+  .week .slots {
+    font-size: 0.9375rem;
+  }
+}
+
+/* Questions */
+
+.movewell .section-questions .section-body {
+  align-content: start;
+  gap: 0;
+}
+
+.movewell .prose {
+  font-size: 1.1875rem;
+}
+
+/* Where the clinic is */
+
+.track {
+  overflow: hidden;
+  border-radius: var(--panel);
+  background: var(--deep);
+}
+
+.track img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  min-height: 18rem;
+  object-fit: cover;
+}
+
+.places {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 22rem), 1fr));
+  gap: 3rem 2.5rem;
+}
+
+.places > li {
+  display: grid;
+  align-content: start;
+  gap: 1.5rem;
+}
+
+.places address {
+  font-size: 1.375rem;
+  font-weight: 500;
+  line-height: 1.35;
+}
+
+.section-contact.alone address {
+  font-size: clamp(1.625rem, 2.6vw, 2.25rem);
+  font-stretch: 106%;
+}
+
+.places .facts {
+  font-size: 1rem;
+}
+
+/* Sections without a look of their own: text, lists, timings and photos */
+
+.movewell .section-text h2 {
+  font-size: clamp(1.625rem, 2.6vw, 2.25rem);
+  line-height: calc(var(--tight) * 1.15);
+}
+
+.movewell .section-text {
+  gap: 1rem;
+}
+
+.movewell .section-text:has(+ .section-text) {
+  padding-block-end: 2.5rem;
+}
+
+.movewell .section-text + .section-text:not(.ending) {
+  padding-block-start: 0;
+}
+
+.movewell :is(.section-text, .photos) .photo {
+  border-radius: var(--panel);
+}
+
+.movewell .points {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 18rem), 1fr));
+  gap: 0 2.5rem;
+}
+
+.movewell .points li {
+  padding-block: 1rem;
+  border-block-end: 1px solid var(--line);
+  font-size: 1.25rem;
+}
+
+.movewell .section:has(+ .page-end) {
+  padding-block-end: 2.5rem;
+}
+
+.movewell .page-end {
+  padding-block-start: 0;
+}
+
+/* The end, which runs on into the footer */
+
+.movewell .ending {
+  position: relative;
+  min-height: 34rem;
+  align-items: center;
+  overflow: clip;
+  border-radius: var(--panel) var(--panel) 0 0;
+}
+
+.ending-photo {
+  position: absolute;
+  inset: 0 0 0 auto;
+  width: min(100%, 60rem);
+  mask-image: linear-gradient(90deg, transparent, #000 45%);
+  opacity: 0.4;
+}
+
+.ending-photo img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.ending .heading {
+  position: relative;
+}
+
+.movewell .ending h2 {
+  font-size: clamp(3rem, 8vw, 7.75rem);
+}
+
+.movewell .foot {
+  font-size: 1rem;
+}
+
+.foot-branches {
+  padding: 3.5rem var(--edge) 1rem;
+}
+
+.movewell .foot-branches {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 16rem), 1fr));
+  gap: 2rem 3rem;
+  border-block-start: 1px solid var(--line);
+}
+
+.movewell .foot-branches h2 {
+  margin-block-end: 0.375rem;
+  font-size: 1.125rem;
+  font-stretch: 100%;
+  letter-spacing: 0;
+}
+
+.movewell .foot-inner {
+  padding-block-end: 2rem;
+}
+
+/* Two columns, once there is room for them */
+@media (min-width: 60rem) {
+  .ending-photo {
+    opacity: 0.65;
+  }
+
+  /* It stays beside a long list. */
+  :is(.section-services, .section-questions) > .heading {
+    position: sticky;
+    inset-block-start: 4rem;
+  }
+
+  .movewell .section-services,
+  .movewell .section-questions {
+    grid-template-columns: minmax(0, 5fr) minmax(0, 7fr);
+    column-gap: clamp(3rem, 7vw, 7rem);
+  }
+
+  .alone > .people > li {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    align-items: center;
+    gap: clamp(3rem, 7vw, 7rem);
+  }
+
+  .section-contact.alone {
+    grid-template-columns: minmax(0, 7fr) minmax(0, 5fr);
+    column-gap: clamp(3rem, 6vw, 6rem);
+    align-items: center;
+  }
+
+  .section-contact.alone > h2 {
+    grid-column: 1 / -1;
+  }
+}
+
+/* Movement. Everything above is the page at rest, and each animation ends there,
+   so nothing is lost where these are not known or not wanted. */
+
+@media (prefers-reduced-motion: no-preference) {
+  .tape .roll {
+    animation: tape-rolls 0.9s cubic-bezier(0.5, 0, 0.15, 1) backwards;
+  }
+
+  .hero .tape .roll {
+    animation-duration: 1.2s;
+  }
+
+  @keyframes tape-rolls {
+    from {
+      stroke-dashoffset: 1;
+    }
+  }
+
+  .movewell .button,
+  .line summary::before,
+  .line summary::after {
+    transition:
+      translate 0.2s,
+      rotate 0.3s,
+      background-color 0.3s;
+  }
+
+  @supports (interpolate-size: allow-keywords) {
+    .line {
+      interpolate-size: allow-keywords;
+    }
+
+    .line::details-content {
+      height: 0;
+      overflow: clip;
+      transition:
+        height 0.35s cubic-bezier(0.3, 0, 0.1, 1),
+        content-visibility 0.35s allow-discrete;
+    }
+
+    .line[open]::details-content {
+      height: auto;
+    }
+  }
+
+  @supports (animation-timeline: view()) {
+    .way::before {
+      animation: way-rolls linear both;
+      animation-timeline: view();
+      animation-range: entry 100% cover 70%;
+    }
+
+    @keyframes way-rolls {
+      from {
+        clip-path: inset(0 0 92% round 0.875rem);
+      }
+
+      to {
+        clip-path: inset(0 round 0.875rem);
+      }
+    }
+
+    @media (min-width: 60rem) {
+      .way::before {
+        animation-name: way-rolls-across;
+        animation-range: entry 100% cover 60%;
+      }
+
+      @keyframes way-rolls-across {
+        from {
+          clip-path: inset(0 75% 0 0 round 1.25rem);
+        }
+
+        to {
+          clip-path: inset(0 round 1.25rem);
+        }
+      }
+    }
+  }
+}
+
+@media print {
+  .hero-photo,
+  .spot,
+  .whole,
+  .track,
+  .ending-photo,
+  .strips,
+  .way::before,
+  .movewell .page-head::after {
+    display: none !important;
+  }
+
+  .movewell
+    :is(.head, .hero, .page-head, .hero ~ .section-services, .ending, .foot) {
+    --text: var(--deep);
+    --ink: var(--deep);
+    --quiet: #66506b;
+    background: none;
+    color: var(--deep);
+  }
+
+  .hero ~ .section-services .price {
+    color: inherit;
+  }
+
+  .hero-copy {
+    margin: 0;
+  }
+
+  .hero,
+  .movewell .ending {
+    min-height: 0;
+  }
+
+  .with-body .spots {
+    padding: 0;
+  }
+}

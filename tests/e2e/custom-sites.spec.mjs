@@ -3,17 +3,22 @@ import { expect, test } from '@playwright/test';
 
 const api = 'http://127.0.0.1:4300/api/v1';
 const pearl = 'http://pearl-dental.localhost:3300';
+const movewell = 'http://movewell.localhost:3300';
 const cityCare = 'http://city-care.localhost:3300';
 
 test.use({ actionTimeout: 15_000 });
 
-/** Whether the page has the styles that belong to the Pearl Dental design. */
-const hasPearlStyles = (page) =>
-  page.evaluate(() =>
-    [...document.styleSheets].some((sheet) =>
-      [...sheet.cssRules].some(({ cssText }) => cssText.includes('.necklace')),
-    ),
+/** Whether the page has the styles of a design, known by one of its classes. */
+const hasStyles = (page, name) =>
+  page.evaluate(
+    (name) =>
+      [...document.styleSheets].some((sheet) =>
+        [...sheet.cssRules].some(({ cssText }) => cssText.includes(name)),
+      ),
+    name,
   );
+const hasPearlStyles = (page) => hasStyles(page, '.necklace');
+const hasMovewellStyles = (page) => hasStyles(page, '.tape');
 
 test('a custom site has its own design, also without scripts', async ({
   browser,
@@ -58,11 +63,60 @@ test('a custom site has its own design, also without scripts', async ({
     'Page not found',
   );
   expect(await hasPearlStyles(other)).toBe(true);
+  expect(await hasMovewellStyles(other)).toBe(false);
 
   // Visitors of other clinics don't download this design.
   await other.goto(cityCare);
   expect(await hasPearlStyles(other)).toBe(false);
   await expect(other.locator('html')).toHaveAttribute('data-design', 'sunrise');
+});
+
+test('MoveWell shows where it hurts, how it starts and what it costs', async ({
+  browser,
+  page: other,
+}) => {
+  const context = await browser.newContext({ javaScriptEnabled: false });
+  const page = await context.newPage();
+  try {
+    expect((await page.goto(movewell)).status()).toBe(200);
+    const title = page.getByRole('heading', { level: 1 });
+    await expect(title).toHaveText("Let's get you moving");
+    await expect(page.locator('.hero')).toHaveCSS(
+      'background-color',
+      'rgb(42, 17, 48)',
+    );
+    await expect(page.getByText('is not a real clinic')).toBeVisible();
+    await expect(page.locator('meta[name=robots]')).toHaveAttribute(
+      'content',
+      /noindex/,
+    );
+
+    // One place at a time, each with tape on the photo and its own fee
+    const places = page.locator('.section-reasons details');
+    const open = page.locator('.section-reasons details[open]');
+    await expect(places).toHaveCount(6);
+    await expect(page.locator('.section-reasons .tape')).toHaveCount(6);
+    await expect(open).toContainText('First Assessment');
+    await expect(open).toContainText('₹900');
+    await page.getByText('Ankle', { exact: true }).click();
+    await expect(open).toHaveCount(1);
+    await expect(open).toContainText('Sports Taping');
+    await expect(open).toContainText('₹400');
+    await expect(open.locator('.tape')).toBeVisible();
+
+    await page.getByRole('link', { name: 'हिंदी' }).click();
+    await expect(page).toHaveURL(`${movewell}/hi`);
+    await expect(title).toHaveText('चलिए, फिर से चलना शुरू करें');
+    await page.goto(`${movewell}/doctors/sana-khan`);
+    await expect(title).toHaveText('Sana Khan');
+  } finally {
+    await context.close();
+  }
+
+  // The two custom designs stay apart.
+  await other.goto(movewell);
+  expect(await hasMovewellStyles(other)).toBe(true);
+  expect(await hasPearlStyles(other)).toBe(false);
 });
 
 test('the operator connects a custom design and the clinic publishes it', async ({

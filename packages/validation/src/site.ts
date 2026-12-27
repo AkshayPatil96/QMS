@@ -53,6 +53,7 @@ export const libraryPhotos = [
  */
 export const customSites = {
   'pearl-dental': { label: 'Pearl Dental', demo: true },
+  movewell: { label: 'MoveWell', demo: true },
 } as const satisfies Record<string, { label: string; demo: boolean }>;
 export type CustomSiteName = keyof typeof customSites;
 export const siteButtons = ['queue', 'call', 'directions'] as const;

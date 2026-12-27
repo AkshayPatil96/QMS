@@ -51,7 +51,7 @@ const DemoBar = ({ children }: { children: string }) => (
   <p
     style={{
       padding: '0.625rem 1.25rem',
-      background: '#1f2937',
+      background: 'var(--demo, #1f2937)',
       color: '#fff',
       fontSize: '1rem',
       lineHeight: 1.4,

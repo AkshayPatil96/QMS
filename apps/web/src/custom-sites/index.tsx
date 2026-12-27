@@ -14,6 +14,7 @@ export type CustomSiteProps = SiteProps & {
 
 const sites: Record<CustomSiteName, ComponentType<CustomSiteProps>> = {
   'pearl-dental': dynamic(() => import('./pearl-dental/site')),
+  movewell: dynamic(() => import('./movewell/site')),
 };
 
 export function CustomSite({
