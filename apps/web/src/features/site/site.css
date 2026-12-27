@@ -268,7 +268,9 @@ html:lang(en) .languages a:not([lang='en']) {
   cursor: pointer;
 }
 
-:is(.button.main, .section-contact .button) {
+/* A light selector, so a custom design's own button wins in any file order. */
+.button.main,
+:where(.section-contact) .button {
   background: var(--ink);
   color: #fff;
 }

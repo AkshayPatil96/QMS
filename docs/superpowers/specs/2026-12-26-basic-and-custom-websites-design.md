@@ -172,15 +172,29 @@ give the clinic access. Nothing is built for this now; the first one is done by 
 
 ## Part 3: the two demos
 
-**Pearl Dental** and **MoveWell** are built as real custom websites, from the approved
-mock-ups. They are the first two users of Part 2, so they also prove that it works.
+**Pearl Dental** and **MoveWell** are built as real custom websites. Pearl Dental follows
+its approved mock-up. MoveWell was designed again on 2026-12-27, because the calm
+colours of the mock-ups looked dull once built. They are the first two users of Part 2,
+so they also prove that it works.
+
+**Colour, from MoveWell on.** A custom site has two or three brand colours, each with one
+job and a steady share of the page:
+
+| Colour    | Share of the page | Job                                                     | MoveWell  |
+| --------- | ----------------- | ------------------------------------------------------- | --------- |
+| Base      | About 70%         | Background to read on                                   | Off-white |
+| Main      | 20–25%            | The first screen, one panel, the end, and all text      | Aubergine |
+| Highlight | 5% at most        | One idea of the brand, the main button and what is open | Marigold  |
+
+Strong and quiet, not pale and not loud: no pastel tints of the main colour, no
+gradients as decoration, and photos take on the colours of the brand.
 
 Each demo has one main movement that belongs to its subject. Everything else stays quiet.
 
 | Demo             | Main movement                                                                                                                                     | Smaller ones                                                                            |
 | ---------------- | ------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------- |
 | **Pearl Dental** | A pearl travels along a thread down the page. At "What brings you in?" it becomes a necklace, and tapping a pearl shows the treatment and its fee | The first photo opens like a shell, and the lamp at the end switches on                 |
-| **MoveWell**     | The drawn runner takes strides as you scroll, and stops at "Where does it hurt?" Tapping a spot shows the right session and its fee               | The first-visit steps rise like stairs, and the week chart fills up to the current hour |
+| **MoveWell**     | Physiotherapy tape rolls onto the athlete's shoulder. At "Where does it hurt?" choosing a place puts tape on it and shows the session and its fee | One strip of tape unrolls under the first-visit steps, and strips show the week's hours |
 
 Rules for movement, on demos and on every custom site:
 

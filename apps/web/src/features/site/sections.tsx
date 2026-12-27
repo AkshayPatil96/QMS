@@ -269,6 +269,7 @@ export function todayAt({ site, lang }: Pick<SiteProps, 'site' | 'lang'>) {
       slots: branch.weeklyHours && (branch.weeklyHours[day] ?? []),
     }));
   return {
+    day,
     title: siteWords[lang].today(weekday(`${lang}-IN`, 'long')),
     boards,
   };

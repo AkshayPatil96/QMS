@@ -12,4 +12,6 @@ export const customContent: Record<CustomSiteName, () => Promise<Fill>> = {
     import('./pearl-dental/content').then(
       ({ pearlDentalContent }) => pearlDentalContent,
     ),
+  movewell: () =>
+    import('./movewell/content').then(({ movewellContent }) => movewellContent),
 };

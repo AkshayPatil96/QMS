@@ -2,6 +2,7 @@ import { createHash } from 'node:crypto';
 import process, { env, stderr, stdout } from 'node:process';
 import { URL } from 'node:url';
 import { starterSite } from '@qms/validation/site-template';
+import { movewellContent } from '../../../apps/web/src/custom-sites/movewell/content.ts';
 import { pearlDentalContent } from '../../../apps/web/src/custom-sites/pearl-dental/content.ts';
 import { createPrismaClient, hashPassword } from '../dist/index.js';
 
@@ -29,6 +30,12 @@ const mainBranch = {
     hi: { name: 'मुख्य शाखा', city: 'नमूना शहर' },
   },
   mapsUrl: 'https://www.google.com/maps/search/?api=1&query=Mumbai+400001',
+};
+
+/** The text of the websites that were designed for one clinic. */
+const customContent = {
+  'pearl-dental': pearlDentalContent,
+  movewell: movewellContent,
 };
 
 const examples = [
@@ -267,7 +274,7 @@ const examples = [
       },
     ],
   },
-  // The invented clinic behind our custom website demo.
+  // The invented clinics behind our custom website demos.
   {
     name: 'Pearl Dental Care',
     slug: 'demo-pearl-dental',
@@ -391,6 +398,193 @@ const examples = [
       },
     ],
   },
+  {
+    name: 'MoveWell',
+    slug: 'demo-movewell',
+    businessCategory: 'HEALTHCARE',
+    establishmentType: 'PHYSIOTHERAPY',
+    tokenPrefix: 'M',
+    publicBooking: true,
+    translations: {
+      mr: { name: 'मूव्हवेल' },
+      hi: { name: 'मूववेल' },
+    },
+    website: {
+      address: 'movewell',
+      tier: 'CUSTOM',
+      customSite: 'movewell',
+      design: 'pulse',
+      languages: ['en', 'mr', 'hi'],
+    },
+    branches: [
+      {
+        key: 'dadar',
+        name: 'Dadar',
+        addressLine1: '3 Sample Lane, Dadar East',
+        city: 'Mumbai',
+        postalCode: '400014',
+        registrationNumber: 'DEMO-REG-MOVEWELL-1',
+        weeklyHours: [
+          [{ open: '08:00', close: '12:00' }],
+          ...weekOf({ open: '08:00', close: '20:00' }).slice(1),
+        ],
+        translations: {
+          mr: {
+            name: 'दादर',
+            addressLine1: '3 नमुना गल्ली, दादर पूर्व',
+            city: 'मुंबई',
+          },
+          hi: {
+            name: 'दादर',
+            addressLine1: '3 नमूना गली, दादर पूर्व',
+            city: 'मुंबई',
+          },
+        },
+        mapsUrl:
+          'https://www.google.com/maps/search/?api=1&query=Dadar+East+Mumbai+400014',
+      },
+    ],
+    settings: {
+      customerLabel: 'Patient',
+      providerLabel: 'Physiotherapist',
+      serviceLabel: 'Session',
+    },
+    owner: {
+      email: 'movewell.owner@qms-demo.test',
+      firstName: 'Kabir',
+      lastName: 'Mehta',
+      role: 'OWNER',
+    },
+    provider: {
+      email: 'movewell.provider@qms-demo.test',
+      firstName: 'Sana',
+      lastName: 'Khan',
+      role: 'SERVICE_PROVIDER',
+      specialization: 'Sports injuries and rehab',
+      qualifications: 'BPT, MPT (Sports)',
+      registrationCouncil: 'Maharashtra OT & PT Council',
+      registrationNumber: 'MSOTPT-DEMO-3001',
+      // Two sittings a day in the week, and only mornings at the weekend.
+      weeklyHours: [
+        [{ open: '08:00', close: '12:00' }],
+        ...Array.from({ length: 5 }, () => [
+          { open: '08:00', close: '13:00' },
+          { open: '16:00', close: '20:00' },
+        ]),
+        [{ open: '08:00', close: '14:00' }],
+      ],
+      translations: {
+        mr: {
+          displayName: 'सना खान',
+          qualifications: 'बीपीटी, एमपीटी (स्पोर्ट्स)',
+          specialization: 'खेळातील दुखापत आणि पुनर्वसन',
+        },
+        hi: {
+          displayName: 'सना ख़ान',
+          qualifications: 'बीपीटी, एमपीटी (स्पोर्ट्स)',
+          specialization: 'खेल की चोट और रिहैब',
+        },
+      },
+    },
+    services: [
+      {
+        name: 'First Assessment',
+        description: 'Questions, tests and a plan you can take home.',
+        minutes: 45,
+        feePaise: 90_000,
+        translations: {
+          mr: {
+            name: 'पहिली तपासणी',
+            description: 'प्रश्न, चाचण्या आणि घरी नेता येईल असे नियोजन.',
+          },
+          hi: {
+            name: 'पहली जाँच',
+            description: 'सवाल, जाँच और एक योजना जो आप घर ले जा सकें।',
+          },
+        },
+      },
+      {
+        name: 'Physiotherapy Session',
+        description: 'Hands-on treatment and exercises, one to one.',
+        minutes: 40,
+        feePaise: 70_000,
+        translations: {
+          mr: {
+            name: 'फिजिओथेरपी सत्र',
+            description: 'एका वेळी एकाच रुग्णावर उपचार आणि व्यायाम.',
+          },
+          hi: {
+            name: 'फिजियोथेरेपी सेशन',
+            description: 'एक समय में एक ही मरीज़ का इलाज और कसरत।',
+          },
+        },
+      },
+      {
+        name: 'Rehab After Surgery',
+        description: "Step by step, following your surgeon's instructions.",
+        minutes: 45,
+        feePaise: 90_000,
+        translations: {
+          mr: {
+            name: 'शस्त्रक्रियेनंतरचे पुनर्वसन',
+            description: 'सर्जनच्या सूचनांनुसार, टप्प्याटप्प्याने.',
+          },
+          hi: {
+            name: 'ऑपरेशन के बाद रिहैब',
+            description: 'सर्जन की सलाह के अनुसार, क़दम दर क़दम।',
+          },
+        },
+      },
+      {
+        name: 'Sports Taping',
+        description: 'Support for a joint or a muscle before you train.',
+        minutes: 15,
+        feePaise: 40_000,
+        translations: {
+          mr: {
+            name: 'स्पोर्ट्स टेपिंग',
+            description: 'सरावापूर्वी सांधा किंवा स्नायूला आधार.',
+          },
+          hi: {
+            name: 'स्पोर्ट्स टेपिंग',
+            description: 'ट्रेनिंग से पहले जोड़ या मांसपेशी को सहारा।',
+          },
+        },
+      },
+      {
+        name: 'Posture Check',
+        description: 'How you sit, stand and work, and what to change.',
+        minutes: 20,
+        feePaise: 50_000,
+        translations: {
+          mr: {
+            name: 'शरीरस्थिती तपासणी',
+            description: 'तुम्ही कसे बसता, उभे राहता आणि काम करता, आणि काय बदलावे.',
+          },
+          hi: {
+            name: 'पोस्चर की जाँच',
+            description: 'आप कैसे बैठते, खड़े होते और काम करते हैं, और क्या बदलें।',
+          },
+        },
+      },
+      {
+        name: 'Home Visit',
+        description: 'Within 5 km of the clinic, if you cannot travel.',
+        minutes: 60,
+        feePaise: 120_000,
+        translations: {
+          mr: {
+            name: 'घरी भेट',
+            description: 'प्रवास शक्य नसल्यास, क्लिनिकपासून 5 किमीच्या आत.',
+          },
+          hi: {
+            name: 'घर पर विज़िट',
+            description: 'आ न सकें तो, क्लिनिक से 5 किमी के अंदर।',
+          },
+        },
+      },
+    ],
+  },
 ];
 
 function fixtureId(key) {
@@ -487,8 +681,8 @@ function siteContent({
     city: inEach('city', city, cities),
     establishmentType,
   });
-  if (website.customSite === 'pearl-dental')
-    return pearlDentalContent(
+  if (website.customSite)
+    return customContent[website.customSite](
       content,
       services.map((service) => ({
         id: fixtureId(`${slug}:${service.name}`),
@@ -679,6 +873,7 @@ async function seedOrganization(tx, example, demoHashes) {
 
   for (const {
     name: serviceName,
+    description,
     minutes: defaultDurationMinutes,
     translations,
     feePaise,
@@ -693,6 +888,7 @@ async function seedOrganization(tx, example, demoHashes) {
         id: serviceId,
         organizationId,
         name: serviceName,
+        description,
         defaultDurationMinutes,
         translations,
       },

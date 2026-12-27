@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { siteContentSchema } from '@qms/validation';
 import { starterSite } from '@qms/validation/site-template';
+import { movewellContent } from '../src/custom-sites/movewell/content.ts';
 import { pearlDentalContent } from '../src/custom-sites/pearl-dental/content.ts';
 import {
   customSiteOf,
@@ -282,25 +283,36 @@ test('a design’s own text fits the editor and keeps the clinic’s pages', () 
     sections: [],
   };
   const before = { ...content, pages: [...content.pages, added] };
-  const checkUp = {
-    id: '6f0c5b8e-5a39-4bb4-9c0e-0f4f0e6f2a11',
-    name: 'Dental Check-up',
-  };
-  const after = siteContentSchema.parse(pearlDentalContent(before, [checkUp]));
   const page = (site, name) => site.pages.find(({ id }) => id === name);
-  for (const id of ['terms', 'privacy', 'camps'])
-    assert.deepEqual(page(after, id).sections, page(before, id).sections, id);
-  assert.deepEqual(after.languages, before.languages);
-  assert.equal(
-    page(after, 'home').sections[0].heading.en,
-    'Dental care in Baner and Wakad',
-  );
-  const { items } = page(after, 'home').sections.find(
-    ({ type }) => type === 'reasons',
-  );
-  // A service the clinic doesn't have is left out, not guessed.
-  assert.deepEqual(
-    [...new Set(items.map(({ serviceId }) => serviceId))],
-    [checkUp.id, undefined],
-  );
+  for (const [contentOf, known, heading, linked] of [
+    [
+      pearlDentalContent,
+      'Dental Check-up',
+      'Dental care in Baner and Wakad',
+      // A service the clinic doesn't have is left out, not guessed.
+      [true, false],
+    ],
+    [
+      movewellContent,
+      'First Assessment',
+      "Let's get you moving",
+      // Here every reason can start with an assessment.
+      [true],
+    ],
+  ]) {
+    const service = { id: '6f0c5b8e-5a39-4bb4-9c0e-0f4f0e6f2a11', name: known };
+    const after = siteContentSchema.parse(contentOf(before, [service]));
+    for (const id of ['terms', 'privacy', 'camps'])
+      assert.deepEqual(page(after, id).sections, page(before, id).sections, id);
+    assert.deepEqual(after.languages, before.languages);
+    const { sections } = page(after, 'home');
+    assert.equal(sections[0].heading.en, heading);
+    const { items } = sections.find(({ type }) => type === 'reasons');
+    assert.deepEqual(
+      [...new Set(items.map(({ serviceId }) => serviceId === service.id))],
+      linked,
+    );
+    // With no services at all the text still fits.
+    siteContentSchema.parse(contentOf(before, []));
+  }
 });
