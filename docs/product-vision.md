@@ -79,7 +79,7 @@ Patient data stays minimal: name and phone number. Consent, retention and deleti
 | 1     | Clinic profile data: doctor credentials, service fees, branch registration, translations, file storage, public rate card                      | Done   |
 | 2     | Subscriptions: features per clinic, operator screens for prices and payments, a dashboard that shows only what the clinic bought              | Done   |
 | 3     | Clinic websites: pages and sections, editor, publish and rollback, gallery, themes, SEO, three languages, subdomains and clinic-owned domains | Done   |
-| 4     | WhatsApp alerts, and voice call-out on the TV display                                                                                         |        |
+| 4     | [WhatsApp alerts](superpowers/specs/2026-12-30-whatsapp-alerts-design.md), and voice call-out on the TV display                               |        |
 | 5     | Appointments in the same line as walk-ins, then booking through WhatsApp                                                                      |        |
 | 6     | Online payment: Razorpay monthly auto-pay and invoices                                                                                        |        |
 | 7     | Disclosure pack: checklist, locked disclosure block, certificate expiry reminders, change history                                             |        |
