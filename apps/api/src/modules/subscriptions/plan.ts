@@ -100,7 +100,7 @@ export function canStart(plan: Plan, ...anyOf: FeatureKey[]) {
 
 // Guards starting new work only. Work already started can always be finished,
 // so never call this when calling, completing or closing. A 403 would make the
-// web app treat the workspace as lost, hence 409.
+// web app treat the workspace as lost, hence 409. Returns the plan.
 export async function requireFeature(
   tx: Prisma.TransactionClient,
   organizationId: string,
@@ -114,7 +114,7 @@ export async function requireFeature(
       select: planSource,
     }),
   );
-  if (canStart(plan, ...anyOf)) return;
+  if (canStart(plan, ...anyOf)) return plan;
   throw new ConflictException(
     publicMessage ??
       (plan.state === 'PAUSED'
@@ -131,7 +131,11 @@ const featureNames: Record<FeatureKey, string> = {
 };
 
 export function checkFeatures(
-  features: { feature: FeatureKey; websiteTier?: WebsiteTier }[],
+  features: {
+    feature: FeatureKey;
+    websiteTier?: WebsiteTier;
+    messageLimit?: number;
+  }[],
 ) {
   const keys = features.map(({ feature }) => feature);
   if (new Set(keys).size !== keys.length)
@@ -144,11 +148,18 @@ export function checkFeatures(
     throw new BadRequestException(
       `${featureNames[unbuilt]} is not available yet`,
     );
-  for (const { feature, websiteTier } of features)
+  for (const { feature, websiteTier, messageLimit } of features) {
+    if ((feature === 'WHATSAPP') !== !!messageLimit)
+      throw new BadRequestException(
+        messageLimit
+          ? 'Only WhatsApp has a message limit'
+          : 'Enter how many WhatsApp messages a month are included',
+      );
     if ((feature === 'WEBSITE') !== !!websiteTier)
       throw new BadRequestException(
         websiteTier
           ? 'Only Website has a website size'
           : 'Choose the size of the website',
       );
+  }
 }

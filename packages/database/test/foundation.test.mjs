@@ -359,6 +359,43 @@ test('the migration enforces tenant relationships, uniqueness, and stored-value 
             }),
           { code: 'P2002' },
         );
+        const change = (id, data) =>
+          tx.token.update({ where: { id }, data: { ...data } });
+        const agreed = {
+          whatsappAgreedAt: new Date(),
+          whatsappPhone: '+919876543210',
+        };
+        const tracked = {
+          trackingKeyHash: `test-walk-in-hash-${key}`,
+          trackingKeyVersion: 1,
+          trackingExpiresAt: publicTicket.trackingExpiresAt,
+        };
+        for (const [id, data] of [
+          [onlineToken.id, { trackingKeyHash: null }],
+          [token.id, { ...tracked, trackingExpiresAt: null }],
+          [token.id, { ...tracked, trackingKeyVersion: 0 }],
+          [token.id, { entryChannel: 'QR' }],
+          // The messages link to the tracking page.
+          [token.id, agreed],
+          [onlineToken.id, { ...agreed, whatsappPhone: null }],
+          [onlineToken.id, { ...agreed, whatsappPhone: '9876543210' }],
+        ])
+          await rejectWrite(tx, () => change(id, data), /_check/);
+        await change(token.id, { ...tracked, ...agreed });
+        const message = (data) =>
+          tx.whatsappMessage.create({
+            data: {
+              organizationId: org.id,
+              tokenId: token.id,
+              kind: 'NEAR',
+              ...data,
+            },
+          });
+        assert.equal((await message()).status, 'PENDING');
+        await rejectWrite(tx, () => message(), { code: 'P2002' });
+        await rejectWrite(tx, () => message({ organizationId: otherOrg.id }), {
+          code: 'P2003',
+        });
         await rejectWrite(
           tx,
           () =>
@@ -377,6 +414,20 @@ test('the migration enforces tenant relationships, uniqueness, and stored-value 
             tx.businessSettings.create({ data: { organizationId: org.id } }),
           { code: 'P2002' },
         );
+        for (const data of [
+          { whatsappNearCount: 0 },
+          { whatsappNearCount: 11 },
+          { whatsappLanguage: 'fr' },
+        ])
+          await rejectWrite(
+            tx,
+            () =>
+              tx.businessSettings.update({
+                where: { organizationId: org.id },
+                data,
+              }),
+            /_check/,
+          );
 
         const subscription = (data) =>
           tx.subscription.create({ data: { organizationId: org.id, ...data } });
@@ -406,6 +457,9 @@ test('the migration enforces tenant relationships, uniqueness, and stored-value 
           { feature: 'APPOINTMENTS', pricePaise: -1 },
           { feature: 'APPOINTMENTS', websiteTier: 'HOME' },
           { feature: 'WEBSITE' },
+          { feature: 'TOKENS', messageLimit: 100 },
+          { feature: 'WHATSAPP' },
+          { feature: 'WHATSAPP', messageLimit: 0 },
         ])
           await rejectWrite(tx, () => feature(data), /_check/);
         await feature({ feature: 'WEBSITE', websiteTier: 'HOME' });

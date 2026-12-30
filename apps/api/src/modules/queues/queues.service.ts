@@ -5,6 +5,7 @@ import {
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
 import type { Prisma } from '@qms/database';
 import type {
   OpeningSlot,
@@ -21,11 +22,13 @@ import {
   requireBranch,
 } from '../../common/branch-scope.js';
 import { hasPrismaCode } from '../../common/prisma-error.js';
+import type { Environment } from '../../config/environment.js';
 import {
   type DatabaseClient,
   PRISMA,
 } from '../../infrastructure/infrastructure.module.js';
-import { requireFeature } from '../subscriptions/plan.js';
+import { whatsappSender } from '../notifications/whatsapp.js';
+import { planAt, planSource, requireFeature } from '../subscriptions/plan.js';
 import {
   addDays,
   closedToday,
@@ -112,7 +115,10 @@ async function requireUniquePrefix(
 
 @Injectable()
 export class QueuesService {
-  constructor(@Inject(PRISMA) private readonly prisma: DatabaseClient) {}
+  constructor(
+    @Inject(PRISMA) private readonly prisma: DatabaseClient,
+    private readonly config: ConfigService<Environment, true>,
+  ) {}
 
   async list(tenant: TenantContext, query: ListQueuesDto) {
     const { organizationId } = tenant;
@@ -779,6 +785,10 @@ export class QueuesService {
           where: { organizationId, id, ...branchWhere(tenant) },
         });
         if (!session) throw new NotFoundException('Queue session not found');
+        const organization = await tx.organization.findUniqueOrThrow({
+          where: { id: organizationId },
+          select: planSource,
+        });
         const where = { organizationId, sessionId: id };
         const providers = await tx.providerAssignment.findMany({
           where: {
@@ -880,6 +890,7 @@ export class QueuesService {
             },
           ),
           eligibleProviders: providers.map(({ provider }) => provider),
+          whatsapp: whatsappSender(this.config, planAt(organization)) !== null,
           currentTokens: current.map(
             ({ checkedInAt, calledAt, startedAt, ...token }) => ({
               ...token,

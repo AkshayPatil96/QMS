@@ -1,7 +1,7 @@
 import { applyDecorators } from '@nestjs/common';
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { FeatureKey, PaymentMethod, WebsiteTier } from '@qms/database';
-import { feeLimitPaise } from '@qms/validation';
+import { feeLimitPaise, whatsappMessageLimitMax } from '@qms/validation';
 import { Type } from 'class-transformer';
 import {
   ArrayMaxSize,
@@ -36,6 +36,18 @@ class SubscriptionFeatureDto {
   @ifProvided()
   @IsEnum(WebsiteTier)
   websiteTier?: WebsiteTier;
+
+  @ApiPropertyOptional({
+    minimum: 1,
+    maximum: whatsappMessageLimitMax,
+    description:
+      'Messages per month. Required for WHATSAPP and refused for other features',
+  })
+  @ifProvided()
+  @IsInt()
+  @Min(1)
+  @Max(whatsappMessageLimitMax)
+  messageLimit?: number;
 
   @ApiProperty({ description: 'Paise per month. 0 is free.' })
   @PricePaise()

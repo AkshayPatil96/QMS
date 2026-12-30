@@ -18,6 +18,8 @@ export const tokenSelect = {
   entryChannel: true,
   customerName: true,
   customerPhone: true,
+  whatsappAgreedAt: true,
+  whatsappOffAt: true,
   providerId: true,
   status: true,
   checkedInAt: true,
@@ -44,6 +46,7 @@ export function tokenView(
     maskedPhone: token.customerPhone
       ? `••••${token.customerPhone.slice(-4)}`
       : null,
+    whatsapp: token.whatsappAgreedAt !== null && !token.whatsappOffAt,
     checkedInAt: token.checkedInAt?.toISOString() ?? null,
     waitingSince: token.waitingSince.toISOString(),
     calledAt: token.calledAt?.toISOString() ?? null,

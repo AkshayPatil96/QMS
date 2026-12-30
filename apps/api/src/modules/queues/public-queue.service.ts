@@ -1,4 +1,3 @@
-import { createHash, createHmac } from 'node:crypto';
 import {
   ConflictException,
   ForbiddenException,
@@ -17,12 +16,14 @@ import {
   PRISMA,
 } from '../../infrastructure/infrastructure.module.js';
 import type { OpeningSlot } from '@qms/types';
+import { whatsappSender } from '../notifications/whatsapp.js';
 import { canStart, planAt, planSource } from '../subscriptions/plan.js';
 import {
   bookingClosesAt,
   nextOpening,
   upcomingSpecialDays,
 } from './opening-hours.js';
+import { peopleAhead, placeSelect, providersFor } from './people-ahead.js';
 import type { PublicBookingDto } from './public-queue.controller.js';
 import {
   onlineQuotaTokens,
@@ -31,6 +32,7 @@ import {
 } from './queue-session.js';
 import { isPastServiceDate } from './token-lifecycle.js';
 import { TokensService } from './tokens.service.js';
+import { hashCredential, trackingCredential } from './tracking.js';
 
 const branchSelect = {
   id: true,
@@ -45,11 +47,6 @@ const branchSelect = {
   timezone: true,
 } satisfies Prisma.BranchSelect;
 const serviceSelect = { id: true, name: true } satisfies Prisma.ServiceSelect;
-const trackingLifetimeMs = 48 * 60 * 60 * 1000;
-
-function hashCredential(credential: string) {
-  return createHash('sha256').update(credential).digest('hex');
-}
 
 @Injectable()
 export class PublicQueueService {
@@ -88,8 +85,12 @@ export class PublicQueueService {
           subscription,
           ...branding
         } = organization;
-        if (!canStart(planAt({ timezone, subscription }), 'TOKENS'))
-          return { organization: branding, offerings: [] };
+        const plan = planAt({ timezone, subscription });
+        const page = {
+          organization: branding,
+          whatsapp: whatsappSender(this.config, plan),
+        };
+        if (!canStart(plan, 'TOKENS')) return { ...page, offerings: [] };
         const queues = await tx.queue.findMany({
           where: { organizationId, ...publicQueues },
           orderBy: [{ name: 'asc' }, { id: 'asc' }],
@@ -135,7 +136,7 @@ export class PublicQueueService {
           },
         });
         // No bookable queues still returns the branding, so the page shows the business.
-        if (!queues.length) return { organization: branding, offerings: [] };
+        if (!queues.length) return { ...page, offerings: [] };
         const scheduled = queues.filter(({ autoSchedule }) => autoSchedule);
         const now = new Date();
         const schedules = await schedulesFor(
@@ -149,7 +150,7 @@ export class PublicQueueService {
           now,
         );
         return {
-          organization: branding,
+          ...page,
           offerings: queues.map(
             ({
               id,
@@ -224,7 +225,6 @@ export class PublicQueueService {
       throw new ServiceUnavailableException(
         'Online booking is temporarily unavailable',
       );
-    const version = Math.max(...Object.keys(keys).map(Number));
     const { queueId, sessionId, entryChannel, ...customer } = input;
     let token;
     try {
@@ -234,15 +234,7 @@ export class PublicQueueService {
         sessionId.toLowerCase(),
         key,
         customer,
-        {
-          queueId: queueId.toLowerCase(),
-          entryChannel,
-          trackingFields: (id, now) => ({
-            trackingKeyVersion: version,
-            trackingKeyHash: hashCredential(this.credential(id, version)),
-            trackingExpiresAt: new Date(now.getTime() + trackingLifetimeMs),
-          }),
-        },
+        { queueId: queueId.toLowerCase(), entryChannel },
       );
     } catch (error) {
       if (error instanceof NotFoundException)
@@ -260,8 +252,13 @@ export class PublicQueueService {
       throw new GoneException('Tracking link has expired');
     return {
       displayLabel: token.displayLabel,
-      trackingCredential: this.credential(token.id, trackingKeyVersion),
+      trackingCredential: trackingCredential(
+        keys,
+        token.id,
+        trackingKeyVersion,
+      ),
       trackingExpiresAt: trackingExpiresAt.toISOString(),
+      whatsapp: token.whatsappAgreedAt !== null && !token.whatsappOffAt,
     };
   }
 
@@ -275,47 +272,23 @@ export class PublicQueueService {
           service: { defaultDurationMinutes, ...service },
           providers,
         } = token;
-        const eligibleProviders = token.providerId
-          ? providers.filter((id) => id === token.providerId)
-          : providers;
-        const positionAvailable =
-          token.status === 'WAITING' &&
-          session.status !== 'CLOSED' &&
-          eligibleProviders.length > 0;
-        // Before check-in, everyone already checked in will be ahead of this token.
-        const awaitingCheckIn =
-          session.requiresCheckIn && token.checkedInAt === null;
-        const ahead = positionAvailable
-          ? await tx.token.count({
-              where: {
-                organizationId: token.organizationId,
-                sessionId: session.id,
-                status: 'WAITING',
-                ...(session.requiresCheckIn
-                  ? { checkedInAt: { not: null } }
-                  : {}),
-                AND: [
-                  {
-                    OR: [
-                      { providerId: { in: eligibleProviders } },
-                      { providerId: null },
-                    ],
+        const eligibleProviders = providersFor(token, providers);
+        const ahead =
+          token.status === 'WAITING' && session.status !== 'CLOSED'
+            ? peopleAhead(
+                token,
+                await tx.token.findMany({
+                  where: {
+                    organizationId: token.organizationId,
+                    sessionId: session.id,
+                    status: 'WAITING',
                   },
-                  awaitingCheckIn
-                    ? {}
-                    : {
-                        OR: [
-                          { waitingSince: { lt: token.waitingSince } },
-                          {
-                            waitingSince: token.waitingSince,
-                            number: { lt: token.number },
-                          },
-                        ],
-                      },
-                ],
-              },
-            })
-          : null;
+                  select: placeSelect,
+                }),
+                eligibleProviders,
+                session.requiresCheckIn,
+              )
+            : null;
         return {
           displayLabel: token.displayLabel,
           status: token.status,
@@ -351,19 +324,6 @@ export class PublicQueueService {
       reason: 'CUSTOMER_REQUEST',
     });
     return this.track(authorization);
-  }
-
-  private credential(id: string, version: number) {
-    const secret = this.config.get('PUBLIC_TRACKING_KEYS', { infer: true })?.[
-      String(version)
-    ];
-    if (!secret)
-      throw new ServiceUnavailableException(
-        'Tracking is temporarily unavailable',
-      );
-    return createHmac('sha256', secret)
-      .update(`qms:tracking:${version}:${id}`)
-      .digest('base64url');
   }
 
   private async resolveTracking(

@@ -76,6 +76,8 @@ export type OrganizationSubscription = {
     feature: FeatureKey;
     /** Null for every feature except WEBSITE. */
     websiteTier: WebsiteTier | null;
+    /** Messages per month; null for every feature except WHATSAPP. */
+    messageLimit: number | null;
     pricePaise: number;
     /** Last day of a trial. */
     endsOn: string | null;
@@ -303,6 +305,8 @@ export type PublicBookingListing = {
       providerLabel: string;
     } | null;
   };
+  /** The name WhatsApp messages come from; null when they are not offered. */
+  whatsapp: string | null;
   offerings: {
     id: string;
     name: string;
@@ -347,6 +351,8 @@ export type PublicBookingConfirmation = {
   displayLabel: string;
   trackingCredential: string;
   trackingExpiresAt: string;
+  /** WhatsApp messages are on for this token. */
+  whatsapp: boolean;
 };
 export type PublicTrackingSnapshot = {
   displayLabel: string;
@@ -497,6 +503,8 @@ export type QueueToken = {
   entryChannel: 'QR' | null;
   customerName: string;
   maskedPhone: string | null;
+  /** The patient agreed to WhatsApp messages and has not turned them off. */
+  whatsapp: boolean;
   providerId: string | null;
   status: QueueTokenStatus;
   checkedInAt: string | null;
@@ -535,6 +543,8 @@ export type QueueCallNextResult = {
 };
 export type QueueSessionSnapshot = QueueSession & {
   eligibleProviders: Pick<Provider, 'id' | 'displayName'>[];
+  /** Reception can ask patients whether they want WhatsApp messages. */
+  whatsapp: boolean;
   /** Eligible providers serving a token in another session right now. */
   /** Details are null when the other session is at a branch the viewer can't see. */
   busyElsewhere: {

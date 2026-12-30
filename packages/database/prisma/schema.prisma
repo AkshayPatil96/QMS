@@ -346,16 +346,22 @@ model StaffInvitation {
 }
 
 model BusinessSettings {
-  id               String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  organizationId   String   @unique @map("organization_id") @db.Uuid
-  customerLabel    String   @default("Customer") @map("customer_label")
-  providerLabel    String   @default("Provider") @map("provider_label")
-  serviceLabel     String   @default("Service") @map("service_label")
-  defaultLocale    String   @default("en-IN") @map("default_locale")
+  id                String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  organizationId    String   @unique @map("organization_id") @db.Uuid
+  customerLabel     String   @default("Customer") @map("customer_label")
+  providerLabel     String   @default("Provider") @map("provider_label")
+  serviceLabel      String   @default("Service") @map("service_label")
+  defaultLocale     String   @default("en-IN") @map("default_locale")
   // Off by default: medical council rules bar photos that promote a doctor.
-  showDoctorPhotos Boolean  @default(false) @map("show_doctor_photos")
-  createdAt        DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
-  updatedAt        DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
+  showDoctorPhotos  Boolean  @default(false) @map("show_doctor_photos")
+  // Which WhatsApp messages the clinic sends. "Near" is people ahead, 1 to 10.
+  whatsappConfirmed Boolean  @default(true) @map("whatsapp_confirmed")
+  whatsappNear      Boolean  @default(true) @map("whatsapp_near")
+  whatsappCalled    Boolean  @default(true) @map("whatsapp_called")
+  whatsappNearCount Int      @default(3) @map("whatsapp_near_count")
+  whatsappLanguage  String   @default("en") @map("whatsapp_language")
+  createdAt         DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt         DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
 
   organization Organization @relation(fields: [organizationId], references: [id], onDelete: Restrict)
 
@@ -517,6 +523,8 @@ model QueueSession {
   requiresCheckIn      Boolean            @map("requires_check_in")
   nextTokenNumber      Int                @default(1) @map("next_token_number")
   revision             Int                @default(0)
+  // The last revision that was checked for WhatsApp messages.
+  alertsRevision       Int                @default(0) @map("alerts_revision")
   openedAt             DateTime           @default(now()) @map("opened_at") @db.Timestamptz(3)
   closedAt             DateTime?          @map("closed_at") @db.Timestamptz(3)
   // The opening-hours slot this session covers, when the queue runs on a schedule.
@@ -548,6 +556,11 @@ model Token {
   trackingKeyHash     String?              @unique @map("tracking_key_hash")
   trackingKeyVersion  Int?                 @map("tracking_key_version")
   trackingExpiresAt   DateTime?            @map("tracking_expires_at") @db.Timestamptz(3)
+  // Set together when the patient agrees to WhatsApp messages for this token.
+  whatsappAgreedAt    DateTime?            @map("whatsapp_agreed_at") @db.Timestamptz(3)
+  // With the country code, unlike customerPhone.
+  whatsappPhone       String?              @map("whatsapp_phone")
+  whatsappOffAt       DateTime?            @map("whatsapp_off_at") @db.Timestamptz(3)
   customerName        String               @map("customer_name")
   customerPhone       String?              @map("customer_phone")
   status              TokenStatus          @default(WAITING)
@@ -564,6 +577,7 @@ model Token {
   session            QueueSession        @relation(fields: [organizationId, sessionId, branchId, serviceId], references: [organizationId, id, branchId, serviceId], onDelete: Restrict)
   providerAssignment ProviderAssignment? @relation(fields: [organizationId, providerId, branchId, serviceId], references: [organizationId, providerId, branchId, serviceId], onDelete: Restrict)
   events             TokenEvent[]
+  whatsappMessages   WhatsappMessage[]
 
   @@unique([organizationId, id])
   @@unique([organizationId, sessionId, number])
@@ -592,6 +606,62 @@ model TokenEvent {
   @@unique([organizationId, tokenId, revision])
   @@index([organizationId, actorUserId])
   @@map("token_events")
+}
+
+enum WhatsappMessageKind {
+  CONFIRMED
+  NEAR
+  CALLED
+
+  @@map("whatsapp_message_kind")
+}
+
+enum WhatsappMessageStatus {
+  PENDING
+  SENDING
+  SENT
+  DELIVERED
+  READ
+  FAILED
+  SKIPPED
+  // The answer never arrived, so it may or may not have been sent.
+  UNCONFIRMED
+
+  @@map("whatsapp_message_status")
+}
+
+// The number stays on the token and is not copied here.
+model WhatsappMessage {
+  id                String                @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  organizationId    String                @map("organization_id") @db.Uuid
+  tokenId           String                @map("token_id") @db.Uuid
+  kind              WhatsappMessageKind
+  status            WhatsappMessageStatus @default(PENDING)
+  // A short code that says why a message was not sent.
+  reason            String?
+  attempts          Int                   @default(0)
+  nextAttemptAt     DateTime?             @map("next_attempt_at") @db.Timestamptz(3)
+  senderId          String?               @map("sender_id")
+  providerMessageId String?               @unique @map("provider_message_id")
+  waUserId          String?               @map("wa_user_id")
+  createdAt         DateTime              @default(now()) @map("created_at") @db.Timestamptz(3)
+  sentAt            DateTime?             @map("sent_at") @db.Timestamptz(3)
+  updatedAt         DateTime              @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  token Token @relation(fields: [organizationId, tokenId], references: [organizationId, id], onDelete: Restrict)
+
+  @@unique([organizationId, tokenId, kind])
+  @@index([status, createdAt])
+  @@index([organizationId, createdAt])
+  @@map("whatsapp_messages")
+}
+
+// People who replied STOP. It covers every clinic, because they share a sender.
+model WhatsappStop {
+  phone     String   @id
+  stoppedAt DateTime @default(now()) @map("stopped_at") @db.Timestamptz(3)
+
+  @@map("whatsapp_stops")
 }
 
 enum MediaKind {
@@ -689,6 +759,8 @@ model SubscriptionFeature {
   // Per month; 0 is free.
   pricePaise     Int          @default(0) @map("price_paise")
   websiteTier    WebsiteTier? @map("website_tier")
+  // Messages per month. Set only for WHATSAPP.
+  messageLimit   Int?         @map("message_limit")
   // Last day of a trial; null means no end date.
   endsOn         DateTime?    @map("ends_on") @db.Date
   createdAt      DateTime     @default(now()) @map("created_at") @db.Timestamptz(3)

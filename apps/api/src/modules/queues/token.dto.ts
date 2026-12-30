@@ -52,6 +52,15 @@ export class IssueWalkInDto {
   @ifProvided()
   @IsBoolean()
   checkIn?: boolean;
+
+  @ApiPropertyOptional({
+    default: false,
+    description:
+      'The patient agreed to WhatsApp messages about this token. Needs a mobile number.',
+  })
+  @ifProvided()
+  @IsBoolean()
+  whatsapp?: boolean;
 }
 
 export class CallNextDto {
