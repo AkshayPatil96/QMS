@@ -195,7 +195,13 @@ test('a platform administrator manages plans and payments', async (t) => {
       pausesOn: null,
     });
     assert.deepEqual(plan.features, [
-      { feature: 'TOKENS', websiteTier: null, pricePaise: 99900, endsOn: null },
+      {
+        feature: 'TOKENS',
+        websiteTier: null,
+        messageLimit: null,
+        pricePaise: 99900,
+        endsOn: null,
+      },
     ]);
   });
 
@@ -209,6 +215,7 @@ test('a platform administrator manages plans and payments', async (t) => {
         { features: [tokens()], updatedAt: 'yesterday' },
         { features: [{ feature: 'WHATSAPP', pricePaise: 0 }], updatedAt },
         { features: [tokens(), tokens()], updatedAt },
+        { features: [tokens({ messageLimit: 100 })], updatedAt },
         { features: [tokens()], updatedAt, graceDays: 91 },
         { features: [tokens()], updatedAt, activeUntil: '2027-02-30' },
         { updatedAt },

@@ -66,9 +66,10 @@ const optionalDay = (date: Date | null | undefined) =>
 function termsOf({ subscription }: Source) {
   return {
     features: (subscription?.features ?? []).map(
-      ({ feature, websiteTier, pricePaise, endsOn }) => ({
+      ({ feature, websiteTier, messageLimit, pricePaise, endsOn }) => ({
         feature,
         websiteTier,
+        messageLimit,
         pricePaise,
         endsOn: optionalDay(endsOn),
       }),

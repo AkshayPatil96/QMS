@@ -10,7 +10,7 @@ import { useMutation, useQuery } from '@tanstack/react-query';
 import { CircleCheck, MapPin } from 'lucide-react';
 import Link from 'next/link';
 import { useId, useRef, useState } from 'react';
-import { useForm } from 'react-hook-form';
+import { useForm, useWatch } from 'react-hook-form';
 import type { z } from 'zod';
 import { ErrorNotice, ErrorState, LoadingState } from '@/components/ui';
 import { ApiError, publicApi } from '@/lib/api';
@@ -105,14 +105,21 @@ export function CustomerBooking({
     refetchOnWindowFocus: 'always',
   });
   const {
+    control,
     register,
     handleSubmit,
     setValue,
     formState: { errors },
   } = useForm<Fields>({
     resolver: zodResolver(publicBookingFormSchema),
-    defaultValues: { customerName: '', customerPhone: '', providerId: '' },
+    defaultValues: {
+      customerName: '',
+      customerPhone: '',
+      providerId: '',
+      whatsapp: false,
+    },
   });
+  const agreed = useWatch({ control, name: 'whatsapp' });
   const booking = useMutation({
     mutationFn: async (request: Intent) => {
       const { body, key, offering } = request;
@@ -178,6 +185,7 @@ export function CustomerBooking({
       dayLabel(day.date, offering.branch.timezone) === 'Today',
   );
   const labels = organization?.settings;
+  const sender = catalog.data?.whatsapp;
   const savedToken = new URLSearchParams(location.split('#')[1]).get('token');
 
   function send(request: Intent) {
@@ -206,6 +214,8 @@ export function CustomerBooking({
           <p>
             Save your private link to follow your turn and see whether you need
             to check in.
+            {booking.data.confirmation.whatsapp &&
+              ' We will also send updates on WhatsApp.'}
           </p>
           <Link
             className="btn btn-primary btn-block"
@@ -300,6 +310,8 @@ export function CustomerBooking({
                 if (!intake || !offering?.sessionId || uncertain) return;
                 const body: Intent['body'] = {
                   ...values,
+                  // The box may be gone since it was ticked.
+                  whatsapp: values.whatsapp && Boolean(sender),
                   providerId: offering.providers.some(
                     ({ id }) => id === values.providerId,
                   )
@@ -508,7 +520,10 @@ export function CustomerBooking({
                   </label>
                   <label className="field">
                     <span>
-                      Phone number <span className="muted">(optional)</span>
+                      Phone number{' '}
+                      {!(sender && agreed) && (
+                        <span className="muted">(optional)</span>
+                      )}
                     </span>
                     <input
                       className="input"
@@ -526,6 +541,23 @@ export function CustomerBooking({
                       </small>
                     )}
                   </label>
+                  {sender && (
+                    <div className="field">
+                      <label className="check">
+                        <input
+                          type="checkbox"
+                          {...register('whatsapp')}
+                          aria-describedby={`${field}-whatsapp`}
+                        />
+                        Send me WhatsApp updates about this token
+                      </label>
+                      <p className="field-hint" id={`${field}-whatsapp`}>
+                        {organization?.name} sends up to 3 messages from{' '}
+                        {sender}: token confirmed, turn is near and now calling.
+                        Reply STOP to stop them.
+                      </p>
+                    </div>
+                  )}
                 </>
               )}
             </fieldset>

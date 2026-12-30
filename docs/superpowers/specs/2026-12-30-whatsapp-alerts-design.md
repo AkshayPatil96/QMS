@@ -1,7 +1,7 @@
 # Healthcare Phase 4: WhatsApp alerts
 
 **Created**: 2026-12-30
-**Status**: draft
+**Status**: approved on 2026-12-30
 **Author**: team
 **Epic**: Healthcare pivot ([product-vision.md](../../product-vision.md), Phase 4)
 
@@ -200,6 +200,7 @@ the staff member in the token's history.
 | `POST /public/organizations/:slug/bookings`                  | Accepts `whatsapp: true`                                                                                         |
 | `GET /public/organizations/:slug/booking`                    | Gains `whatsapp`, the sender's name, or null when it is off                                                      |
 | `POST /organizations/:id/queue-sessions/:id/tokens`          | Accepts `whatsapp: true`                                                                                         |
+| `GET /organizations/:id/queue-sessions/:id`                  | Gains `whatsapp`, whether reception can ask for consent                                                          |
 | `GET /organizations/:id/queue-sessions/:id/tokens/:id`       | Gains `messages` with kind, status, reason and time                                                              |
 | `GET /public/tracking`, `POST /public/tracking/whatsapp-off` | Shows whether messages are on, and turns them off for this token                                                 |
 | `GET`, `PATCH /organizations/:id/whatsapp`                   | Settings and this month's use. Owners and admins                                                                 |
@@ -304,10 +305,10 @@ This was planned for Phase 4 and **already works in English**. Two gaps remain:
 Four pull requests into `staging`, in order:
 
 1. **Consent and messages in test mode:** migration, the check every 3 seconds,
-   plan and limit, the tick boxes, walk-in tracking.
+   the monthly limit, the tick boxes, walk-in tracking.
 2. **Real sending:** Meta, retries, webhook, STOP and START.
-3. **Screens:** WhatsApp page, token drawer, tracking page, operator's page,
-   privacy text.
+3. **Screens:** WhatsApp page, token drawer, tracking page, operator's page, the
+   limit in the plan form, privacy text.
 4. **TV voice:** Recall, Marathi and Hindi. It does not depend on the others.
 
 WhatsApp can be turned on for a clinic only after part 3. Parts 1, 3 and 4 need
@@ -341,7 +342,7 @@ Start now, because approvals can take weeks:
 5. A native speaker for the Marathi and Hindi texts.
 6. A **lawyer's look at the consent sentence**, together with Terms and Privacy.
 
-## Decisions to confirm
+## Confirmed decisions
 
 1. One shared number first, clinics' own numbers with Phase 5.
 2. All three messages on at first, and "near" at 3 people.

@@ -7,9 +7,14 @@ import {
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
 import type { Prisma, RecordStatus } from '@qms/database';
 import type { QueueCallNextResult, QueueTokenDetail } from '@qms/types';
-import { queueMaxTokenCapacity } from '@qms/validation';
+import {
+  queueMaxTokenCapacity,
+  whatsappNumber,
+  whatsappPhoneHint,
+} from '@qms/validation';
 import type { TenantContext } from '../../common/access.js';
 import {
   type BranchScope,
@@ -17,10 +22,12 @@ import {
   canSeeBranch,
 } from '../../common/branch-scope.js';
 import { hasPrismaCode } from '../../common/prisma-error.js';
+import type { Environment } from '../../config/environment.js';
 import {
   type DatabaseClient,
   PRISMA,
 } from '../../infrastructure/infrastructure.module.js';
+import { whatsappSender } from '../notifications/whatsapp.js';
 import { requireFeature } from '../subscriptions/plan.js';
 import {
   activeTokenStatuses,
@@ -44,10 +51,14 @@ import {
   tokenTransitions,
   tokenView,
 } from './token-lifecycle.js';
+import { newTracking } from './tracking.js';
 
 @Injectable()
 export class TokensService {
-  constructor(@Inject(PRISMA) private readonly prisma: DatabaseClient) {}
+  constructor(
+    @Inject(PRISMA) private readonly prisma: DatabaseClient,
+    private readonly config: ConfigService<Environment, true>,
+  ) {}
 
   async list(
     tenant: TenantContext,
@@ -208,28 +219,22 @@ export class TokensService {
     sessionId: string,
     issuanceKey: string,
     input: IssueWalkInDto,
-    booking?: {
-      queueId: string;
-      entryChannel?: 'QR';
-      trackingFields: (
-        id: string,
-        now: Date,
-      ) => {
-        trackingKeyHash: string;
-        trackingKeyVersion: number;
-        trackingExpiresAt: Date;
-      };
-    },
+    booking?: { queueId: string; entryChannel?: 'QR' },
   ) {
     const { organizationId } = scope;
     const source = booking ? 'ONLINE_BOOKING' : 'WALK_IN';
     const entryChannel = booking?.entryChannel ?? null;
     const { customerName, customerPhone = null, checkIn = false } = input;
     const providerId = input.providerId?.toLowerCase() ?? null;
+    const whatsappPhone = input.whatsapp
+      ? whatsappNumber(customerPhone ?? '')
+      : null;
+    if (input.whatsapp && !whatsappPhone)
+      throw new BadRequestException(whatsappPhoneHint);
     const issuanceFingerprint = createHash('sha256')
       .update(
-        JSON.stringify(
-          booking
+        JSON.stringify([
+          ...(booking
             ? [
                 source,
                 booking.queueId,
@@ -238,8 +243,9 @@ export class TokensService {
                 providerId,
                 entryChannel,
               ]
-            : [customerName, customerPhone, checkIn, providerId],
-        ),
+            : [customerName, customerPhone, checkIn, providerId]),
+          ...(whatsappPhone ? ['WHATSAPP'] : []),
+        ]),
       )
       .digest('hex');
     return this.prisma.$transaction(async (tx) => {
@@ -281,7 +287,7 @@ export class TokensService {
           );
         return prior;
       }
-      await requireFeature(
+      const plan = await requireFeature(
         tx,
         organizationId,
         ['TOKENS'],
@@ -322,6 +328,10 @@ export class TokensService {
       const waitingSince = await nextWaitingTime(tx, organizationId, sessionId);
       const now = new Date();
       const id = randomUUID();
+      // The clinic may have lost WhatsApp since the form was opened. The token
+      // matters more, so it is given without messages.
+      const agreed =
+        whatsappPhone !== null && whatsappSender(this.config, plan) !== null;
       const token = await tx.token.create({
         data: {
           id,
@@ -332,8 +342,14 @@ export class TokensService {
           customerName,
           source,
           entryChannel,
-          ...booking?.trackingFields(id, now),
+          ...((booking || agreed) &&
+            newTracking(
+              this.config.get('PUBLIC_TRACKING_KEYS', { infer: true }),
+              id,
+              now,
+            )),
           customerPhone,
+          ...(agreed && { whatsappPhone, whatsappAgreedAt: now }),
           providerId,
           checkedInAt: checkIn ? now : null,
           number,

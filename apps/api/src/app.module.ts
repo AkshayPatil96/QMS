@@ -9,6 +9,7 @@ import { BranchesModule } from './modules/branches/branches.module.js';
 import { HealthModule } from './modules/health/health.module.js';
 import { MediaModule } from './modules/media/media.module.js';
 import { MembershipsModule } from './modules/memberships/memberships.module.js';
+import { WhatsAppAlertsModule } from './modules/notifications/whatsapp-alerts.module.js';
 import { WhatsAppTestModule } from './modules/notifications/whatsapp-test.module.js';
 import { OrganizationsModule } from './modules/organizations/organizations.module.js';
 import { ProvidersModule } from './modules/providers/providers.module.js';
@@ -33,6 +34,7 @@ import { WebsitesModule } from './modules/websites/websites.module.js';
     MembershipsModule,
     StaffInvitationsModule,
     WhatsAppTestModule,
+    WhatsAppAlertsModule,
     BranchesModule,
     ServicesModule,
     ProvidersModule,

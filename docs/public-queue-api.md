@@ -13,6 +13,8 @@ An owner or admin can set `allowPublicBooking: true` in the existing queue creat
 
 A successful booking returns `displayLabel`, `trackingCredential`, and `trackingExpiresAt`. Keep the credential private and send it in the authorization header for tracking calls. A retry with the same normalized inputs and idempotency key returns the same credential until expiration, including after the session closes. Booking tokens begin unchecked and follow the session's check-in policy. Staff can operate them through the existing queue API.
 
+The listing's `whatsapp` is the name WhatsApp messages come from, or `null` when the clinic does not offer them. When it is set, a booking may send `whatsapp: true` if the patient ticked the consent box, and it then needs a mobile number: ten digits for India, or `+` and the country code. The confirmation's `whatsapp` says whether messages are on for this token. It is `false` when the clinic stopped offering them in the meantime; the token is given anyway. `WHATSAPP_MODE=test` on the API records the messages without sending them.
+
 An invalid link or missing listing returns `404`, an expired link returns `410`, and conflicting inputs or queue state return `409`. When availability changes, reload the offering and confirm the new session before generating a new booking key. A rate-limited request returns `429`; wait briefly and reuse the original key when retrying a booking.
 
 ## Reception display

@@ -27,6 +27,13 @@ const schema = z.object({
       .trim()
       .regex(/^\+?[1-9]\d{6,14}$/),
   ),
+  // Messages to patients. `test` records them without sending anything.
+  WHATSAPP_MODE: z.preprocess(
+    (input) => (input === '' ? undefined : input),
+    z.enum(['off', 'test']).default('off'),
+  ),
+  // The name patients see as the sender.
+  WHATSAPP_SENDER_NAME: optional(z.string().trim().min(1).max(60)),
   APP_WEB_URL: optional(
     z.url({ protocol: /^https$/ }).transform((value) => new URL(value).origin),
   ),
@@ -137,6 +144,13 @@ export function validateEnvironment(
   if (!result.data.VERCEL_TOKEN !== !result.data.VERCEL_PROJECT_ID)
     throw new Error(
       `${configurationError} set both VERCEL_TOKEN and VERCEL_PROJECT_ID or neither`,
+    );
+  if (
+    result.data.WHATSAPP_MODE !== 'off' &&
+    !(result.data.WHATSAPP_SENDER_NAME && result.data.PUBLIC_TRACKING_KEYS)
+  )
+    throw new Error(
+      `${configurationError} WHATSAPP_MODE needs WHATSAPP_SENDER_NAME and PUBLIC_TRACKING_KEYS`,
     );
   // Browsers send every *.localhost address to this computer.
   if (result.data.NODE_ENV !== 'production')

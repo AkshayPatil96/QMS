@@ -24,6 +24,19 @@ export const phoneHint = 'Enter 7–15 digits with an optional leading +';
 export const normalizePhone = (value: string) =>
   value.trim().replace(/[\s().-]/g, '');
 
+export const whatsappPhoneHint =
+  'Enter a 10-digit mobile number, or start with + and the country code';
+/** The number with its country code, or null when it can't be a mobile number. */
+export function whatsappNumber(phone: string) {
+  const number = /^\d{10}$/.test(phone) ? `+91${phone}` : phone;
+  return (number.startsWith('+91')
+    ? /^\+91[6-9]\d{9}$/
+    : /^\+[1-9]\d{6,14}$/
+  ).test(number)
+    ? number
+    : null;
+}
+
 // ponytail: short list of the most-guessed passwords; swap for a breached-password check if needed.
 const commonPasswords = new Set([
   'password',
@@ -83,7 +96,7 @@ export const newPasswordSchema = z.string().superRefine((value, context) => {
   if (problem) context.addIssue({ code: 'custom', message: problem });
 });
 
-export const walkInFormSchema = z.object({
+const tokenFields = {
   customerName: z
     .string()
     .trim()
@@ -94,8 +107,21 @@ export const walkInFormSchema = z.object({
     .transform(normalizePhone)
     .refine((value) => !value || phonePattern.test(value), phoneHint),
   providerId: z.string(),
-  checkIn: z.boolean(),
-});
+  /** The patient agreed to WhatsApp messages about this token. */
+  whatsapp: z.boolean(),
+};
+const reachable = ({
+  whatsapp,
+  customerPhone,
+}: {
+  whatsapp: boolean;
+  customerPhone: string;
+}) => !whatsapp || whatsappNumber(customerPhone) !== null;
+const unreachable = { path: ['customerPhone'], message: whatsappPhoneHint };
+
+export const walkInFormSchema = z
+  .object({ ...tokenFields, checkIn: z.boolean() })
+  .refine(reachable, unreachable);
 
 export const onlineBookingQuotaMax = 9999;
 export const onlineBookingMessageMax = 120;
@@ -136,9 +162,9 @@ export const queueConfigurationFormSchema = z.object({
   status: z.enum(['ACTIVE', 'INACTIVE']),
 });
 
-export const publicBookingFormSchema = walkInFormSchema.omit({
-  checkIn: true,
-});
+export const publicBookingFormSchema = z
+  .object(tokenFields)
+  .refine(reachable, unreachable);
 
 export const emailSchema = z
   .string()
@@ -305,6 +331,10 @@ export const specialDaySchema = z
 
 // Features a clinic can buy today. Each later phase adds its own once built.
 export const availableFeatures = ['TOKENS', 'WEBSITE'] as const;
+
+// WhatsApp messages per month for a clinic, until the operator changes it.
+export const whatsappMessageLimit = 3000;
+export const whatsappMessageLimitMax = 1_000_000;
 
 // Fees are whole paise so sums never drift; ₹10,00,000 is the ceiling.
 export const feeLimitPaise = 100_000_000;

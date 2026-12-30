@@ -5,7 +5,7 @@ import { walkInFormSchema } from '@qms/validation';
 import type { QueueSessionSnapshot, QueueToken } from '@qms/types';
 import { CircleCheck, Ticket } from 'lucide-react';
 import { useId, useRef } from 'react';
-import { useForm } from 'react-hook-form';
+import { useForm, useWatch } from 'react-hook-form';
 import type { z } from 'zod';
 import { Dialog } from '@/components/dialog';
 import { ErrorNotice } from '@/components/ui';
@@ -52,6 +52,7 @@ export function WalkInDrawer({
     },
   );
   const {
+    control,
     register,
     handleSubmit,
     reset,
@@ -63,8 +64,10 @@ export function WalkInDrawer({
       customerPhone: '',
       providerId: '',
       checkIn: true,
+      whatsapp: false,
     },
   });
+  const agreed = useWatch({ control, name: 'whatsapp' });
   const uncertain =
     mutation.isError &&
     (!(mutation.error instanceof ApiError) || mutation.error.status >= 500);
@@ -89,6 +92,7 @@ export function WalkInDrawer({
               {created.displayLabel}
             </strong>
             <span>{created.customerName}</span>
+            {created.whatsapp && <span>WhatsApp updates are on</span>}
           </div>
           <div className="form-actions">
             <button type="button" className="btn" onClick={onClose}>
@@ -138,7 +142,8 @@ export function WalkInDrawer({
             </div>
             <div className="field">
               <label htmlFor={`${field}-phone`}>
-                Phone number <span className="muted">(optional)</span>
+                Phone number{' '}
+                {!agreed && <span className="muted">(optional)</span>}
               </label>
               <input
                 id={`${field}-phone`}
@@ -156,6 +161,22 @@ export function WalkInDrawer({
                 </span>
               )}
             </div>
+            {session.whatsapp && (
+              <div className="field">
+                <label className="check">
+                  <input
+                    type="checkbox"
+                    {...register('whatsapp')}
+                    aria-describedby={`${field}-whatsapp`}
+                  />
+                  {terms.customer} agreed to WhatsApp updates
+                </label>
+                <p className="field-hint" id={`${field}-whatsapp`}>
+                  Ask first. They get up to 3 messages about this token and a
+                  link to follow it.
+                </p>
+              </div>
+            )}
             <label className="field">
               <span>{terms.provider}</span>
               <select className="input" {...register('providerId')}>
