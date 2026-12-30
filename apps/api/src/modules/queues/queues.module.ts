@@ -30,5 +30,6 @@ import { TokensService } from './tokens.service.js';
     QueueDisplaysService,
     QueueSchedulerService,
   ],
+  exports: [PublicQueueService],
 })
 export class QueuesModule {}

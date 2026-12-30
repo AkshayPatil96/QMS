@@ -17,6 +17,7 @@ export type { BusinessSettings, Token } from './generated/prisma/client';
 export type {
   PlatformRole,
   WhatsappMessageKind,
+  WhatsappMessageStatus,
 } from './generated/prisma/enums';
 export { hashPassword } from './password';
 

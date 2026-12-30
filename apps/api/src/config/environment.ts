@@ -19,8 +19,13 @@ const schema = z.object({
   REDIS_URL: z.url({ protocol: /^rediss?$/ }),
   RESEND_API_KEY: optional(z.string().trim().min(1)),
   STAFF_INVITE_FROM_EMAIL: optional(z.email()),
-  WHATSAPP_TEST_PHONE_NUMBER_ID: optional(z.string().trim().regex(/^\d+$/)),
-  WHATSAPP_TEST_ACCESS_TOKEN: optional(z.string().trim().min(1)),
+  // Our number and keys in Meta's system.
+  WHATSAPP_PHONE_NUMBER_ID: optional(z.string().trim().regex(/^\d+$/)),
+  WHATSAPP_ACCESS_TOKEN: optional(z.string().trim().min(1)),
+  WHATSAPP_APP_SECRET: optional(z.string().trim().min(16)),
+  // Our own secret, which Meta repeats when it checks our address.
+  WHATSAPP_WEBHOOK_TOKEN: optional(z.string().trim().min(16)),
+  // Gets the operator's test message.
   WHATSAPP_TEST_RECIPIENT: optional(
     z
       .string()
@@ -30,7 +35,7 @@ const schema = z.object({
   // Messages to patients. `test` records them without sending anything.
   WHATSAPP_MODE: z.preprocess(
     (input) => (input === '' ? undefined : input),
-    z.enum(['off', 'test']).default('off'),
+    z.enum(['off', 'test', 'live']).default('off'),
   ),
   // The name patients see as the sender.
   WHATSAPP_SENDER_NAME: optional(z.string().trim().min(1).max(60)),
@@ -151,6 +156,17 @@ export function validateEnvironment(
   )
     throw new Error(
       `${configurationError} WHATSAPP_MODE needs WHATSAPP_SENDER_NAME and PUBLIC_TRACKING_KEYS`,
+    );
+  const meta = [
+    'WHATSAPP_PHONE_NUMBER_ID',
+    'WHATSAPP_ACCESS_TOKEN',
+    'WHATSAPP_APP_SECRET',
+    'WHATSAPP_WEBHOOK_TOKEN',
+  ] as const;
+  const unset = meta.filter((key) => !result.data[key]);
+  if (result.data.WHATSAPP_MODE === 'live' && unset.length)
+    throw new Error(
+      `${configurationError} ${unset.join(', ')} (WHATSAPP_MODE is live)`,
     );
   // Browsers send every *.localhost address to this computer.
   if (result.data.NODE_ENV !== 'production')

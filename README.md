@@ -38,10 +38,12 @@ After creating an organization in the platform dashboard, copy the owner setup l
 
 Readiness probes PostgreSQL through Prisma and Redis through ioredis. `pnpm infra:logs` tails both services. `pnpm infra:down` stops them and preserves their volumes. Both infrastructure ports bind to localhost. To put the product online, follow the [deployment guide](docs/deployment.md).
 
-## WhatsApp test send
+## WhatsApp
 
-To send a real WhatsApp smoke-test message, set `WHATSAPP_TEST_PHONE_NUMBER_ID`,
-`WHATSAPP_TEST_ACCESS_TOKEN`, and `WHATSAPP_TEST_RECIPIENT` in the staging API
+[WhatsApp messages](docs/whatsapp.md) explains the modes, the setup at Meta and the message statuses.
+
+To send a real WhatsApp smoke-test message, set `WHATSAPP_PHONE_NUMBER_ID`,
+`WHATSAPP_ACCESS_TOKEN`, and `WHATSAPP_TEST_RECIPIENT` in the staging API
 environment and restart the API. Use Meta's test sender and the recipient verified
 in Meta API Setup. Sign in as a platform superadmin and open **Notifications →
 Send WhatsApp test**. Check the recipient's phone after Meta accepts the

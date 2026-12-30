@@ -19,22 +19,52 @@ import {
   placeSelect,
   providersFor,
 } from '../queues/people-ahead.js';
+import { PublicQueueService } from '../queues/public-queue.service.js';
 import { serviceDateAt } from '../queues/queue-session.js';
-import { defaultAlerts, dueAlerts, isLate } from './whatsapp.js';
+import { trackingCredential } from '../queues/tracking.js';
+import { metaSender, sendToMeta } from './meta.js';
+import { type WhatsappLanguage, whatsappMessage } from './whatsapp-texts.js';
+import {
+  canBecome,
+  defaultAlerts,
+  dueAlerts,
+  failureReason,
+  isLate,
+  retryAt,
+  writeReference,
+} from './whatsapp.js';
 
 const tickMs = 3000;
 const batchSize = 50;
+// Far longer than a request to Meta can take.
+const lostAfterMs = 60_000;
 
 const pendingSelect = {
   id: true,
   organizationId: true,
   kind: true,
+  attempts: true,
   createdAt: true,
-  token: { select: { status: true, whatsappPhone: true, whatsappOffAt: true } },
+  token: {
+    select: {
+      id: true,
+      status: true,
+      trackingKeyVersion: true,
+      whatsappPhone: true,
+      whatsappOffAt: true,
+    },
+  },
 } satisfies Prisma.WhatsappMessageSelect;
 type Pending = Prisma.WhatsappMessageGetPayload<{
   select: typeof pendingSelect;
 }>;
+type Claimed = {
+  id: string;
+  attempt: number;
+  sender: NonNullable<ReturnType<typeof metaSender>>;
+  phone: string;
+  content: object;
+};
 
 /**
  * Compares the queues with the messages already recorded, records the missing
@@ -52,6 +82,7 @@ export class WhatsAppAlertsService
   constructor(
     @Inject(PRISMA) private readonly prisma: DatabaseClient,
     private readonly config: ConfigService<Environment, true>,
+    private readonly publicQueues: PublicQueueService,
   ) {}
 
   // Tests call tick() with a chosen time instead of waiting on a timer.
@@ -85,16 +116,36 @@ export class WhatsAppAlertsService
       });
       for (const { id } of sessions)
         await this.attempt(`session ${id}`, () => this.check(id, now));
+      // A server stopped between sending and noting the answer.
+      await this.prisma.whatsappMessage.updateMany({
+        where: {
+          status: 'SENDING',
+          updatedAt: { lt: new Date(now.getTime() - lostAfterMs) },
+        },
+        data: { status: 'UNCONFIRMED' },
+      });
       const pending = await this.prisma.whatsappMessage.findMany({
-        where: { status: 'PENDING' },
+        where: {
+          status: 'PENDING',
+          OR: [{ nextAttemptAt: null }, { nextAttemptAt: { lte: now } }],
+        },
         orderBy: { createdAt: 'asc' },
         take: batchSize,
         select: pendingSelect,
       });
+      // One after the other, so that the monthly limit counts each of them.
+      const claimed: Claimed[] = [];
       for (const message of pending)
-        await this.attempt(`message ${message.id}`, () =>
-          this.send(message, now),
-        );
+        await this.attempt(`message ${message.id}`, async () => {
+          const ready = await this.claim(message, now);
+          if (ready) claimed.push(ready);
+        });
+      // Together, so that a slow answer does not hold up the others.
+      await Promise.all(
+        claimed.map((message) =>
+          this.attempt(`message ${message.id}`, () => this.send(message, now)),
+        ),
+      );
     } catch (error) {
       this.logger.error('WhatsApp check failed', error);
     } finally {
@@ -203,16 +254,101 @@ export class WhatsAppAlertsService
     });
   }
 
-  private async send(message: Pending, now: Date) {
+  /**
+   * Marks a message as ours to send, so that no other server sends it too.
+   * Returns nothing when there is nothing to send, as in test mode.
+   */
+  private async claim(message: Pending, now: Date): Promise<Claimed | null> {
+    const { id, attempts, token } = message;
     const reason = await this.skipReason(message, now);
-    // ponytail: test mode has nothing to send. Real sending goes here, and
-    // claims the message as SENDING before it contacts Meta.
-    await this.prisma.whatsappMessage.updateMany({
-      where: { id: message.id, status: 'PENDING' },
+    const sender =
+      this.config.get('WHATSAPP_MODE', { infer: true }) === 'live'
+        ? metaSender(this.config)
+        : undefined;
+    const content = sender && !reason ? await this.write(message) : null;
+    const attempt = attempts + 1;
+    const { count } = await this.prisma.whatsappMessage.updateMany({
+      where: { id, status: 'PENDING', attempts },
       data: reason
         ? { status: 'SKIPPED', reason }
-        : { status: 'SENT', sentAt: now, attempts: { increment: 1 } },
+        : {
+            status: sender ? 'SENDING' : 'SENT',
+            senderId: sender?.phoneNumberId,
+            sentAt: now,
+            attempts: attempt,
+            nextAttemptAt: null,
+          },
     });
+    return count && sender && content && token.whatsappPhone
+      ? { id, attempt, sender, phone: token.whatsappPhone, content }
+      : null;
+  }
+
+  // Asks the tracking page, so that both always show the same number.
+  private async write({ organizationId, kind, token }: Pending) {
+    const credential = trackingCredential(
+      this.config.get('PUBLIC_TRACKING_KEYS', { infer: true }),
+      token.id,
+      token.trackingKeyVersion ?? 0,
+    );
+    const [{ displayLabel, ahead, organization }, settings] = await Promise.all(
+      [
+        this.publicQueues.track(`Bearer ${credential}`),
+        this.prisma.businessSettings.findUnique({
+          where: { organizationId },
+          select: { whatsappLanguage: true },
+        }),
+      ],
+    );
+    return whatsappMessage(
+      kind,
+      (settings?.whatsappLanguage ?? 'en') as WhatsappLanguage,
+      {
+        clinic: organization.name,
+        token: displayLabel,
+        ahead: ahead === null ? '-' : String(ahead),
+      },
+      credential,
+    );
+  }
+
+  private async send(
+    { id, attempt, sender, phone, content }: Claimed,
+    now: Date,
+  ) {
+    const answer = await sendToMeta(sender, phone, {
+      ...content,
+      biz_opaque_callback_data: writeReference(id, attempt),
+    });
+    const messages = this.prisma.whatsappMessage;
+    if (answer.status === 'ACCEPTED') {
+      // Meta's first update can be faster than this answer.
+      await messages.updateMany({
+        where: { id, status: { in: canBecome.SENT } },
+        data: { status: 'SENT', providerMessageId: answer.messageId },
+      });
+      return;
+    }
+    const sending = { id, status: 'SENDING', attempts: attempt } as const;
+    if (answer.status === 'UNKNOWN') {
+      // Never repeated, because the patient may have got it. Meta's update
+      // corrects the status later.
+      await messages.updateMany({
+        where: sending,
+        data: { status: 'UNCONFIRMED' },
+      });
+      this.logger.warn(`WhatsApp message ${id}: no answer from Meta`);
+      return;
+    }
+    const nextAttemptAt = retryAt(answer.code, attempt, now);
+    const reason = failureReason(answer.code);
+    await messages.updateMany({
+      where: sending,
+      data: nextAttemptAt
+        ? { status: 'PENDING', nextAttemptAt }
+        : { status: 'FAILED', reason },
+    });
+    this.logger.warn(`WhatsApp message ${id}, attempt ${attempt}: ${reason}`);
   }
 
   private async skipReason(
