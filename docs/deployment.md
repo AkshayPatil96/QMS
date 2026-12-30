@@ -134,6 +134,8 @@ The operator adds a clinic's domain in our app, and the API passes it to Vercel.
 
 `APP_WEB_URL` must be right on Vercel for this: the web app treats every other domain that leads to it as a clinic's website.
 
+WhatsApp messages are off until you [set up Meta](whatsapp.md#set-up-meta). Add its settings to `api` in the same way, with **Encrypt** switched on for the token and both secrets.
+
 ## 6. First administrator
 
 In DigitalOcean open the app's **Console** tab and choose `api`. Type this with your own email, and a unique password of 8–128 characters:

@@ -35,15 +35,20 @@ anything, and the queue works exactly as before when WhatsApp is down.
 
 ## The messages
 
-| Message         | Sent when                                                        | Text in English                                                                                                                            |
-| --------------- | ---------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------ |
-| Token confirmed | The token is given                                               | Your token at {clinic} is {token}. People ahead of you: {number}. We will message you when your turn is near. Reply STOP to stop messages. |
-| Turn is near    | No more than 3 people are ahead. The clinic can choose from 1–10 | Token {token} at {clinic}: people ahead of you: {number}. Please come to reception now. Reply STOP to stop messages.                       |
-| Now calling     | The token is called for the first time                           | Token {token} at {clinic} is being called now. Please go to reception. Reply STOP to stop messages.                                        |
+| Message         | Sent when                                                        | Text in English                                                                                                                          |
+| --------------- | ---------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------- |
+| Token confirmed | The token is given                                               | Your token at {clinic} is {token}. People ahead of you: {number}. We will message you here about your turn. Reply STOP to stop messages. |
+| Turn is near    | No more than 3 people are ahead. The clinic can choose from 1–10 | Token {token} at {clinic}: people ahead of you: {number}. Please come to reception now. Reply STOP to stop messages.                     |
+| Now calling     | The token is called for the first time                           | Token {token} at {clinic} is being called now. Please go to reception. Reply STOP to stop messages.                                      |
 
 - The first two have a **Track my token** button that opens the tracking page.
 - All three exist in English, Marathi and Hindi. The clinic picks one language.
   A native speaker checks the Marathi and Hindi before we submit them to Meta.
+- The confirmation does not promise a message "when your turn is near", because
+  a patient who is already near does not get one.
+- Meta keeps trying to deliver for 30 days unless told otherwise. We tell it to
+  give up after 1 hour, 30 minutes and 10 minutes, so nobody is called to
+  reception the next day.
 - No patient name, doctor, service or illness in any message. A service name
   such as a blood test is health information.
 - No offers or advertising. Meta would reclassify the message as marketing,

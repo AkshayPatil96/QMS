@@ -3,6 +3,7 @@ import type {
   BusinessSettings,
   Token,
   WhatsappMessageKind,
+  WhatsappMessageStatus,
 } from '@qms/database';
 import type { Plan } from '@qms/types';
 import type { Environment } from '../../config/environment.js';
@@ -23,6 +24,44 @@ export function whatsappSender(
 const lateAfterMs = 2 * 60_000;
 export const isLate = (since: Date, now: Date) =>
   now.getTime() - since.getTime() > lateAfterMs;
+
+/**
+ * The statuses a message can still leave for each new one. Meta's updates can
+ * come twice or out of order, so a status only moves forward.
+ */
+export const canBecome = {
+  SENT: ['PENDING', 'SENDING', 'UNCONFIRMED'],
+  DELIVERED: ['PENDING', 'SENDING', 'UNCONFIRMED', 'SENT', 'FAILED'],
+  READ: ['PENDING', 'SENDING', 'UNCONFIRMED', 'SENT', 'FAILED', 'DELIVERED'],
+  FAILED: ['SENDING', 'UNCONFIRMED', 'SENT'],
+} satisfies Partial<Record<WhatsappMessageStatus, WhatsappMessageStatus[]>>;
+
+// Meta sends this back with every update about the message.
+export const writeReference = (id: string, attempt: number) =>
+  `${id}.${attempt}`;
+export function readReference(value = '') {
+  const [, id, attempt] =
+    /^([0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12})\.(\d{1,3})$/.exec(value) ??
+    [];
+  return id ? { id, attempt: Number(attempt) } : null;
+}
+
+/** Meta's error code as our short reason. Null when we could not reach Meta. */
+export const failureReason = (code: number | null) =>
+  code === 131026
+    ? 'NOT_ON_WHATSAPP'
+    : code === null
+      ? 'META_UNREACHABLE'
+      : `META_${code}`;
+
+const maxAttempts = 3;
+// Meta is busy or down for a moment, and has not sent the message.
+const passing = [2, 4, 80007, 130429, 131000, 131016, 131056, 131057, 133004];
+/** When to try again after a refusal, or null when that would not help. */
+export const retryAt = (code: number | null, attempt: number, now: Date) =>
+  attempt < maxAttempts && (code === null || passing.includes(code))
+    ? new Date(now.getTime() + attempt * 10_000)
+    : null;
 
 export type AlertSettings = Pick<
   BusinessSettings,

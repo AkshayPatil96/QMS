@@ -15,6 +15,7 @@ import {
 import { configurationError, type Environment } from './config/environment.js';
 
 const websiteDraft = /\/organizations\/[^/]+\/website\/draft$/;
+const whatsappWebhook = /\/whatsapp\/webhook(\?|$)/;
 
 export async function createApp() {
   const app = await NestFactory.create<NestExpressApplication>(AppModule, {
@@ -33,6 +34,11 @@ export async function createApp() {
     origin: config.get('CORS_ORIGINS', { infer: true }),
     credentials: true,
     exposedHeaders: ['X-Request-ID'],
+  });
+  // Meta signs the bytes it sends, up to 3 MB, so they stay as they are.
+  app.useBodyParser('raw', {
+    limit: '3mb',
+    type: ({ url }) => whatsappWebhook.test(url ?? ''),
   });
   // A website draft can be larger than the 100 KB that every other route allows.
   app.useBodyParser('json', {

@@ -183,8 +183,8 @@ test('only a platform superadmin can access the WhatsApp test route', async () =
 
 test('WhatsApp test sends only the fixed template to the configured recipient', async (t) => {
   const values = {
-    WHATSAPP_TEST_PHONE_NUMBER_ID: '12345678',
-    WHATSAPP_TEST_ACCESS_TOKEN: 'example-test-token',
+    WHATSAPP_PHONE_NUMBER_ID: '12345678',
+    WHATSAPP_ACCESS_TOKEN: 'example-test-token',
   };
   const service = new WhatsAppTestService({ get: (key) => values[key] });
   const provider = t.mock.method(globalThis, 'fetch', async () =>

@@ -7,9 +7,19 @@ import {
 } from '@qms/validation';
 import { validateEnvironment } from '../dist/config/environment.js';
 import {
+  whatsappLanguages,
+  whatsappMessage,
+  whatsappTemplate,
+  whatsappTexts,
+} from '../dist/modules/notifications/whatsapp-texts.js';
+import {
   defaultAlerts,
   dueAlerts,
+  failureReason,
+  readReference,
+  retryAt,
   whatsappSender,
+  writeReference,
 } from '../dist/modules/notifications/whatsapp.js';
 import {
   peopleAhead,
@@ -184,6 +194,65 @@ test('the mode is off when empty and needs a sender and tracking keys', () => {
   assert.equal(mode(ready), 'test');
   for (const missing of ['WHATSAPP_SENDER_NAME', 'PUBLIC_TRACKING_KEYS'])
     assert.throws(() => mode({ ...ready, [missing]: '' }), /WHATSAPP_MODE/);
-  // Real sending is not built yet.
-  assert.throws(() => mode({ ...ready, WHATSAPP_MODE: 'live' }), /WHATSAPP/);
+  const live = {
+    ...ready,
+    WHATSAPP_MODE: 'live',
+    WHATSAPP_PHONE_NUMBER_ID: '12345678',
+    WHATSAPP_ACCESS_TOKEN: 'meta-token',
+    WHATSAPP_APP_SECRET: 'x'.repeat(32),
+    WHATSAPP_WEBHOOK_TOKEN: 'y'.repeat(32),
+  };
+  assert.equal(mode(live), 'live');
+  for (const missing of Object.keys(live).slice(-4))
+    assert.throws(() => mode({ ...live, [missing]: '' }), new RegExp(missing));
+});
+
+test('every text is ready for Meta in every language', () => {
+  const facts = { clinic: 'City\n  Clinic', token: 'A7', ahead: '4' };
+  for (const [kind, { deliverWithinSeconds }] of Object.entries(whatsappTexts))
+    for (const language of whatsappLanguages) {
+      const template = whatsappTemplate(kind, language, 'https://app.test');
+      const { text, example } = template.components[0];
+      const numbers = [...text.matchAll(/\{\{(\d)\}\}/g)].map(([, n]) => +n);
+      assert.deepEqual(numbers, kind === 'CALLED' ? [1, 2] : [1, 2, 3]);
+      // Meta refuses a text that starts or ends with a changing part.
+      assert.doesNotMatch(text, /^\{|\}$/);
+      assert.match(text, /STOP/);
+      assert.ok(deliverWithinSeconds >= 30 && deliverWithinSeconds <= 43_200);
+
+      const { template: sent } = whatsappMessage(kind, language, facts, 'key');
+      assert.equal(sent.name, template.name);
+      assert.equal(sent.language.code, language);
+      const [body, button] = sent.components;
+      const values = body.parameters.map(({ text: value }) => value);
+      assert.equal(values.length, example.body_text[0].length);
+      assert.deepEqual(
+        values,
+        kind === 'CONFIRMED'
+          ? ['City Clinic', 'A7', '4']
+          : ['A7', 'City Clinic', '4'].slice(0, numbers.length),
+      );
+      const link = template.components[1]?.buttons[0].url;
+      assert.equal(
+        link?.replace('{{1}}', button?.parameters[0].text),
+        kind === 'CALLED' ? undefined : 'https://app.test/t#token=key',
+      );
+    }
+});
+
+test('only a passing refusal is tried again, three times at most', () => {
+  const again = (code, attempt) => retryAt(code, attempt, now) !== null;
+  assert.equal(again(130429, 1), true);
+  assert.equal(again(null, 2), true);
+  assert.equal(again(130429, 3), false);
+  assert.equal(again(131026, 1), false);
+  assert.equal(failureReason(131026), 'NOT_ON_WHATSAPP');
+  assert.equal(failureReason(132001), 'META_132001');
+});
+
+test('only our own references are read', () => {
+  const id = '0b0f0c5e-8f6f-4b57-9d3c-0d1f6b8a7c11';
+  assert.deepEqual(readReference(writeReference(id, 2)), { id, attempt: 2 });
+  for (const other of [undefined, '', id, `${id}.x`, `x${id}.1`])
+    assert.equal(readReference(other), null);
 });

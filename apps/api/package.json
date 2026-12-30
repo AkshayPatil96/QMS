@@ -12,7 +12,8 @@
     "test": "node --test test/*.test.mjs",
     "db:test": "node --test --test-concurrency=1 test/*.integration.mjs",
     "auth:bootstrap-admin": "node dist/modules/auth/bootstrap-admin.js",
-    "storage:setup": "node scripts/storage-setup.mjs"
+    "storage:setup": "node scripts/storage-setup.mjs",
+    "whatsapp:texts": "node scripts/whatsapp-texts.mjs"
   },
   "dependencies": {
     "@aws-sdk/client-s3": "^3.1195.0",
